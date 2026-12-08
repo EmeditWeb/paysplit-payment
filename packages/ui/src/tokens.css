@@ -49,6 +49,14 @@
   --color-danger: #af4b4b;
   --color-danger-bg: #f7eded;
 
+  /* Form controls and pending status */
+  --color-field-label: #344054;
+  --color-field-hint: #475467;
+  --color-field-placeholder: #667085;
+  --color-field-border: #d0d5dd;
+  --color-pending-bg: #fff4e6;
+  --color-pending: #80521f;
+
   /* Radius */
   --radius-sm: 12px;
 }
