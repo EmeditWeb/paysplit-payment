@@ -1,0 +1,210 @@
+"use client";
+
+import {
+  Button,
+  type CursorPage,
+  DataTable,
+  EmptyState,
+  formatMoney,
+  Modal,
+  StatusBadge,
+  type TableColumn,
+} from "@paysplit/ui";
+import Image from "next/image";
+import Link from "next/link";
+import { useState } from "react";
+import { type Transaction, transactionTones } from "./fixtures";
+import { Details, focus, formatDate, Panel, ScreenContent, type ScreenState, Tabs, WebFrame } from "./shared";
+
+const types = [
+  { key: "all", label: "All" },
+  { key: "wallet", label: "Wallet" },
+  { key: "beneficiary", label: "Beneficiary" },
+] as const;
+export type LedgerFilter = (typeof types)[number]["key"];
+const columns: TableColumn<Transaction>[] = [
+  {
+    key: "reference",
+    label: "Reference",
+    render: ({ id, reference }) => (
+      <Link
+        href={`/transactions/${id}`}
+        className={`inline-flex min-h-11 items-center text-primary-700 ${focus}`}
+      >
+        {reference}
+      </Link>
+    ),
+  },
+  { key: "destination", label: "Destination", render: ({ destination }) => destination },
+  {
+    key: "category",
+    label: "Category",
+    render: ({ category }) => <StatusBadge tone="neutral">{category}</StatusBadge>,
+  },
+  {
+    key: "createdAt",
+    label: "Date",
+    render: ({ createdAt }) => <time dateTime={createdAt}>{formatDate(createdAt)}</time>,
+  },
+  {
+    key: "status",
+    label: "Status",
+    render: ({ status }) => (
+      <StatusBadge tone={transactionTones[status]}>
+        <span className="capitalize">{status}</span>
+      </StatusBadge>
+    ),
+  },
+  {
+    key: "amount",
+    label: "Amount",
+    render: ({ money }) => <span className="font-medium tabular-nums">{formatMoney(money)}</span>,
+  },
+];
+export type LedgerProps = {
+  transactions: CursorPage<Transaction>;
+  title?: string;
+  filter?: LedgerFilter;
+  search?: string;
+  onSearchChange?: (value: string) => void;
+  onFilterChange?: (filter: LedgerFilter) => void;
+  onLoadMore?: () => void;
+};
+export function Ledger({
+  transactions,
+  title = "Transaction & Splits History",
+  filter = "all",
+  search = "",
+  onSearchChange,
+  onFilterChange,
+  onLoadMore,
+}: LedgerProps) {
+  const [selected, setSelected] = useState<string[]>([]);
+  return (
+    <Panel
+      title={title}
+      actions={
+        <>
+          {onSearchChange ? (
+            <label className="relative">
+              <span className="sr-only">Search transactions</span>
+              <Image
+                className="pointer-events-none absolute top-3 left-3"
+                src="/foundations/search.svg"
+                alt=""
+                width={20}
+                height={20}
+                unoptimized
+              />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => onSearchChange(event.currentTarget.value)}
+                placeholder="Search"
+                className={`h-11 max-w-full rounded-sm border border-border bg-white pl-10 pr-3 text-sm ${focus}`}
+              />
+            </label>
+          ) : null}
+          {onFilterChange ? (
+            <Tabs items={types} value={filter} onChange={onFilterChange} label="Transaction type" />
+          ) : null}
+        </>
+      }
+    >
+      <DataTable
+        label={title}
+        columns={columns}
+        rows={transactions}
+        selectedIds={selected}
+        onSelectionChange={setSelected}
+        {...(onLoadMore ? { onLoadMore } : {})}
+        emptyState={<EmptyState title="No activity yet" description="Activities will be displayed here." />}
+      />
+    </Panel>
+  );
+}
+
+export function TransactionsScreen({
+  onExport,
+  status,
+  message,
+  onRetry,
+  ...props
+}: LedgerProps & ScreenState & { onExport: () => void }) {
+  return (
+    <WebFrame
+      active="/transactions"
+      title="Transactions"
+      actions={<Button onClick={onExport}>Export Statement CSV</Button>}
+    >
+      <ScreenContent
+        {...(status ? { status } : {})}
+        {...(message ? { message } : {})}
+        {...(onRetry ? { onRetry } : {})}
+        emptyTitle="No transactions yet"
+      >
+        <Ledger {...props} />
+      </ScreenContent>
+    </WebFrame>
+  );
+}
+
+export function ReceiptScreen({
+  transactions,
+  transaction,
+  open,
+  onClose,
+  onExport,
+  ...state
+}: ScreenState & {
+  transactions: CursorPage<Transaction>;
+  transaction: Transaction;
+  open: boolean;
+  onClose: () => void;
+  onExport: () => void;
+}) {
+  return (
+    <WebFrame
+      active="/transactions"
+      title="Transactions"
+      actions={<Button onClick={onExport}>Export Statement CSV</Button>}
+    >
+      <ScreenContent {...state}>
+        <Ledger transactions={transactions} title="Recent Activity & Splits" />
+        <Modal
+          open={open}
+          onClose={onClose}
+          title="Transaction receipt"
+          width={480}
+          actions={
+            <Button className="w-full" onClick={onExport}>
+              Export
+            </Button>
+          }
+        >
+          <div className="mb-5 rounded-sm bg-primary-50 p-5 text-center">
+            <p className="text-3xl font-semibold">{formatMoney(transaction.money)}</p>
+            <p className="mt-1 text-sm text-gray-700">Total Disbursed Amount</p>
+          </div>
+          <Details
+            items={[
+              { label: "Recipient / Destination", value: transaction.destination },
+              {
+                label: "Destination Type",
+                value: <span className="capitalize">{transaction.destinationType}</span>,
+              },
+              { label: "Timestamp", value: formatDate(transaction.createdAt) },
+              { label: "Settlement Reference", value: transaction.reference },
+              {
+                label: "Status",
+                value: (
+                  <StatusBadge tone={transactionTones[transaction.status]}>{transaction.status}</StatusBadge>
+                ),
+              },
+            ]}
+          />
+        </Modal>
+      </ScreenContent>
+    </WebFrame>
+  );
+}

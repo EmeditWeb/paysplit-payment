@@ -1,0 +1,198 @@
+"use client";
+
+import {
+  Button,
+  type CursorPage,
+  DataTable,
+  EmptyState,
+  formatMoney,
+  formatPercent,
+  MetricCard,
+  Modal,
+  type Money,
+  StatusBadge,
+  type TableColumn,
+} from "@paysplit/ui";
+import type { SplitRule } from "./fixtures";
+import { RuleForm, type RuleOptions } from "./forms";
+import {
+  Details,
+  type FormContract,
+  formatDate,
+  Panel,
+  ScreenContent,
+  type ScreenState,
+  Tabs,
+  WebFrame,
+} from "./shared";
+
+const filters = [
+  { key: "all", label: "All" },
+  { key: "active", label: "Active" },
+  { key: "paused", label: "Paused" },
+] as const;
+export type RuleFilter = (typeof filters)[number]["key"];
+export type RulesProps = FormContract &
+  ScreenState &
+  RuleOptions & {
+    splitRules: CursorPage<SplitRule>;
+    salary: Money;
+    allocated: Money;
+    remaining: Money;
+    basisPoints: number;
+    filter: RuleFilter;
+    dialog: "create" | "detail" | null;
+    selected: SplitRule | null;
+    onFilterChange: (filter: RuleFilter) => void;
+    onOpen: (dialog: "create" | "detail" | null, rule?: SplitRule) => void;
+    onToggle: (id: string, active: boolean) => void;
+    onLoadMore?: () => void;
+  };
+
+export function RulesScreen({
+  splitRules,
+  salary,
+  allocated,
+  remaining,
+  basisPoints,
+  filter,
+  dialog,
+  selected,
+  onFilterChange,
+  onOpen,
+  onToggle,
+  onLoadMore,
+  onSubmit,
+  submitting,
+  errors,
+  wallets,
+  beneficiaries,
+  ...state
+}: RulesProps) {
+  const columns: TableColumn<SplitRule>[] = [
+    {
+      key: "name",
+      label: "Rule Name",
+      primary: true,
+      render: ({ name, destination }) => (
+        <>
+          <p>{name}</p>
+          <p className="text-xs font-normal text-gray-700">{destination}</p>
+        </>
+      ),
+    },
+    { key: "condition", label: "Condition", render: ({ condition }) => condition },
+    {
+      key: "method",
+      label: "Method",
+      render: ({ allocation }) =>
+        "money" in allocation ? formatMoney(allocation.money) : formatPercent(allocation.basisPoints),
+    },
+    { key: "mode", label: "Mode", render: ({ mode }) => mode },
+    { key: "allocated", label: "Allocated This Month", render: ({ allocated }) => formatMoney(allocated) },
+    {
+      key: "status",
+      label: "Status",
+      render: ({ status }) => (
+        <StatusBadge tone={status === "active" ? "success" : "neutral"}>
+          {status === "active" ? "Active" : "Paused"}
+        </StatusBadge>
+      ),
+    },
+    {
+      key: "action",
+      label: "Action",
+      render: (rule) => (
+        <Button variant="text" className="min-h-11 min-w-11" onClick={() => onOpen("detail", rule)}>
+          View
+        </Button>
+      ),
+    },
+  ];
+  return (
+    <WebFrame
+      active="/split-rules"
+      title="Split Rules"
+      actions={<Button onClick={() => onOpen("create")}>Add New Rule</Button>}
+    >
+      <ScreenContent {...state}>
+        <div className="grid gap-4">
+          <div className="grid gap-4 lg:grid-cols-3">
+            <MetricCard label="Monthly Salary Baseline" money={salary} />
+            <MetricCard label="Total Allocated" money={allocated} />
+            <MetricCard label="Spend Account Remainder" money={remaining} />
+          </div>
+          <Panel title="Allocation Progress">
+            <div className="flex flex-wrap justify-between gap-2 text-sm">
+              <p>{formatPercent(basisPoints)} of Salary</p>
+              <p>{formatMoney(remaining)} unallocated</p>
+            </div>
+            <progress
+              className="mt-2 h-4 w-full accent-primary-600"
+              aria-label="Allocation progress"
+              max={10000}
+              value={Math.min(10000, basisPoints)}
+            />
+          </Panel>
+          <Panel
+            title="All Salary Rules"
+            actions={<Tabs items={filters} value={filter} onChange={onFilterChange} label="Rule status" />}
+          >
+            <DataTable
+              label="All salary rules"
+              columns={columns}
+              rows={splitRules}
+              {...(onLoadMore ? { onLoadMore } : {})}
+              emptyState={
+                <EmptyState
+                  title="No split rules yet"
+                  action={<Button onClick={() => onOpen("create")}>Add New Rule</Button>}
+                />
+              }
+            />
+          </Panel>
+        </div>
+        <Modal
+          open={dialog === "create"}
+          onClose={() => onOpen(null)}
+          wide
+          headerImageSrc="/screens/modal-header.jpg"
+          title="Create Split Rule"
+          description="Configure automatic distribution of eligible incoming funds."
+        >
+          <RuleForm
+            wallets={wallets}
+            beneficiaries={beneficiaries}
+            onSubmit={onSubmit}
+            submitting={submitting}
+            {...(errors ? { errors } : {})}
+          />
+        </Modal>
+        <Modal
+          open={dialog === "detail" && selected !== null}
+          onClose={() => onOpen(null)}
+          title={selected?.name ?? "Split rule"}
+          actions={
+            selected ? (
+              <Button onClick={() => onToggle(selected.id, selected.status === "paused")}>
+                {selected.status === "active" ? "Pause rule" : "Activate rule"}
+              </Button>
+            ) : null
+          }
+        >
+          {selected ? (
+            <Details
+              items={[
+                { label: "Destination", value: selected.destination },
+                { label: "Priority", value: selected.priority },
+                { label: "Created", value: formatDate(selected.createdAt) },
+                { label: "Condition", value: selected.condition },
+                { label: "Execution mode", value: selected.mode },
+              ]}
+            />
+          ) : null}
+        </Modal>
+      </ScreenContent>
+    </WebFrame>
+  );
+}

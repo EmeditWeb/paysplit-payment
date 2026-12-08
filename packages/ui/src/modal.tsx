@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useId, useRef } from "react";
 
 export type ModalProps = {
   open: boolean;
@@ -12,9 +12,22 @@ export type ModalProps = {
   actions?: ReactNode;
   children: ReactNode;
   wide?: boolean;
+  width?: number;
+  headerImageSrc?: string;
 };
 
-export function Modal({ open, onClose, title, description, icon, actions, children, wide }: ModalProps) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  description,
+  icon,
+  actions,
+  children,
+  wide,
+  width,
+  headerImageSrc,
+}: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => {
@@ -27,15 +40,34 @@ export function Modal({ open, onClose, title, description, icon, actions, childr
   return (
     <dialog
       ref={dialog}
+      style={{ "--dialog-width": `${width ?? (wide ? 678 : 540)}px` } as CSSProperties}
       aria-labelledby={`${id}-title`}
       aria-describedby={description ? `${id}-description` : undefined}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
       }}
-      className={`fixed inset-x-0 bottom-0 m-0 max-h-[calc(100dvh-1rem)] w-full max-w-none overflow-y-auto rounded-t-[20px] bg-surface text-charcoal shadow-xl backdrop:bg-black/50 md:inset-0 md:m-auto md:w-[calc(100%-2rem)] md:rounded-[20px] ${wide ? "md:max-w-[678px]" : "md:max-w-[540px]"}`}
+      className={`fixed inset-x-0 bottom-0 m-0 max-h-[calc(100dvh-1rem)] w-full max-w-none overflow-y-auto rounded-t-[20px] bg-surface text-charcoal shadow-xl backdrop:bg-black/50 md:inset-0 md:m-auto md:w-[calc(100%-2rem)] md:rounded-[20px] md:max-w-(--dialog-width)`}
     >
-      <div className="relative px-4 pt-6 pb-5 text-center sm:px-6">
+      <div
+        className={
+          headerImageSrc
+            ? "relative px-4 pt-16 pb-5 text-center sm:px-6"
+            : "relative px-4 pt-6 pb-5 text-center sm:px-6"
+        }
+      >
+        {headerImageSrc ? (
+          <div className="absolute inset-x-0 top-0 h-12">
+            <Image
+              src={headerImageSrc}
+              alt=""
+              fill
+              className="object-cover"
+              sizes="(max-width: 767px) 100vw, 678px"
+              unoptimized
+            />
+          </div>
+        ) : null}
         <button
           type="button"
           onClick={onClose}
