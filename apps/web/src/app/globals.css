@@ -1,0 +1,3 @@
+@import "tailwindcss";
+@import "@paysplit/ui/tokens.css";
+@source "../../../../packages/ui/src";

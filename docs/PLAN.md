@@ -1,4 +1,4 @@
-# PaySplit — Build Plan (draft v0.1, 2026-12-08)
+# PaySplit: Build Plan (draft v0.1, 2026-12-08)
 
 Source documents: Role brief (Full Stack), Project Scope v0.1, PRD v1.2, Figma (web + mobile).
 Timebox: 7 days. Scope for now: **web app + admin dashboard + backend + integrations**. Flutter mobile comes after.
@@ -12,14 +12,15 @@ Timebox: 7 days. Scope for now: **web app + admin dashboard + backend + integrat
 ## 1. What we are building (condensed from the PRD)
 
 **Customer web app**
+
 1. Sign up (first/last name, email, password, confirm) → email verification code → dashboard.
 2. Profile: country + phone (validated per country).
 3. KYC (Nigeria): pick BVN **or** NIN → provider lookup (+ OTP if provider requires) → liveness/selfie → status.
    Statuses: Not started, In progress, Pending review, Action required, Approved, Rejected, Re-verification required.
 4. On KYC approval → provision a **dedicated virtual account** (DVA). Show bank, account no., name; copy/share.
 5. Expected salary day (1–31, clamps to month end). Display only; never triggers a split.
-6. **Wallets** (name, category, optional target, description) — internal, balance from ledger, target progress.
-7. **Beneficiaries** (name, category, bank, account no., resolved account name, narration) — external.
+6. **Wallets** (name, category, optional target, description). Internal, balance from ledger, target progress.
+7. **Beneficiaries** (name, category, bank, account no., resolved account name, narration). External.
 8. **Split rules**: one per destination; fixed (kobo) or percentage (of original salary); priority 1–10, tie → older rule first;
    draft / active / paused; review-then-activate; "Save & create rule" shortcut from destination forms.
 9. **Execution**: salary pay-in webhook confirmed → auto split for that payment. Manual **Run Now** (with preview) on
@@ -32,7 +33,7 @@ Timebox: 7 days. Scope for now: **web app + admin dashboard + backend + integrat
     failed/retrying transfer, insufficient funds, upcoming split, new login, monthly summary.
 14. **Setup checklist** (from Figma, onboarding stage 2): employer name, expected monthly salary, payday → first wallet →
     first beneficiary → first rule. Expected salary is a display/preview figure only; splits always use the confirmed pay-in.
-15. **Analytics page** + dashboard cash-flow chart (wallets vs beneficiaries per month) and salary-partition donut — all ledger-derived.
+15. **Analytics page** + dashboard cash-flow chart (wallets vs beneficiaries per month) and salary-partition donut, all derived from the ledger.
 
 **Admin dashboard (separate app)**
 Sign in / forgot password / profile · KPIs (total, verified, unverified users, confirmed salary total) ·
@@ -65,6 +66,7 @@ admin run history · audit log.
 ```
 
 **Monorepo (pnpm + Turborepo)**
+
 ```
 paysplit-payment/
   apps/
@@ -84,24 +86,27 @@ Why a standalone API instead of Next route handlers: the Flutter app will consum
 contract is required by the scope, and it keeps the domain/backend reviewable on its own.
 
 ### Money & ledger rules (non-negotiable)
+
 - All amounts are **integer kobo** (`bigint`), currency column explicit (`NGN`). No floats anywhere.
 - Percentages stored as **basis points** (10% = 1000). `amount = floor(salary_kobo * bps / 10000)` → rounding can only under-allocate; leftover kobo stays in the salary account.
-- **Double-entry**: `ledger_accounts`, `journal_entries` (immutable, unique reference), `postings` (debit/credit). A DB check/trigger guarantees each entry sums to zero. No UPDATE/DELETE on postings — reversals are new entries.
+- **Double-entry**: `ledger_accounts`, `journal_entries` (immutable, unique reference), `postings` (debit/credit). A DB check/trigger guarantees each entry sums to zero. No UPDATE/DELETE on postings; reversals are new entries.
 - Balances are **derived** from postings (cached per-account balance row updated in the same transaction, verified by reconciliation).
 - Accounts per user: `salary` (DVA), one per `wallet`, plus system accounts `provider_clearing`, `payout_in_flight`, `fees`.
 
 ### Correctness mechanisms
-| Risk | Mechanism |
-|---|---|
-| Duplicate webhook | `provider_events` table, UNIQUE(provider, event_id); processing in the same tx as the ledger write |
+
+| Risk                       | Mechanism                                                                                                                                 |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Duplicate webhook          | `provider_events` table, UNIQUE(provider, event_id); processing in the same tx as the ledger write                                        |
 | Double split of one salary | `split_executions` UNIQUE(salary_payment_id, kind='auto'); Run Now takes a row lock on the salary account and only sees unallocated funds |
-| Double payout on retry | Every transfer has an idempotency reference = `execution_id:rule_id`; sent to Paystack as `reference`; retries reuse it |
-| Provider timeout | Transfer goes to `in_flight` (funds held in `payout_in_flight`); reconcile via verify-transfer before any retry |
-| Failed transfer | Reversal entry moves funds back to salary account; status `failed`, notify |
-| Concurrency | `SELECT … FOR UPDATE` on the user's salary ledger account for every allocation tx |
-| Missed runs | Daily Inngest cron: find confirmed-but-unsplit salary payments, stuck in-flight transfers, reconciliation diff |
+| Double payout on retry     | Every transfer has an idempotency reference = `execution_id:rule_id`; sent to Paystack as `reference`; retries reuse it                   |
+| Provider timeout           | Transfer goes to `in_flight` (funds held in `payout_in_flight`); reconcile via verify-transfer before any retry                           |
+| Failed transfer            | Reversal entry moves funds back to salary account; status `failed`, notify                                                                |
+| Concurrency                | `SELECT … FOR UPDATE` on the user's salary ledger account for every allocation tx                                                         |
+| Missed runs                | Daily Inngest cron: find confirmed-but-unsplit salary payments, stuck in-flight transfers, reconciliation diff                            |
 
 ### Realtime (no polling rule)
+
 Neon has no built-in realtime, so: after each committed state change the API publishes an event to **Ably**
 (channel `user:{id}`, `admin`). Clients subscribe with an Ably token issued by our API (capability-scoped to their own channel)
 and invalidate the matching TanStack Query keys. No `refetchInterval` anywhere. Flutter has an Ably SDK too.
@@ -110,42 +115,42 @@ and invalidate the matching TanStack Query keys. No `refetchInterval` anywhere. 
 
 ## 3. Services & tools (all free tier)
 
-| Concern | Choice | Notes |
-|---|---|---|
-| Language | TypeScript everywhere | one language across web/admin/api/domain |
-| Web + admin | Next.js 15 (App Router), Tailwind v4, shadcn/ui tuned to Figma tokens | |
-| Data fetching | TanStack Query + generated typed client | invalidated by realtime events |
-| Forms | React Hook Form + Zod (schemas shared from `contracts`) | |
-| API | Hono + `@hono/zod-openapi` | OpenAPI generated from the same Zod schemas |
-| Auth | **Clerk** | email+password, email code verification, MFA, sessions; admin = `role: admin` in Clerk metadata, enforced server-side |
-| DB | **Neon** Postgres + **Drizzle ORM** | Neon branches for preview/test DBs |
-| Jobs / cron / retries | **Inngest** | durable steps for split + transfer retries + daily reconciliation |
-| Realtime | **Ably** (alt: Pusher) | see above |
-| KYC | **Dojah** sandbox (BVN/NIN lookup + liveness) | adapter behind `VerificationProvider` |
-| Payments | **Paystack** test mode (DVA, transfer recipients, transfers, bank resolve, webhooks) | adapter behind `PaymentProvider` |
-| Email | **Resend** + React Email | |
-| PDFs | `@react-pdf/renderer` (receipts, statements) | CSV is plain |
-| Rate limiting | **Upstash Redis** + `@upstash/ratelimit` | auth + sensitive endpoints |
-| Errors / logs | **Sentry** free, `pino` structured logs (PII redaction) | `/health` + `/ready` |
-| Tests | Vitest (+ fast-check property tests), Supertest-style API tests on a Neon test branch, Playwright E2E | |
-| CI | GitHub Actions: lint, typecheck, test, build, migration check | |
-| Hosting | **Vercel** (3 projects: web, admin, api) | |
+| Concern               | Choice                                                                                                | Notes                                                                                                                 |
+| --------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Language              | TypeScript everywhere                                                                                 | one language across web/admin/api/domain                                                                              |
+| Web + admin           | Next.js 15 (App Router), Tailwind v4, shadcn/ui tuned to Figma tokens                                 |                                                                                                                       |
+| Data fetching         | TanStack Query + generated typed client                                                               | invalidated by realtime events                                                                                        |
+| Forms                 | React Hook Form + Zod (schemas shared from `contracts`)                                               |                                                                                                                       |
+| API                   | Hono + `@hono/zod-openapi`                                                                            | OpenAPI generated from the same Zod schemas                                                                           |
+| Auth                  | **Clerk**                                                                                             | email+password, email code verification, MFA, sessions; admin = `role: admin` in Clerk metadata, enforced server-side |
+| DB                    | **Neon** Postgres + **Drizzle ORM**                                                                   | Neon branches for preview/test DBs                                                                                    |
+| Jobs / cron / retries | **Inngest**                                                                                           | durable steps for split + transfer retries + daily reconciliation                                                     |
+| Realtime              | **Ably** (alt: Pusher)                                                                                | see above                                                                                                             |
+| KYC                   | **Dojah** sandbox (BVN/NIN lookup + liveness)                                                         | adapter behind `VerificationProvider`                                                                                 |
+| Payments              | **Paystack** test mode (DVA, transfer recipients, transfers, bank resolve, webhooks)                  | adapter behind `PaymentProvider`                                                                                      |
+| Email                 | **Resend** + React Email                                                                              |                                                                                                                       |
+| PDFs                  | `@react-pdf/renderer` (receipts, statements)                                                          | CSV is plain                                                                                                          |
+| Rate limiting         | **Upstash Redis** + `@upstash/ratelimit`                                                              | auth + sensitive endpoints                                                                                            |
+| Errors / logs         | **Sentry** free, `pino` structured logs (PII redaction)                                               | `/health` + `/ready`                                                                                                  |
+| Tests                 | Vitest (+ fast-check property tests), Supertest-style API tests on a Neon test branch, Playwright E2E |                                                                                                                       |
+| CI                    | GitHub Actions: lint, typecheck, test, build, migration check                                         |                                                                                                                       |
+| Hosting               | **Vercel** (3 projects: web, admin, api)                                                              |                                                                                                                       |
 
 ---
 
 ## 4. Milestones (each ends with tests green → audit → commit/push)
 
-| # | Milestone | Day | Exit criteria |
-|---|---|---|---|
-| M0 | **Foundations & spikes** | 1 | Monorepo, CLAUDE.md, DEPENDENCIES.md, CI, Neon + Drizzle baseline, Clerk wired in web/admin/api, API skeleton with OpenAPI at `/docs`, Vercel deploys of all three. **Spikes:** Paystack test DVA + simulated credit webhook; Dojah sandbox BVN/NIN + liveness. |
-| M1 | **Money core** | 2 | `packages/domain` allocation engine + ledger posting rules + state machines, property tests (sum never exceeds salary, deterministic order, skip rules), DB ledger with zero-sum enforcement. |
-| M2 | **Onboarding & KYC** | 2–3 | Profile, KYC flow (Dojah), status mapping, backend eligibility guard on every restricted route, DVA provisioning on approval, emails. |
-| M3 | **Destinations & rules** | 3 | Setup checklist (employer, expected salary, payday), Wallets, Beneficiaries (bank list + account resolve), rules CRUD/priority/activate/pause, "Save & create rule", Figma screens. |
-| M4 | **Pay-in → split → payout** | 4 | Webhook ingest, auto split, Run Now with preview, Paystack transfers, retries, reversals, reconciliation cron, Ably realtime. |
-| M5 | **Visibility** | 5 | Dashboard (cash-flow chart, partition donut), Analytics page, device management, split history, transactions (filters/search/pagination), detail, receipts, CSV/PDF statements, in-app notification centre, all email templates. |
-| M6 | **Admin** | 6 | Admin app: KPIs, users, salary txns, test pay-in flow with live breakdown, run history, audit log, settings. |
-| M7 | **Hardening & delivery** | 7 | Security review, rate limits, a11y pass (WCAG 2.2 AA), empty/loading/error states, data export, Playwright E2E of the full journey, README, TOOL-CHOICES.md, demo video script. |
-| M8 | **Mobile (later)** | — | Flutter app on the same OpenAPI contract + Ably. |
+| #   | Milestone                   | Day   | Exit criteria                                                                                                                                                                                                                                                   |
+| --- | --------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0  | **Foundations & spikes**    | 1     | Monorepo, CLAUDE.md, DEPENDENCIES.md, CI, Neon + Drizzle baseline, Clerk wired in web/admin/api, API skeleton with OpenAPI at `/docs`, Vercel deploys of all three. **Spikes:** Paystack test DVA + simulated credit webhook; Dojah sandbox BVN/NIN + liveness. |
+| M1  | **Money core**              | 2     | `packages/domain` allocation engine + ledger posting rules + state machines, property tests (sum never exceeds salary, deterministic order, skip rules), DB ledger with zero-sum enforcement.                                                                   |
+| M2  | **Onboarding & KYC**        | 2–3   | Profile, KYC flow (Dojah), status mapping, backend eligibility guard on every restricted route, DVA provisioning on approval, emails.                                                                                                                           |
+| M3  | **Destinations & rules**    | 3     | Setup checklist (employer, expected salary, payday), Wallets, Beneficiaries (bank list + account resolve), rules CRUD/priority/activate/pause, "Save & create rule", Figma screens.                                                                             |
+| M4  | **Pay-in → split → payout** | 4     | Webhook ingest, auto split, Run Now with preview, Paystack transfers, retries, reversals, reconciliation cron, Ably realtime.                                                                                                                                   |
+| M5  | **Visibility**              | 5     | Dashboard (cash-flow chart, partition donut), Analytics page, device management, split history, transactions (filters/search/pagination), detail, receipts, CSV/PDF statements, in-app notification centre, all email templates.                                |
+| M6  | **Admin**                   | 6     | Admin app: KPIs, users, salary txns, test pay-in flow with live breakdown, run history, audit log, settings.                                                                                                                                                    |
+| M7  | **Hardening & delivery**    | 7     | Security review, rate limits, a11y pass (WCAG 2.2 AA), empty/loading/error states, data export, Playwright E2E of the full journey, README, TOOL-CHOICES.md, demo video script.                                                                                 |
+| M8  | **Mobile (later)**          | later | Flutter app on the same OpenAPI contract + Ably.                                                                                                                                                                                                                |
 
 Audit at the end of every milestone: `/ponytail-audit` (or `/code-review`) on the milestone diff, fix findings, then push.
 
@@ -153,19 +158,19 @@ Audit at the end of every milestone: `/ponytail-audit` (or `/code-review`) on th
 
 ## 5. Risks to retire in M0
 
-1. **Paystack DVA in test mode** — must confirm we can (a) create a DVA for a test customer and (b) simulate an inbound credit
+1. **Paystack DVA in test mode**: must confirm we can (a) create a DVA for a test customer and (b) simulate an inbound credit
    that fires the real `charge.success` webhook. If not → switch the pay-in adapter to Flutterwave test virtual accounts. Port design makes this a one-adapter swap.
-2. **Dojah liveness in sandbox** — confirm the widget/selfie endpoint returns test results; otherwise pair Dojah lookup with Smile ID sandbox liveness.
-3. **Vercel functions + long work** — all multi-step money work runs in Inngest steps, not in the request.
-4. **Neon serverless transactions** — use the Neon `Pool` (WebSocket) driver for interactive transactions + row locks.
+2. **Dojah liveness in sandbox**: confirm the widget/selfie endpoint returns test results; otherwise pair Dojah lookup with Smile ID sandbox liveness.
+3. **Vercel functions + long work**: all multi-step money work runs in Inngest steps, not in the request.
+4. **Neon serverless transactions**: use the Neon `Pool` (WebSocket) driver for interactive transactions + row locks.
 
 ---
 
 ## 6. Open decisions (need the user)
 
-- Git host / remote ("Emedit Web" in the voice note — assumed GitHub).
-- ~~API rules~~ — done: 8 API patterns are in CLAUDE.md (local only, git-ignored).
+- ~~Git host~~: done. GitHub, EmeditWeb/paysplit-payment (private).
+- ~~API rules~~: done. 8 API patterns are in CLAUDE.md (local only, git-ignored).
 - Realtime provider: Ably (recommended) vs Pusher.
-- ~~Figma file access~~ — done. Screen-by-screen node map and tokens in `docs/FIGMA.md`.
+- ~~Figma file access~~: done. Screen-by-screen node map and tokens in `docs/FIGMA.md`.
 - Icons: use the `iconsax-react` package (same icon set as the Figma Icons page) instead of exporting SVGs.
 - 404 and error/empty screens are not in Figma: we design them in the same system.

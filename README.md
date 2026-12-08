@@ -8,17 +8,18 @@ they support. Every naira is accounted for in a double-entry ledger.
 > ₦200,000 to Savings. On payday PaySplit receives the salary, runs the rules in priority order, sends ₦150,000 to
 > two bank accounts, puts ₦260,000 into wallets, and leaves ₦190,000 in her salary account, with a receipt for every movement.
 
-| | |
-|---|---|
-| **Status** | 🟡 Milestone 0: planning complete, foundations next |
-| **Live app** | _coming in M0_ |
-| **Admin dashboard** | _coming in M6_ |
-| **API docs (OpenAPI)** | _coming in M0_ (`/docs`) |
-| **Demo video** | _coming at the end_ |
+|                        |                                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------ |
+| **Status**             | 🟡 Milestone 0: foundations built and tested locally; deployment waits on sandbox accounts |
+| **Live app**           | _after the M0 deploy_                                                                      |
+| **Admin dashboard**    | _shell in place; features in M6_                                                           |
+| **API docs (OpenAPI)** | `/docs` on the API (locally: <http://localhost:4000/docs>)                                 |
+| **Demo video**         | _coming at the end_                                                                        |
 
 ---
 
 ## Contents
+
 1. [What PaySplit does](#1-what-paysplit-does)
 2. [Build progress](#2-build-progress)
 3. [Architecture](#3-architecture)
@@ -38,6 +39,7 @@ they support. Every naira is accounted for in a double-entry ledger.
 ## 1. What PaySplit does
 
 ### For users (web app)
+
 - **Sign up and verify:** email and password, email verification code, optional MFA.
 - **KYC:** Nigerian BVN or NIN check plus a liveness selfie. Until KYC is approved, users can set everything up but
   can't move money. The backend enforces this, not just the UI.
@@ -54,6 +56,7 @@ they support. Every naira is accounted for in a double-entry ledger.
 - **Settings:** profile, security, signed-in devices, notification preferences, data export.
 
 ### For admins (separate dashboard)
+
 - Platform KPIs: registered, verified and unverified users, total confirmed salary.
 - User search and full user detail: KYC, salary account, wallets, beneficiaries, rules, runs.
 - **Test pay-ins:** send a sandbox salary to an eligible user and watch the split happen live.
@@ -65,17 +68,17 @@ they support. Every naira is accounted for in a double-entry ledger.
 
 Each milestone ends with tests passing, a code audit, fixes, and an update to this README.
 
-| # | Milestone | Status |
-|---|---|---|
-| M0 | Foundations: monorepo, CI, database, auth, API skeleton, deploys, provider spikes | ⏳ next |
-| M1 | Money core: allocation engine, double-entry ledger, state machines | ⬜ |
-| M2 | Onboarding and KYC: profile, BVN/NIN + liveness, eligibility guard, salary account | ⬜ |
-| M3 | Destinations and rules: setup checklist, wallets, beneficiaries, split rules | ⬜ |
-| M4 | Pay-in to payout: webhooks, auto split, Run Now, transfers, retries, reconciliation, realtime | ⬜ |
-| M5 | Visibility: dashboard, analytics, history, receipts, statements, notifications, devices | ⬜ |
-| M6 | Admin dashboard | ⬜ |
-| M7 | Hardening: security review, accessibility, error states, end-to-end tests, docs | ⬜ |
-| M8 | Mobile app (Flutter) on the same API | ⬜ later |
+| #   | Milestone                                                                                     | Status                                |
+| --- | --------------------------------------------------------------------------------------------- | ------------------------------------- |
+| M0  | Foundations: monorepo, CI, database, auth, API skeleton, deploys, provider spikes             | 🟡 code done; keys and deploy pending |
+| M1  | Money core: allocation engine, double-entry ledger, state machines                            | ⬜                                    |
+| M2  | Onboarding and KYC: profile, BVN/NIN + liveness, eligibility guard, salary account            | ⬜                                    |
+| M3  | Destinations and rules: setup checklist, wallets, beneficiaries, split rules                  | ⬜                                    |
+| M4  | Pay-in to payout: webhooks, auto split, Run Now, transfers, retries, reconciliation, realtime | ⬜                                    |
+| M5  | Visibility: dashboard, analytics, history, receipts, statements, notifications, devices       | ⬜                                    |
+| M6  | Admin dashboard                                                                               | ⬜                                    |
+| M7  | Hardening: security review, accessibility, error states, end-to-end tests, docs               | ⬜                                    |
+| M8  | Mobile app (Flutter) on the same API                                                          | ⬜ later                              |
 
 Full plan: [docs/PLAN.md](docs/PLAN.md).
 
@@ -117,6 +120,7 @@ flowchart LR
 ```
 
 **Key ideas**
+
 - **One API for every client.** Web, admin and the future mobile app all use the same versioned REST API, described by OpenAPI.
 - **Providers sit behind interfaces.** The core (split engine, ledger, scheduler) never imports a vendor SDK.
   `PaymentProvider` and `VerificationProvider` interfaces have Paystack and Dojah adapters; a region router picks the adapter.
@@ -130,19 +134,19 @@ flowchart LR
 
 This is the hard part of PaySplit, and where most of the tests live.
 
-| Rule | How |
-|---|---|
-| No floating-point money | Amounts are integer kobo (`bigint`) with an explicit currency. Percentages are basis points. |
-| Nothing created or lost | Double-entry ledger: every movement is a journal entry whose postings sum to zero, enforced in the database. |
-| Balances are never edited | Balances are derived from ledger postings. Corrections and reversals are new entries. |
-| Rounding never over-pays | Percentage amounts round **down**; leftover kobo stays in the salary account. |
-| Rules apply in a fixed order | Priority 1 first; ties go to the older rule. Percentages use the original salary as the base. |
-| No partial payments | If a rule can't be fully covered it is **skipped** and recorded with requested vs. available amounts. |
-| One split per salary | A unique constraint per salary payment; Run Now only sees money not yet allocated. |
-| No double payouts | Each transfer has a stable reference sent to the provider; retries reuse it. |
-| Uncertain outcomes are checked first | A timed-out transfer is verified with the provider before any retry. |
-| Failures don't leave holes | A failed transfer posts a reversal that returns the money to the salary account. |
-| Records match the provider | A daily reconciliation job compares our ledger with the provider and flags mismatches. |
+| Rule                                 | How                                                                                                          |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| No floating-point money              | Amounts are integer kobo (`bigint`) with an explicit currency. Percentages are basis points.                 |
+| Nothing created or lost              | Double-entry ledger: every movement is a journal entry whose postings sum to zero, enforced in the database. |
+| Balances are never edited            | Balances are derived from ledger postings. Corrections and reversals are new entries.                        |
+| Rounding never over-pays             | Percentage amounts round **down**; leftover kobo stays in the salary account.                                |
+| Rules apply in a fixed order         | Priority 1 first; ties go to the older rule. Percentages use the original salary as the base.                |
+| No partial payments                  | If a rule can't be fully covered it is **skipped** and recorded with requested vs. available amounts.        |
+| One split per salary                 | A unique constraint per salary payment; Run Now only sees money not yet allocated.                           |
+| No double payouts                    | Each transfer has a stable reference sent to the provider; retries reuse it.                                 |
+| Uncertain outcomes are checked first | A timed-out transfer is verified with the provider before any retry.                                         |
+| Failures don't leave holes           | A failed transfer posts a reversal that returns the money to the salary account.                             |
+| Records match the provider           | A daily reconciliation job compares our ledger with the provider and flags mismatches.                       |
 
 ---
 
@@ -165,22 +169,22 @@ Plus health: `GET /v1/health`, `GET /v1/ready`, request IDs on every response, s
 
 ## 6. Tech stack
 
-| Layer | Choice |
-|---|---|
-| Language | TypeScript (end to end) |
-| Web and admin | Next.js, Tailwind CSS, shadcn/ui (styled to the Figma design system), TanStack Query, React Hook Form + Zod |
-| API | Hono, OpenAPI generated from Zod |
-| Database | Neon Postgres + Drizzle ORM |
-| Auth | Clerk |
-| Background jobs | Inngest |
-| Realtime | Ably |
-| KYC | Dojah (sandbox) |
-| Payments | Paystack (test mode) |
-| Email | Resend + React Email |
-| Monitoring | Sentry, pino structured logs |
-| Rate limiting | Upstash Redis |
-| Testing | Vitest, fast-check, Playwright |
-| Hosting and CI | Vercel, GitHub Actions |
+| Layer           | Choice                                                                                                      |
+| --------------- | ----------------------------------------------------------------------------------------------------------- |
+| Language        | TypeScript (end to end)                                                                                     |
+| Web and admin   | Next.js, Tailwind CSS, shadcn/ui (styled to the Figma design system), TanStack Query, React Hook Form + Zod |
+| API             | Hono, OpenAPI generated from Zod                                                                            |
+| Database        | Neon Postgres + Drizzle ORM                                                                                 |
+| Auth            | Clerk                                                                                                       |
+| Background jobs | Inngest                                                                                                     |
+| Realtime        | Ably                                                                                                        |
+| KYC             | Dojah (sandbox)                                                                                             |
+| Payments        | Paystack (test mode)                                                                                        |
+| Email           | Resend + React Email                                                                                        |
+| Monitoring      | Sentry, pino structured logs                                                                                |
+| Rate limiting   | Upstash Redis                                                                                               |
+| Testing         | Vitest, fast-check, Playwright                                                                              |
+| Hosting and CI  | Vercel, GitHub Actions                                                                                      |
 
 Why each was chosen: [docs/TOOL-CHOICES.md](docs/TOOL-CHOICES.md).
 
@@ -188,48 +192,68 @@ Why each was chosen: [docs/TOOL-CHOICES.md](docs/TOOL-CHOICES.md).
 
 ## 7. Repository layout
 
-_Planned; created in M0._
-
 ```
 apps/
-  web/        customer web app (Next.js)
-  admin/      admin dashboard (Next.js)
-  api/        REST API, webhooks, background jobs (Hono + Inngest)
+  web/        customer web app (Next.js 16, Tailwind 4)          port 3000
+  admin/      admin dashboard (Next.js 16, Tailwind 4)           port 3001
+  api/        REST API (Hono), OpenAPI docs at /docs              port 4000
 packages/
-  domain/     pure business logic: allocation engine, money, ledger rules (no I/O)
-  db/         Drizzle schema, migrations, seed data
-  contracts/  Zod schemas, error catalogue, OpenAPI spec, typed API client
-  ui/         design tokens and shared components from Figma
-  config/     shared lint, TypeScript and Tailwind config
-docs/         plan, Figma map, tool choices, architecture decisions
+  contracts/  Zod schemas shared by API and apps, the error catalogue
+  db/         Neon connection (Drizzle); schema arrives in M1
+  ui/         Figma design tokens, logo, Button, full-page status screens
+  domain/     (M1) allocation engine and ledger rules, pure functions, no I/O
+scripts/      secrets:set and secrets:check (encrypted .env handling)
+docs/         plan, Figma map, key guide, tool choices
 ```
 
 ---
 
 ## 8. Getting started
 
-_Filled in during M0._ Prerequisites will be Node.js 22+, pnpm, and free sandbox accounts for the services in
-[section 9](#9-environment-variables).
+**Prerequisites:** Node.js 22 or newer, pnpm 11, Git.
+
+> **Windows:** clone into a short path such as `C:\dev`. Windows can't start programs whose full path is longer
+> than 260 characters, and some tool binaries live deep inside `node_modules`.
 
 ```bash
+git clone https://github.com/EmeditWeb/paysplit-payment.git
+cd paysplit-payment
 pnpm install
-cp .env.example .env      # then fill in your sandbox keys
-pnpm db:migrate
-pnpm dev                  # web, admin and api together
+pnpm secrets:set          # add each key from docs/KEYS.md (hidden input, stored encrypted)
+pnpm secrets:check        # see which keys are set
+pnpm dev                  # web :3000, admin :3001, api :4000
 ```
+
+| Command                     | What it does                                             |
+| --------------------------- | -------------------------------------------------------- |
+| `pnpm dev`                  | Runs web, admin and API together with the decrypted keys |
+| `pnpm test`                 | Runs every test suite                                    |
+| `pnpm typecheck`            | Type-checks every package                                |
+| `pnpm lint` / `pnpm format` | Checks / fixes lint and formatting (Biome)               |
+| `pnpm build`                | Production builds of all apps                            |
 
 ---
 
 ## 9. Environment variables
 
-_A complete `.env.example` arrives in M0._ No real keys are ever committed. Every service runs in free sandbox or test
-mode, so no real money moves and no real identity data is used.
+Every variable is listed in [`.env.example`](.env.example), tagged with the milestone that first needs it.
+[docs/KEYS.md](docs/KEYS.md) walks through creating each account and finding each key.
+
+Keys never go into a file by hand. `pnpm secrets:set` asks for the value with hidden input and stores it encrypted
+in `.env` using [dotenvx](https://dotenvx.com); the decryption key stays in `.env.keys`. Both files are git-ignored.
+Every service runs in free sandbox or test mode, so no real money moves and no real identity data is used.
 
 ---
 
 ## 10. Testing
 
-_Grows with every milestone._ Planned layers:
+**Today (M0):** 14 tests. The API suite checks health and readiness, the standard error body on unknown routes,
+that internal error details never reach the client, oversized request rejection, the CORS allow-list, and that the
+OpenAPI document lists every error code. The contracts suite checks the error catalogue itself.
+CI (GitHub Actions) runs lint, type checks, tests and builds on every push.
+
+Layers that grow with each milestone:
+
 - **Unit and property tests** (Vitest + fast-check) on the allocation engine and ledger, e.g. "for any salary and any rule
   set, total allocated never exceeds the salary and every ledger entry sums to zero".
 - **API tests** against a disposable Neon database branch.
@@ -259,10 +283,10 @@ request. Database on **Neon**, with a separate branch for previews. Details adde
 
 ## 13. Documentation
 
-| Document | What's in it |
-|---|---|
-| [docs/PLAN.md](docs/PLAN.md) | Scope, architecture, milestones, risks |
-| [docs/FIGMA.md](docs/FIGMA.md) | Screen-by-screen map of the Figma design and design tokens |
-| [docs/TOOL-CHOICES.md](docs/TOOL-CHOICES.md) | Every tool, sandbox and framework, and why |
-| [DEPENDENCIES.md](DEPENDENCIES.md) | Every package and service in use |
-| OpenAPI spec | Served by the API at `/v1/openapi.json` (from M0) |
+| Document                                     | What's in it                                               |
+| -------------------------------------------- | ---------------------------------------------------------- |
+| [docs/PLAN.md](docs/PLAN.md)                 | Scope, architecture, milestones, risks                     |
+| [docs/FIGMA.md](docs/FIGMA.md)               | Screen-by-screen map of the Figma design and design tokens |
+| [docs/TOOL-CHOICES.md](docs/TOOL-CHOICES.md) | Every tool, sandbox and framework, and why                 |
+| [DEPENDENCIES.md](DEPENDENCIES.md)           | Every package and service in use                           |
+| OpenAPI spec                                 | Served by the API at `/v1/openapi.json` (from M0)          |

@@ -1,0 +1,8 @@
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm 11 blocks dependency build scripts unless listed here.
+# esbuild: its postinstall is only an optional speed-up; the platform binary installs as a normal package.
+allowBuilds:
+  esbuild: false

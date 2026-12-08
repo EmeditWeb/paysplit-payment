@@ -7,12 +7,14 @@ Status key: ✅ in use · 🟡 chosen, being wired in · 🔁 replaced (with rea
 
 ---
 
-## Language: TypeScript, end to end 🟡
+## Language: TypeScript, end to end ✅
+
 One language across web, admin, API and shared business logic. The biggest win is **shared schemas**: the same Zod
 schema validates a form in the browser, validates the request at the API edge, and generates the OpenAPI spec.
 So the UI, the API and the docs can't drift apart.
 
 **Considered: Go for the API.** Go has excellent concurrency and a small runtime. We chose not to use it here because:
+
 - On Vercel each request runs as a short-lived serverless function, so Go's long-running concurrency model gives little advantage.
 - PaySplit's work per salary is small and I/O-bound (a handful of database writes and provider calls). Retries and
   fan-out are handled by Inngest, not by in-process goroutines.
@@ -20,14 +22,16 @@ So the UI, the API and the docs can't drift apart.
 
 Revisit if a single long-running service needs high-throughput processing (e.g. bulk payroll for employers).
 
-## API framework: Hono 🟡
+## API framework: Hono ✅
+
 - Small and fast; runs natively on Vercel functions.
 - `@hono/zod-openapi` generates the OpenAPI spec from the same Zod schemas used for validation, which keeps
   "every error code is listed in the spec" true by construction.
 - **Considered:** Express (most familiar, but OpenAPI and typing are added through extra libraries); Next.js API routes
   (ties the API to the web app, but the admin and mobile apps need a standalone API).
 
-## Web and admin: Next.js (App Router) 🟡
+## Web and admin: Next.js 16 (App Router) + Tailwind CSS 4 ✅
+
 - Server rendering for fast first loads, file-based routing, first-class Vercel support, Clerk integration.
 - Two separate apps (customer and admin) because the PRD requires the admin dashboard to be separate and
   inaccessible to customer accounts.
@@ -36,11 +40,13 @@ Revisit if a single long-running service needs high-throughput processing (e.g. 
 - **Data:** TanStack Query for server state; refreshed by realtime events, never by timers.
 - **Forms:** React Hook Form + Zod (shared schemas).
 
-## Monorepo: pnpm + Turborepo 🟡
+## Monorepo: pnpm + Turborepo ✅
+
 Web, admin, API and shared packages in one repo with cached builds and one CI pipeline. Shared packages keep
 business logic (`domain`), database schema (`db`) and API contracts (`contracts`) in one place.
 
 ## Database: Neon Postgres + Drizzle ORM 🟡
+
 - **Postgres** because money needs real transactions, row locks, unique constraints and check constraints
   (e.g. "every ledger entry sums to zero").
 - **Neon** for its free serverless Postgres and **database branching**: each test run and preview deploy gets its own
@@ -49,16 +55,19 @@ business logic (`domain`), database schema (`db`) and API contracts (`contracts`
   which supports interactive transactions.
 
 ## Authentication: Clerk 🟡
+
 Email and password, email verification codes, password reset, MFA, session management and device lists out of the box.
 These are security-critical, and building them by hand is where bugs hide. Admins are marked with a role in Clerk
 metadata and checked on the server for every admin route.
 
 ## KYC: Dojah (sandbox) 🟡
+
 Nigerian provider covering **BVN and NIN lookup plus liveness** in one sandbox, as the brief requires for Nigerian candidates.
 Sits behind a `VerificationProvider` interface with a region router, so an international provider can be added as one adapter.
 **Alternatives:** Smile ID, Prembly (Nigeria); Didit, Persona, Stripe Identity (international).
 
 ## Payments: Paystack (test mode) 🟡
+
 Covers every money feature we need in one Nigerian sandbox: **dedicated virtual accounts** (the salary account),
 pay-in webhooks, bank list and **account-name lookup**, transfer recipients, **transfers with our own reference**
 (for idempotency), transfer webhooks, and transfer verification (for reconciliation).
@@ -66,38 +75,72 @@ Sits behind a `PaymentProvider` interface. **Fallback:** Flutterwave test mode, 
 a virtual-account credit (verified in the M0 spike).
 
 ## Background jobs and scheduling: Inngest 🟡
+
 Serverless functions on Vercel can't run long multi-step work. Inngest gives durable steps with automatic retries,
 per-event idempotency, and cron, all on a free tier. Used for: running splits, sending transfers, retrying, the daily
 reconciliation and missed-run check, scheduled reminders and monthly summaries.
 
 ## Realtime: Ably 🟡
+
 Project rule: **no client-side polling.** Neon has no built-in realtime, so after each committed change the API publishes
 an event to Ably. Web, admin and (later) Flutter subscribe with short-lived tokens scoped to their own channel.
 **Considered:** Pusher (similar; Ably's capability-scoped tokens fit per-user channels better), Supabase Realtime and
 Convex (both require moving off Neon), server-sent events from Vercel functions (connections time out on serverless).
 
 ## Email: Resend + React Email 🟡
+
 Free tier, simple API, and email templates written as React components that share the design tokens.
 
 ## Rate limiting: Upstash Redis 🟡
+
 Serverless-friendly Redis over HTTP with a ready-made rate-limit library; free tier.
 
 ## Monitoring: Sentry + pino 🟡
+
 Sentry (free tier) for error tracking across web, admin and API. pino for structured JSON logs, with PII redaction
 built into the logger config.
 
-## Testing: Vitest, fast-check, Playwright 🟡
+## Testing: Vitest (✅), fast-check and Playwright (🟡)
+
 - **Vitest:** fast TypeScript unit and API tests.
 - **fast-check:** property-based tests for the money engine (thousands of random salaries and rule sets).
 - **Playwright:** end-to-end user journeys in a real browser.
 
 ## Hosting and CI: Vercel + GitHub Actions 🟡
+
 Vercel's free tier hosts all three apps with preview deployments per pull request. GitHub Actions runs lint, type
 checks, tests and builds on every push.
 
+## Secrets: dotenvx ✅
+
+Keys never travel through chat, a commit, or a hand-edited file. `pnpm secrets:set` reads a value with hidden
+input and dotenvx stores it **encrypted** in `.env` (public-key encryption); the private key lives in `.env.keys`.
+Both files are git-ignored. `pnpm dev` decrypts at runtime with `dotenvx run`.
+**Considered:** plain `.env` files (values sit in clear text on disk), 1Password or Doppler CLIs (extra accounts,
+and not free for every feature).
+
+## Linting and formatting: Biome ✅
+
+One fast tool for lint and format across TypeScript, JSON and Markdown, with a single config file. Replaces the
+usual ESLint + Prettier pair and their plugin set. The no-console rule keeps stray logs out of committed code.
+
+## API documentation: Scalar ✅
+
+Renders the OpenAPI spec at `/docs` with a request console. The spec itself is generated from the Zod schemas,
+so the docs can't drift from what the API validates. The error catalogue is embedded in the spec description.
+
+## Version notes ✅
+
+- **TypeScript is pinned to 5.9.** TypeScript 7 (the Go rewrite) was the default install, but Next.js tooling
+  still relies on the 5.x compiler API.
+- **pnpm 11** blocks dependency install scripts unless allowed. esbuild's script is skipped because its platform
+  binary already installs as a normal package.
+
 ## Design: Figma (via the Figma MCP connector) ✅
+
 The provided Figma file is the source of truth for every screen and token. Screens missing from the design
 (404, error states) are designed in the same system. See [FIGMA.md](FIGMA.md).
 
 ## AI-assisted development: Claude Code ✅
+
 Used as a pair programmer for planning, implementation, testing and code audits at the end of each milestone.
