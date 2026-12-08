@@ -1,3 +1,9 @@
 @import "tailwindcss";
 @import "@paysplit/ui/tokens.css";
 @source "../../../../packages/ui/src";
+
+/* Landing page only: Figma uses Arimo for the hero line and Poppins for the store badges. */
+@theme inline {
+  --font-arimo: var(--font-arimo-face), Arial, sans-serif;
+  --font-poppins: var(--font-poppins-face), ui-sans-serif, sans-serif;
+}

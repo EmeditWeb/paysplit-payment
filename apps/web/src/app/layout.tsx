@@ -1,9 +1,16 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Arimo, Inter, Poppins } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const arimo = Arimo({ subsets: ["latin"], variable: "--font-arimo-face", display: "swap" });
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-poppins-face",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: { default: "PaySplit", template: "%s | PaySplit" },
@@ -12,7 +19,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en-NG" className={inter.variable}>
+    <html lang="en-NG" className={`${inter.variable} ${arimo.variable} ${poppins.variable}`}>
       <body className="font-sans antialiased">{children}</body>
     </html>
   );
