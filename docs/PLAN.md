@@ -140,6 +140,10 @@ and invalidate the matching TanStack Query keys. No `refetchInterval` anywhere. 
 
 ## 4. Milestones (each ends with tests green → audit → commit/push)
 
+**Split of work (decided 2026-12-08):** Codex builds every screen from Figma (desktop and mobile) as presentational
+components with fixtures, per [CODEX-HANDOFF.md](CODEX-HANDOFF.md). Claude builds the backend and wires real data into
+those screens as each milestone lands. "Figma screens" in the milestones below means wiring Codex's screens.
+
 | #   | Milestone                   | Day   | Exit criteria                                                                                                                                                                                                                                                   |
 | --- | --------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | M0  | **Foundations & spikes**    | 1     | Monorepo, CLAUDE.md, DEPENDENCIES.md, CI, Neon + Drizzle baseline, Clerk wired in web/admin/api, API skeleton with OpenAPI at `/docs`, Vercel deploys of all three. **Spikes:** Paystack test DVA + simulated credit webhook; Dojah sandbox BVN/NIN + liveness. |
