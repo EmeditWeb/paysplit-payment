@@ -89,7 +89,10 @@ export function createApp({ env, logger, checkDatabase }: AppDeps) {
     },
     servers: [{ url: "/" }],
   });
-  app.get("/docs", Scalar({ url: "/v1/openapi.json", pageTitle: "PaySplit API" }));
+  app.get(
+    "/docs",
+    Scalar({ url: "/v1/openapi.json", pageTitle: "PaySplit API", showDeveloperTools: "never" }),
+  );
 
   app.notFound((c) => errorResponse(c, new AppError("NOT_FOUND")));
   app.onError((err, c) => errorResponse(c, toAppError(err, logger, c.get("requestId") ?? "unknown")));
