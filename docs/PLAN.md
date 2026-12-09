@@ -168,6 +168,17 @@ Audit at the end of every milestone: `/ponytail-audit` (or `/code-review`) on th
 3. **Vercel functions + long work**: all multi-step money work runs in Inngest steps, not in the request.
 4. **Neon serverless transactions**: use the Neon `Pool` (WebSocket) driver for interactive transactions + row locks.
 
+### Spike results (2026-12-09, scripts in `scripts/spikes/`)
+
+| Check                                             | Result                                                                                      |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Neon connection                                   | ✅ PostgreSQL 18 over the pooled connection                                                 |
+| Paystack bank list                                | ✅ 300 Nigerian banks                                                                       |
+| Paystack dedicated virtual account (risk 1)       | ❌ "Dedicated NUBAN is not available for your business" (feature not enabled on account)    |
+| Paystack account-name lookup and transfer         | ⚠️ not proven: needs Paystack's test account numbers and a test balance                     |
+| Dojah BVN and NIN lookup                          | ✅ names, date of birth, phone and photo returned for the sandbox test numbers              |
+| Dojah selfie match against the BVN photo (risk 2) | ✅ endpoint works in sandbox (`match`, `confidence_value`); active liveness uses the widget |
+
 ---
 
 ## 6. Open decisions (need the user)
