@@ -205,7 +205,7 @@ export function RuleForm({
         <label className="grid gap-1 text-sm">
           Qualifying inflow
           <select
-            className="h-11 rounded-sm border border-border bg-white px-2"
+            className="h-11 rounded-sm border border-border bg-surface px-2"
             value={condition}
             onChange={(event) => setCondition(event.currentTarget.value)}
           >
@@ -217,7 +217,7 @@ export function RuleForm({
         <label className="grid gap-1 text-sm">
           Execution mode
           <select
-            className="h-11 rounded-sm border border-border bg-white px-2"
+            className="h-11 rounded-sm border border-border bg-surface px-2"
             value={mode}
             onChange={(event) => setMode(event.currentTarget.value)}
           >

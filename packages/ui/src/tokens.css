@@ -33,6 +33,7 @@
 
   /* Surfaces, text and borders */
   --color-surface: #ffffff;
+  --color-on-primary: #ffffff;
   --color-canvas: #fbfbfb;
   --color-charcoal: #171918;
   --color-border: #e4e4e4;

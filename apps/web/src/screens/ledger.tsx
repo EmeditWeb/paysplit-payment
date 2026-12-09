@@ -101,7 +101,7 @@ export function Ledger({
                 value={search}
                 onChange={(event) => onSearchChange(event.currentTarget.value)}
                 placeholder="Search"
-                className={`h-11 max-w-full rounded-sm border border-border bg-white pl-10 pr-3 text-sm ${focus}`}
+                className={`h-11 max-w-full rounded-sm border border-border bg-surface pl-10 pr-3 text-sm ${focus}`}
               />
             </label>
           ) : null}

@@ -14,3 +14,83 @@
     display: none;
   }
 }
+
+.paysplit-theme-toggle .paysplit-sun {
+  display: none;
+}
+
+:root[data-paysplit-theme="dark"]:not(:has([data-paysplit-marketing])) {
+  color-scheme: dark;
+  --color-canvas: #0c1320;
+  --color-surface: #142033;
+  --color-charcoal: #eef4fc;
+  --color-border: #304158;
+  --color-border-soft: #29394e;
+  --color-field-border: #50617a;
+  --color-field-label: #e5edf9;
+  --color-field-hint: #bdcce0;
+  --color-field-placeholder: #aabbd0;
+
+  --color-gray-50: #1a283c;
+  --color-gray-100: #24344b;
+  --color-gray-150: #2b3d56;
+  --color-gray-200: #32445c;
+  --color-gray-300: #6b7e98;
+  --color-gray-600: #a7b8ce;
+  --color-gray-700: #becde0;
+  --color-gray-800: #d8e3f3;
+
+  --color-primary-50: #172d44;
+  --color-primary-100: #243f59;
+  --color-primary-150: #365577;
+  --color-primary-400: #86cbfc;
+  --color-primary-500: #65c0ff;
+  --color-primary-600: #56b3f4;
+  --color-primary-700: #9bd6ff;
+  --color-primary-800: #bce5ff;
+  --color-on-primary: #071829;
+  --color-violet-50: #292344;
+  --paysplit-chart-secondary: #a898ff;
+
+  --color-success: #8ce3a7;
+  --color-success-bg: #17372d;
+  --color-danger: #ffaaa9;
+  --color-danger-bg: #442631;
+  --color-pending: #ffcf96;
+  --color-pending-bg: #402e25;
+}
+
+:root[data-paysplit-theme="dark"]:not(:has([data-paysplit-marketing])) .paysplit-wordmark.text-black {
+  color: var(--color-charcoal);
+}
+
+:root[data-paysplit-theme="dark"] .paysplit-theme-toggle .paysplit-moon {
+  display: none;
+}
+
+:root[data-paysplit-theme="dark"] .paysplit-theme-toggle .paysplit-sun {
+  display: block;
+}
+
+:root[data-paysplit-theme="dark"]:not(:has([data-paysplit-marketing])) img[src^="/foundations/"]:is(
+  [src$="/arrow-right.svg"],
+  [src$="/bell.svg"],
+  [src$="/chevron.svg"],
+  [src$="/close.svg"],
+  [src$="/eye.svg"],
+  [src$="/search.svg"]
+) {
+  filter: invert(1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .paysplit-loader-mark {
+    animation: paysplit-loader-roll 1.15s cubic-bezier(0.42, 0, 0.24, 1) infinite;
+  }
+
+  @keyframes paysplit-loader-roll {
+    0% { transform: translateY(0) rotate(0); }
+    45% { transform: translateY(-5px) rotate(190deg); }
+    80%, 100% { transform: translateY(0) rotate(360deg); }
+  }
+}

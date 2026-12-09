@@ -29,7 +29,11 @@ import {
 } from "./shared";
 
 export type Partition = { label: string; money: Money; basisPoints: number; tone: "blue" | "green" | "gray" };
-const fills = { blue: "#33a7f5", green: "#0f324a", gray: "#d6edfd" };
+const fills = {
+  blue: "var(--color-primary-500)",
+  green: "var(--paysplit-chart-secondary, var(--color-primary-850))",
+  gray: "var(--color-primary-100)",
+};
 
 export function CashFlow({
   periods,
@@ -64,7 +68,10 @@ export function CashFlow({
             Wallets
           </span>
           <span>
-            <span aria-hidden="true" className="mr-1 inline-block size-2 rounded-full bg-primary-850" />
+            <span
+              aria-hidden="true"
+              className="mr-1 inline-block size-2 rounded-full bg-[var(--paysplit-chart-secondary,var(--color-primary-850))]"
+            />
             Beneficiaries
           </span>
         </div>
@@ -86,7 +93,7 @@ export function CashFlow({
                   style={{ height: `${(Math.abs(item.wallet.amountMinor) / max) * 90}%` }}
                 />
                 <span
-                  className="paysplit-chart-bar w-full max-w-6 rounded-t bg-primary-850"
+                  className="paysplit-chart-bar w-full max-w-6 rounded-t bg-[var(--paysplit-chart-secondary,var(--color-primary-850))]"
                   style={{ height: `${(Math.abs(item.beneficiary.amountMinor) / max) * 90}%` }}
                 />
               </button>
@@ -140,7 +147,7 @@ export function SalaryPartition({ parts, remaining }: { parts: readonly Partitio
         className="mx-auto my-4 grid aspect-square w-full max-w-52 place-items-center rounded-full p-6"
         style={{ background: gradient }}
       >
-        <div className="grid size-full place-content-center rounded-full bg-white px-4 text-center">
+        <div className="grid size-full place-content-center rounded-full bg-surface px-4 text-center">
           <p className="text-xs text-gray-700">Salary Remaining</p>
           <p className="text-base font-semibold break-all sm:text-lg">{formatMoney(remaining)}</p>
         </div>
