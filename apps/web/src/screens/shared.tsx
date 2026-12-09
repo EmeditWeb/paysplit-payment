@@ -16,6 +16,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useId } from "react";
+import { PaySplitCardArtwork } from "./paysplit-card-art";
 
 export type ScreenStatus = "default" | "loading" | "empty" | "error" | "success";
 export type ScreenState = { status?: ScreenStatus; message?: string; onRetry?: () => void };
@@ -175,6 +176,7 @@ export function WebFrame({
               : "flex min-h-[100px] flex-wrap items-center justify-between gap-4 py-5"
           }
         >
+          {hero ? <PaySplitCardArtwork placement="dashboard" /> : null}
           <div
             key={title}
             className={hero ? "paysplit-page-enter relative z-10 min-w-0" : "paysplit-page-enter min-w-0"}

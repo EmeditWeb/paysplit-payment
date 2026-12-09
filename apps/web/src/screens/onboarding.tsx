@@ -11,6 +11,7 @@ import {
   RuleForm,
   type RuleOptions,
 } from "./forms";
+import { PaySplitCardArtwork } from "./paysplit-card-art";
 import {
   ActionLink,
   type Field,
@@ -305,6 +306,7 @@ export function SetupScreen({
                     ? "Set up a direct debit so you can add money straight from your bank account."
                     : "Verify your card with a one-time charge of ₦100. It is added to your remaining balance."}
                 </p>
+                {stage === "card" ? <PaySplitCardArtwork placement="setup" /> : null}
                 <ScreenForm
                   key={stage}
                   {...form}

@@ -1,0 +1,155 @@
+.art {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 78% 52%, #2847b877, transparent 58%),
+    radial-gradient(ellipse at 85% 93%, #17629058, transparent 45%);
+}
+
+.art::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: repeating-radial-gradient(
+    ellipse at 75% 42%,
+    transparent 0 16px,
+    #8cbcff32 17px 18px,
+    transparent 19px 25px
+  );
+  mask-image: linear-gradient(103deg, transparent 7%, black 58%, #0008);
+}
+
+.dashboard {
+  position: absolute;
+  inset: 0 0 0 22%;
+}
+
+.setup {
+  min-block-size: 8.75rem;
+  border-radius: 1rem;
+  background-color: #090e24;
+}
+
+.stack {
+  position: relative;
+  inline-size: clamp(12rem, 25vw, 20rem);
+  aspect-ratio: 1.586;
+  container-type: inline-size;
+}
+
+.dashboard .stack {
+  display: none;
+  margin-inline-start: 15%;
+  margin-block-end: 2.75rem;
+}
+
+.setup .stack {
+  inline-size: min(10.75rem, 64%);
+}
+
+.back,
+.face {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #8ca7ff80;
+  border-radius: 7cqi;
+  box-shadow: 0 22px 40px -14px #000c;
+}
+
+.back {
+  transform: translate(10%, -6%) rotate(11deg);
+  background: linear-gradient(141deg, #294176, #101939 52%, #081123);
+}
+
+.face {
+  overflow: hidden;
+  transform: rotate(-8deg);
+  background:
+    radial-gradient(ellipse at 88% 9%, #6961fb, transparent 63%),
+    linear-gradient(135deg, #162965, #10184a 53%, #26389d);
+  color: #fff;
+}
+
+.face::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background:
+    repeating-radial-gradient(ellipse at 100% 15%, transparent 0 7px, #c4dcff35 8px 9px, transparent 10px 14px);
+  mask-image: linear-gradient(112deg, transparent 21%, black 88%);
+}
+
+.wordmark,
+.chip,
+.mask,
+.mastercard {
+  position: absolute;
+}
+
+.wordmark {
+  inset: 11% auto auto 8%;
+  font-size: 8.5cqi;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+
+.chip {
+  inset: 36% auto auto 8%;
+  inline-size: 13cqi;
+  block-size: 10cqi;
+  border: 1px solid #ffffff80;
+  border-radius: 2cqi;
+  background:
+    linear-gradient(90deg, transparent 45%, #586788 46% 52%, transparent 53%),
+    repeating-linear-gradient(0deg, transparent 0 29%, #586788 30% 34%),
+    linear-gradient(135deg, #e8efff, #a5b6dc 50%, #f1f4ff);
+}
+
+.mask {
+  inset: auto auto 13% 8%;
+  font-size: 4.25cqi;
+  letter-spacing: 0.07em;
+  color: #edf2ff;
+}
+
+.mastercard {
+  inset: auto 8% 12% auto;
+  inline-size: 17cqi;
+  block-size: 10.6cqi;
+}
+
+.mastercard::before,
+.mastercard::after {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 10.6cqi;
+  border-radius: 50%;
+  content: "";
+}
+
+.mastercard::before {
+  inset-inline-start: 0;
+  background: #eb001b;
+}
+
+.mastercard::after {
+  inset-inline-end: 0;
+  background: radial-gradient(circle 5.3cqi at -1.1cqi 50%, #ff5f00 99%, #f79e1b 100%);
+}
+
+@media (min-width: 48rem) {
+  .dashboard .stack {
+    display: block;
+  }
+}
+
+@media (max-width: 47.999rem) {
+  .dashboard {
+    inset-inline-start: 5%;
+    opacity: 0.66;
+  }
+}
