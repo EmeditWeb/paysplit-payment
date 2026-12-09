@@ -14,6 +14,10 @@ export type ModalProps = {
   wide?: boolean;
   width?: number;
   headerImageSrc?: string;
+  mobilePage?: boolean;
+  mobileTitle?: string;
+  mobileAction?: ReactNode;
+  mobileIcon?: boolean;
 };
 
 export function Modal({
@@ -27,6 +31,10 @@ export function Modal({
   wide,
   width,
   headerImageSrc,
+  mobilePage = false,
+  mobileTitle,
+  mobileAction,
+  mobileIcon = false,
 }: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -47,17 +55,13 @@ export function Modal({
         event.preventDefault();
         onClose();
       }}
-      className={`paysplit-dialog fixed inset-x-0 bottom-0 m-0 max-h-[calc(100dvh-1rem)] w-full max-w-none overflow-y-auto rounded-t-[20px] bg-surface text-charcoal shadow-xl backdrop:bg-black/50 md:inset-0 md:m-auto md:w-[calc(100%-2rem)] md:rounded-[20px] md:max-w-(--dialog-width)`}
+      className={`paysplit-dialog fixed inset-x-0 bottom-0 m-0 max-h-[calc(100dvh-1rem)] w-full max-w-none overflow-y-auto rounded-t-[20px] bg-surface text-charcoal shadow-xl backdrop:bg-black/50 md:inset-0 md:m-auto md:w-[calc(100%-2rem)] md:rounded-[20px] md:max-w-(--dialog-width) ${mobilePage ? "paysplit-app-dialog-page max-md:inset-0 max-md:h-dvh max-md:max-h-dvh max-md:rounded-none max-md:shadow-none" : ""}`}
     >
       <div
-        className={
-          headerImageSrc
-            ? "relative px-4 pt-16 pb-5 text-center sm:px-6"
-            : "relative px-4 pt-6 pb-5 text-center sm:px-6"
-        }
+        className={`relative px-4 pb-5 text-center sm:px-6 ${headerImageSrc ? "pt-16" : "pt-6"} ${mobilePage ? "max-md:pt-20 max-md:pb-7" : ""}`}
       >
         {headerImageSrc ? (
-          <div className="absolute inset-x-0 top-0 h-12">
+          <div className={`absolute inset-x-0 top-0 h-12 ${mobilePage ? "max-md:hidden" : ""}`}>
             <Image
               src={headerImageSrc}
               alt=""
@@ -68,17 +72,53 @@ export function Modal({
             />
           </div>
         ) : null}
+        {mobileAction ? (
+          <div className="absolute top-4 right-4 left-[4.5rem] flex min-h-11 items-center justify-end text-sm md:hidden">
+            {mobileAction}
+          </div>
+        ) : null}
         <button
           type="button"
           onClick={onClose}
           aria-label="Close dialog"
-          className="absolute top-4 right-4 grid size-11 place-items-center rounded-sm hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-primary-600"
+          className={`absolute top-4 right-4 grid size-11 place-items-center rounded-sm hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-primary-600 ${mobilePage ? "max-md:right-auto max-md:left-4" : ""}`}
         >
-          <Image src="/foundations/close.svg" alt="" width={24} height={24} unoptimized />
+          {mobilePage ? (
+            <Image
+              src="/app-design/back.svg"
+              alt=""
+              width={44}
+              height={44}
+              className="md:hidden"
+              unoptimized
+            />
+          ) : null}
+          <Image
+            src="/foundations/close.svg"
+            alt=""
+            width={24}
+            height={24}
+            className={mobilePage ? "max-md:hidden" : ""}
+            unoptimized
+          />
         </button>
-        {icon ? <div className="mb-4 flex justify-center">{icon}</div> : null}
-        <h2 id={`${id}-title`} className="px-11 text-xl leading-7 font-semibold">
-          {title}
+        {icon ? (
+          <div className={`mb-4 flex justify-center ${mobilePage && !mobileIcon ? "max-md:hidden" : ""}`}>
+            {icon}
+          </div>
+        ) : null}
+        <h2
+          id={`${id}-title`}
+          className={`px-11 text-xl leading-7 font-semibold ${mobilePage ? "max-md:px-0 max-md:text-2xl" : ""}`}
+        >
+          {mobileTitle ? (
+            <>
+              <span className="md:hidden">{mobileTitle}</span>
+              <span className="hidden md:inline">{title}</span>
+            </>
+          ) : (
+            title
+          )}
         </h2>
         {description ? (
           <p id={`${id}-description`} className="mt-1 text-sm leading-5 text-field-hint">

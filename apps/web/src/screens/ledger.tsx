@@ -14,6 +14,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { type Transaction, transactionTones } from "./fixtures";
+import { MobileActivityList } from "./mobile-activity-list";
 import {
   Details,
   focus,
@@ -96,7 +97,7 @@ export function Ledger({
       actions={
         <>
           {onSearchChange ? (
-            <label className="relative">
+            <label className="relative min-w-0 max-md:w-full">
               <span className="sr-only">Search transactions</span>
               <Image
                 className="pointer-events-none absolute top-3 left-3"
@@ -111,7 +112,7 @@ export function Ledger({
                 value={search}
                 onChange={(event) => onSearchChange(event.currentTarget.value)}
                 placeholder="Search"
-                className={`h-11 max-w-full rounded-sm border border-border bg-surface pl-10 pr-3 text-sm ${focus}`}
+                className={`h-11 max-w-full rounded-sm max-md:w-full border border-border bg-surface pl-10 pr-3 text-sm ${focus}`}
               />
             </label>
           ) : null}
@@ -121,15 +122,23 @@ export function Ledger({
         </>
       }
     >
-      <DataTable
-        label={title}
-        columns={columns}
-        rows={transactions}
-        selectedIds={selected}
-        onSelectionChange={setSelected}
-        {...(onLoadMore ? { onLoadMore } : {})}
-        emptyState={<EmptyState title="No activity yet" description="Activities will be displayed here." />}
-      />
+      <div className="md:hidden">
+        <MobileActivityList
+          rows={transactions.data}
+          onLoadMore={transactions.nextCursor ? onLoadMore : undefined}
+        />
+      </div>
+      <div className="hidden md:block">
+        <DataTable
+          label={title}
+          columns={columns}
+          rows={transactions}
+          selectedIds={selected}
+          onSelectionChange={setSelected}
+          {...(onLoadMore ? { onLoadMore } : {})}
+          emptyState={<EmptyState title="No activity yet" description="Activities will be displayed here." />}
+        />
+      </div>
     </Panel>
   );
 }
@@ -146,6 +155,14 @@ export function TransactionsScreen({
     <WebFrame
       active="/transactions"
       title="Transactions"
+      mobile={{
+        title: "History",
+        actions: (
+          <Button size="sm" onClick={onExport} {...gate}>
+            Export
+          </Button>
+        ),
+      }}
       actions={
         <Button onClick={onExport} {...gate}>
           Export Statement CSV
@@ -195,6 +212,8 @@ export function ReceiptScreen({
           open={open}
           onClose={onClose}
           title="Transaction receipt"
+          mobilePage
+          mobileTitle="Details"
           width={480}
           actions={
             <Button className="w-full" onClick={onExport} {...gate}>

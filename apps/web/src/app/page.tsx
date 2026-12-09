@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import LandingScreen from "@/screens/landing";
 import { LandingAlternate } from "@/screens/landing-alternate";
+import { MobileWelcome } from "@/screens/mobile-welcome";
 import { PublicFooter } from "@/screens/public-site";
 import type { Query } from "@/screens/route-values";
 import { LandingStructuredData } from "./landing-seo";
@@ -45,14 +46,17 @@ export default async function Page({ searchParams }: PageProps) {
   const alternate = (await searchParams).variant === "cards";
   return (
     <div className="contents" data-paysplit-fixed-theme>
-      {alternate ? (
-        <LandingAlternate />
-      ) : (
-        <>
-          <LandingStructuredData />
-          <LandingScreen />
-        </>
-      )}
+      <MobileWelcome />
+      <div className="hidden md:contents">
+        {alternate ? (
+          <LandingAlternate />
+        ) : (
+          <>
+            <LandingStructuredData />
+            <LandingScreen />
+          </>
+        )}
+      </div>
       <PublicFooter landing />
     </div>
   );

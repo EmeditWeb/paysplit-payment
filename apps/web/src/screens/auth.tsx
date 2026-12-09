@@ -126,9 +126,25 @@ export function AuthScreen({
   const isEntryForm = flow === "sign-in" || flow === "sign-up";
   return (
     <div className="contents" data-paysplit-fixed-theme={isEntryForm || undefined}>
-      <LandingScreen />
+      <div className="hidden md:contents">
+        <LandingScreen />
+      </div>
       <Modal
         open
+        mobilePage
+        mobileIcon={flow === "welcome"}
+        {...(flow === "verify-email" ? { mobileTitle: "Check Your Email" } : {})}
+        {...(flow === "sign-up" ? { mobileTitle: "Create Account" } : {})}
+        mobileAction={
+          isEntryForm ? (
+            <Link
+              className={`inline-flex min-h-11 items-center text-primary-700 ${focus}`}
+              href={flow === "sign-up" ? "/sign-in" : "/sign-up"}
+            >
+              {flow === "sign-up" ? "Already have an account? Log in" : "Don’t have an account? Sign up"}
+            </Link>
+          ) : null
+        }
         onClose={onClose}
         title={flow === "welcome" && name ? `${screen.title}, ${name}` : screen.title}
         description={
@@ -205,7 +221,7 @@ export function AuthScreen({
                 </div>
               ) : null}
               {flow === "sign-in" || flow === "sign-up" ? (
-                <p className="mt-5 border-t border-border pt-3 text-center text-sm text-gray-700">
+                <p className="mt-5 hidden border-t border-border pt-3 text-center text-sm text-gray-700 md:block">
                   {flow === "sign-in" ? "Don’t have an account?" : "Already have an account?"}{" "}
                   <Link
                     className={`inline-flex min-h-11 items-center font-medium text-primary-700 ${focus}`}
