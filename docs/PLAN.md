@@ -175,7 +175,11 @@ Audit at the end of every milestone: `/ponytail-audit` (or `/code-review`) on th
 | Neon connection                                   | ✅ PostgreSQL 18 over the pooled connection                                                 |
 | Paystack bank list                                | ✅ 300 Nigerian banks                                                                       |
 | Paystack dedicated virtual account (risk 1)       | ❌ "Dedicated NUBAN is not available for your business" (feature not enabled on account)    |
-| Paystack account-name lookup and transfer         | ⚠️ not proven: needs Paystack's test account numbers and a test balance                     |
+| Paystack account-name lookup and transfer         | ⚠️ not proven: the test account number did not resolve, so no transfer was attempted        |
+| Flutterwave bank list and account-name lookup     | ✅ 598 banks; test account resolves to a name                                               |
+| Flutterwave permanent virtual account (risk 1)    | ✅ created with a BVN, no expiry: this is the salary account. Paystack's gap is closed      |
+| Flutterwave temporary virtual account             | ✅ created with an amount and expiry                                                        |
+| Flutterwave transfer (payout)                     | ⚠️ blocked: "Please enable IP Whitelisting". Needs the caller's IP whitelisted in the dashboard |
 | Dojah BVN and NIN lookup                          | ✅ names, date of birth, phone and photo returned for the sandbox test numbers              |
 | Dojah selfie match against the BVN photo (risk 2) | ✅ endpoint works in sandbox (`match`, `confidence_value`); active liveness uses the widget |
 
