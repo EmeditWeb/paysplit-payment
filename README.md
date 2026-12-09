@@ -275,8 +275,9 @@ rebuilds the projects whose code (or shared packages) changed. Every pull reques
 
 The API runs plain Node.js ES modules on Vercel, so two rules apply to server code:
 
-- Shared server packages (`contracts`, `db`) are compiled to `dist/` with esbuild as part of the build. Locally,
-  the `development` export condition points tools at the TypeScript source, so no build step is needed while coding.
+- Shared server packages (`contracts`, `db`) are compiled to `dist/` with esbuild as part of the build. The API's
+  dev server reads their TypeScript source through a custom `source` export condition. The Next apps use `dist/`,
+  because Turbopack cannot resolve `.js` imports to `.ts` files; `pnpm dev` builds the packages first.
 - Relative imports in the API and shared packages end in `.js` (TypeScript `NodeNext` resolution enforces this).
 
 The API reads `WEB_URL` and `ADMIN_URL` from the Vercel project to build its CORS allow-list. Database on **Neon**,
@@ -288,6 +289,11 @@ with a separate branch for previews (arrives with the database key).
 
 - Authentication by Clerk; every API route checks the session, ownership of the resource, and the user's KYC
   eligibility. Admin routes require the admin role.
+- Roles (`customer`, `support`, `admin`) and onboarding stage (`kyc`, `setup`, `verified`) live in Clerk public
+  metadata, which only the backend or the Clerk dashboard can write. A missing or unknown value falls back to the
+  least privilege: `customer`, and `kyc`. The permission map and stage rules are shared from `packages/contracts`.
+- Until a member is `verified`, exports, wallets, beneficiaries and split rules are locked in the web app, and
+  direct `?action=` links cannot open those forms. The API will enforce the same rule when those endpoints ship.
 - Secrets live only in environment variables, never in client code or the repo.
 - BVN, NIN and account numbers are masked in the UI and never written to logs.
 - Sensitive actions (rule changes, payouts, KYC events, sign-ins, admin actions) go to an audit log.

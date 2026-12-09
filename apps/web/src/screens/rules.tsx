@@ -23,6 +23,7 @@ import {
   ScreenContent,
   type ScreenState,
   Tabs,
+  useGate,
   WebFrame,
 } from "./shared";
 
@@ -69,6 +70,7 @@ export function RulesScreen({
   beneficiaries,
   ...state
 }: RulesProps) {
+  const gate = useGate();
   const columns: TableColumn<SplitRule>[] = [
     {
       key: "name",
@@ -113,7 +115,11 @@ export function RulesScreen({
     <WebFrame
       active="/split-rules"
       title="Split Rules"
-      actions={<Button onClick={() => onOpen("create")}>Add New Rule</Button>}
+      actions={
+        <Button onClick={() => onOpen("create")} {...gate}>
+          Add New Rule
+        </Button>
+      }
     >
       <ScreenContent {...state}>
         <div className="grid gap-4">
@@ -146,7 +152,11 @@ export function RulesScreen({
               emptyState={
                 <EmptyState
                   title="No split rules yet"
-                  action={<Button onClick={() => onOpen("create")}>Add New Rule</Button>}
+                  action={
+                    <Button onClick={() => onOpen("create")} {...gate}>
+                      Add New Rule
+                    </Button>
+                  }
                 />
               }
             />

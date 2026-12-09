@@ -1,6 +1,8 @@
 import { currentUser } from "@clerk/nextjs/server";
+import { type OnboardingStage, onboardingFrom } from "@paysplit/contracts";
 import { greeting, type Money } from "@paysplit/ui";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import type { Account } from "@/screens/fixtures";
 import type { DashboardData } from "@/screens/overview";
 
@@ -10,10 +12,11 @@ export type Member = {
   email: string;
   phoneNumber: string;
   createdAt: string;
+  onboarding: OnboardingStage;
 };
 
-/** The signed-in member as Clerk knows them. The (app) layout already guarantees a session. */
-export async function loadMember(): Promise<Member> {
+/** The signed-in member as Clerk knows them, fetched once per request. The (app) layout guarantees a session. */
+export const loadMember = cache(async (): Promise<Member> => {
   const user = await currentUser();
   if (!user) redirect("/sign-in");
   return {
@@ -22,8 +25,9 @@ export async function loadMember(): Promise<Member> {
     email: user.primaryEmailAddress?.emailAddress ?? "",
     phoneNumber: user.primaryPhoneNumber?.phoneNumber ?? "",
     createdAt: new Date(user.createdAt).toISOString(),
+    onboarding: onboardingFrom(user.publicMetadata),
   };
-}
+});
 
 /** No salary account is issued until KYC passes. */
 export function pendingAccount(member: Member): Account {
@@ -53,7 +57,7 @@ export function newMemberDashboard(member: Member): DashboardData {
     remaining: zero,
     transactions: { data: [], nextCursor: null },
     wallets: { data: [], nextCursor: null },
-    onboarding: "kyc",
+    onboarding: member.onboarding,
     changeBasisPoints: 0,
   };
 }

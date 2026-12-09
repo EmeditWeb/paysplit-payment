@@ -14,7 +14,7 @@ import {
 } from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
-import { type FormEvent, type ReactNode, useId } from "react";
+import { createContext, type FormEvent, type ReactNode, useContext, useId } from "react";
 import { ScreenLoading } from "./screen-loading";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -53,15 +53,36 @@ export const ngn = (amountMinor: number): Money => ({ amountMinor, currency: "NG
 export const focus =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
 
+// Money actions (exports, wallets, beneficiaries, split rules) stay locked until onboarding is complete.
+const ActionsLocked = createContext(false);
+export function ActionsLock({ locked, children }: { locked: boolean; children: ReactNode }) {
+  return <ActionsLocked value={locked}>{children}</ActionsLocked>;
+}
+const lockedHint = "Complete your account setup to use this";
+/** Spread onto a gated Button: disables it, with a hint, while onboarding is incomplete. */
+export function useGate() {
+  return useContext(ActionsLocked) ? { disabled: true, title: lockedHint } : {};
+}
+
 export function ActionLink({
   href,
   children,
   outline = false,
+  gated = false,
 }: {
   href: string;
   children: ReactNode;
   outline?: boolean;
+  /** Lock this link with the money actions until onboarding is complete. */
+  gated?: boolean;
 }) {
+  const gate = useGate();
+  if (gated && gate.disabled)
+    return (
+      <Button variant={outline ? "outline" : "primary"} size="sm" {...gate}>
+        {children}
+      </Button>
+    );
   return (
     <Link
       href={href}

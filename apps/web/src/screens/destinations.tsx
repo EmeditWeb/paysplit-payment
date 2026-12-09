@@ -28,6 +28,7 @@ import {
   ScreenForm,
   type ScreenState,
   Tabs,
+  useGate,
   WebFrame,
 } from "./shared";
 
@@ -135,12 +136,13 @@ export function DestinationsScreen({
   submitting,
   ...state
 }: DestinationsProps) {
+  const gate = useGate();
   return (
     <WebFrame
       active="/destinations"
       title="Destinations"
       actions={
-        <Button onClick={() => onOpen(tab === "wallets" ? "wallet" : "beneficiary")}>
+        <Button onClick={() => onOpen(tab === "wallets" ? "wallet" : "beneficiary")} {...gate}>
           {tab === "wallets" ? "Create Wallet" : "Add beneficiary"}
         </Button>
       }
@@ -159,7 +161,11 @@ export function DestinationsScreen({
                   <EmptyState
                     title="No wallet yet"
                     description="Create a wallet to organise your money."
-                    action={<Button onClick={() => onOpen("wallet")}>Create Wallet</Button>}
+                    action={
+                      <Button onClick={() => onOpen("wallet")} {...gate}>
+                        Create Wallet
+                      </Button>
+                    }
                   />
                 </Panel>
               )}
@@ -246,6 +252,7 @@ export function DestinationDetail({
   errors,
   ...state
 }: DetailBase & { wallet?: Wallet; beneficiary?: Beneficiary }) {
+  const gate = useGate();
   const name = wallet?.name ?? beneficiary?.name ?? "Destination";
   let main: ReactNode = null;
   if (wallet)
@@ -307,10 +314,14 @@ export function DestinationDetail({
       }
       actions={
         <>
-          <Button variant="outline" onClick={() => onOpen("edit")}>
+          <Button variant="outline" onClick={() => onOpen("edit")} {...gate}>
             Edit {wallet ? "Wallet" : "Beneficiary"}
           </Button>
-          {wallet ? <Button onClick={() => onOpen("move")}>Move</Button> : null}
+          {wallet ? (
+            <Button onClick={() => onOpen("move")} {...gate}>
+              Move
+            </Button>
+          ) : null}
         </>
       }
     >

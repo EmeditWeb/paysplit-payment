@@ -14,7 +14,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { type Transaction, transactionTones } from "./fixtures";
-import { Details, focus, formatDate, Panel, ScreenContent, type ScreenState, Tabs, WebFrame } from "./shared";
+import {
+  Details,
+  focus,
+  formatDate,
+  Panel,
+  ScreenContent,
+  type ScreenState,
+  Tabs,
+  useGate,
+  WebFrame,
+} from "./shared";
 
 const types = [
   { key: "all", label: "All" },
@@ -131,11 +141,16 @@ export function TransactionsScreen({
   onRetry,
   ...props
 }: LedgerProps & ScreenState & { onExport: () => void }) {
+  const gate = useGate();
   return (
     <WebFrame
       active="/transactions"
       title="Transactions"
-      actions={<Button onClick={onExport}>Export Statement CSV</Button>}
+      actions={
+        <Button onClick={onExport} {...gate}>
+          Export Statement CSV
+        </Button>
+      }
     >
       <ScreenContent
         {...(status ? { status } : {})}
@@ -163,11 +178,16 @@ export function ReceiptScreen({
   onClose: () => void;
   onExport: () => void;
 }) {
+  const gate = useGate();
   return (
     <WebFrame
       active="/transactions"
       title="Transactions"
-      actions={<Button onClick={onExport}>Export Statement CSV</Button>}
+      actions={
+        <Button onClick={onExport} {...gate}>
+          Export Statement CSV
+        </Button>
+      }
     >
       <ScreenContent {...state}>
         <Ledger transactions={transactions} title="Recent Activity & Splits" />
@@ -177,7 +197,7 @@ export function ReceiptScreen({
           title="Transaction receipt"
           width={480}
           actions={
-            <Button className="w-full" onClick={onExport}>
+            <Button className="w-full" onClick={onExport} {...gate}>
               Export
             </Button>
           }

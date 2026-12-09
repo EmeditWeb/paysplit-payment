@@ -26,6 +26,7 @@ import {
   Panel,
   ScreenContent,
   type ScreenState,
+  useGate,
   WebFrame,
 } from "./shared";
 
@@ -197,6 +198,7 @@ type DashboardProps = ScreenState & {
   openModal?: "profile" | "notifications" | "signOut" | "onboarding" | null;
 };
 export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state }: DashboardProps) {
+  const gate = useGate();
   const [modal, setModal] = useState(openModal ?? null);
   return (
     <WebFrame
@@ -209,10 +211,12 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
           <ActionLink outline href="/analytics">
             Analytics
           </ActionLink>
-          <Button variant="outline" onClick={onExport}>
+          <Button variant="outline" onClick={onExport} {...gate}>
             Export
           </Button>
-          <ActionLink href="/destinations?action=wallet">Create Wallet</ActionLink>
+          <ActionLink gated href="/destinations?action=wallet">
+            Create Wallet
+          </ActionLink>
         </>
       }
       onProfile={() => setModal("profile")}
@@ -291,7 +295,11 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
               ) : (
                 <EmptyState
                   title="No wallet yet"
-                  action={<ActionLink href="/destinations?action=wallet">Create Wallet</ActionLink>}
+                  action={
+                    <ActionLink gated href="/destinations?action=wallet">
+                      Create Wallet
+                    </ActionLink>
+                  }
                 />
               )}
             </Panel>
@@ -371,8 +379,16 @@ export function AnalyticsScreen({
   onExport,
   ...state
 }: ScreenState & { data: DashboardData; onExport: () => void }) {
+  const gate = useGate();
   return (
-    <WebFrame title="Analytics" actions={<Button onClick={onExport}>Export</Button>}>
+    <WebFrame
+      title="Analytics"
+      actions={
+        <Button onClick={onExport} {...gate}>
+          Export
+        </Button>
+      }
+    >
       <ScreenContent {...state}>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard label="Total Confirmed Inflow" money={data.balance} detail="100% settled" />

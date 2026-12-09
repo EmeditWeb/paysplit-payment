@@ -1,4 +1,6 @@
+import { canTransact } from "@paysplit/contracts";
 import type { Metadata } from "next";
+import { loadMember } from "@/live/account";
 import { LiveRules } from "@/live/views";
 import type { Query } from "@/screens/route-values";
 
@@ -8,5 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Query> }) {
-  return <LiveRules create={(await searchParams).action === "create"} />;
+  const [member, query] = await Promise.all([loadMember(), searchParams]);
+  // A direct ?action=create link must not open the form the buttons keep locked.
+  return <LiveRules create={canTransact(member.onboarding) && query.action === "create"} />;
 }
