@@ -8,6 +8,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { describe } from "@/auth/auth-flow";
 import { type DestinationDialog, DestinationsScreen, type DestinationTab } from "@/screens/destinations";
 import type { Account, Transaction } from "@/screens/fixtures";
+import type { KycIdentityMethod } from "@/screens/kyc-nigeria-form";
 import { type LedgerFilter, TransactionsScreen } from "@/screens/ledger";
 import { KycScreen, type KycStage, SetupScreen, type SetupStage } from "@/screens/onboarding";
 import { AnalyticsScreen, type DashboardData, DashboardScreen } from "@/screens/overview";
@@ -92,7 +93,7 @@ const kycNext: Record<KycStage, KycStage> = {
   profile: "nigeria",
   nigeria: "verify",
   international: "liveness",
-  verify: "liveness",
+  verify: "verify",
   liveness: "liveness",
   approved: "approved",
 };
@@ -104,20 +105,52 @@ const kycBack: Record<KycStage, KycStage> = {
   liveness: "verify",
   approved: "liveness",
 };
-export function LiveKyc({ initial, phoneHint }: { initial: KycStage; phoneHint: string }) {
+export function LiveKyc({
+  initial,
+  initialMethod,
+  phoneHint,
+}: {
+  initial: KycStage;
+  initialMethod: KycIdentityMethod;
+  phoneHint: string;
+}) {
   const router = useRouter();
   const [stage, setStage] = useState(initial);
+  const [region, setRegion] = useState(initial === "international" ? "international" : "nigeria");
+  const [identityMethod, setIdentityMethod] = useState(initialMethod);
+  const [maskedNumber, setMaskedNumber] = useState(phoneHint);
   const [notice, show] = useNotice();
   return (
     <>
       <KycScreen
         stage={stage}
-        phoneHint={phoneHint}
-        onStageChange={setStage}
-        onPrevious={() => setStage(kycBack[stage])}
+        phoneHint={maskedNumber}
+        identityMethod={identityMethod}
+        codeSent={false}
+        onStageChange={(next) => {
+          if (next === "nigeria" || next === "international") setRegion(next);
+          setStage(next);
+        }}
+        onPrevious={() =>
+          setStage(stage === "liveness" && region === "international" ? region : kycBack[stage])
+        }
         onSkip={() => router.push("/dashboard")}
         onResend={() => show({ tone: "info", title: notLive })}
-        onSubmit={() => setStage(kycNext[stage])}
+        onSubmit={({ country, phoneNumber, identityMethod: method }) => {
+          if (stage === "verify") {
+            show({ tone: "info", title: notLive });
+            return;
+          }
+          if (stage === "profile" && typeof phoneNumber === "string") {
+            const selectedRegion = country === "Nigeria" ? "nigeria" : "international";
+            setRegion(selectedRegion);
+            setMaskedNumber(`••••••••${phoneNumber.slice(-2)}`);
+            setStage(selectedRegion);
+            return;
+          }
+          if (stage === "nigeria" && (method === "BVN" || method === "NIN")) setIdentityMethod(method);
+          setStage(kycNext[stage]);
+        }}
         // Approval comes from Dojah once KYC is wired; until then nobody is marked verified.
         onCapture={() => show({ tone: "info", title: notLive })}
         onClose={() => setStage("liveness")}
