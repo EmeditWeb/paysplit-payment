@@ -16,6 +16,8 @@ export type ModalProps = {
   headerImageSrc?: string;
   mobilePage?: boolean;
   mobileTitle?: string;
+  mobileDescription?: string;
+  mobileToolbar?: boolean;
   mobileAction?: ReactNode;
   mobileIcon?: boolean;
 };
@@ -33,11 +35,14 @@ export function Modal({
   headerImageSrc,
   mobilePage = false,
   mobileTitle,
+  mobileDescription,
+  mobileToolbar = false,
   mobileAction,
   mobileIcon = false,
 }: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
+  const toolbar = mobilePage && mobileToolbar;
   useEffect(() => {
     const element = dialog.current;
     if (!element) return;
@@ -50,7 +55,7 @@ export function Modal({
       ref={dialog}
       style={{ "--dialog-width": `${width ?? (wide ? 678 : 540)}px` } as CSSProperties}
       aria-labelledby={`${id}-title`}
-      aria-describedby={description ? `${id}-description` : undefined}
+      aria-describedby={description || mobileDescription ? `${id}-description` : undefined}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -58,7 +63,7 @@ export function Modal({
       className={`paysplit-dialog fixed inset-x-0 bottom-0 m-0 max-h-[calc(100dvh-1rem)] w-full max-w-none overflow-y-auto rounded-t-[20px] bg-surface text-charcoal shadow-xl backdrop:bg-black/50 md:inset-0 md:m-auto md:w-[calc(100%-2rem)] md:rounded-[20px] md:max-w-(--dialog-width) ${mobilePage ? "paysplit-app-dialog-page max-md:inset-0 max-md:h-dvh max-md:max-h-dvh max-md:rounded-none max-md:shadow-none" : ""}`}
     >
       <div
-        className={`paysplit-dialog-heading relative px-4 pb-5 text-center sm:px-6 ${headerImageSrc ? "pt-16" : "pt-6"} ${mobilePage ? "max-md:pt-20 max-md:pb-7" : ""}`}
+        className={`paysplit-dialog-heading relative px-4 pb-5 text-center sm:px-6 ${headerImageSrc ? "pt-16" : "pt-6"} ${toolbar ? "max-md:flex max-md:min-h-[4.75rem] max-md:items-center max-md:gap-3 max-md:px-4 max-md:py-3 max-md:text-left" : mobilePage ? "max-md:pt-20 max-md:pb-7" : ""}`}
       >
         {headerImageSrc ? (
           <div className={`absolute inset-x-0 top-0 h-12 ${mobilePage ? "max-md:hidden" : ""}`}>
@@ -81,7 +86,7 @@ export function Modal({
           type="button"
           onClick={onClose}
           aria-label="Close dialog"
-          className={`absolute top-4 right-4 grid size-12 place-items-center rounded-sm hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-primary-600 ${mobilePage ? "max-md:right-auto max-md:left-4" : ""}`}
+          className={`absolute top-4 right-4 grid size-12 place-items-center rounded-sm hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-primary-600 ${toolbar ? "max-md:static max-md:shrink-0" : mobilePage ? "max-md:right-auto max-md:left-4" : ""}`}
         >
           {mobilePage ? (
             <Image
@@ -109,7 +114,7 @@ export function Modal({
         ) : null}
         <h2
           id={`${id}-title`}
-          className={`px-11 text-xl leading-7 font-semibold ${mobilePage ? "max-md:px-0 max-md:text-2xl" : ""}`}
+          className={`px-11 text-xl leading-7 font-semibold ${toolbar ? "max-md:min-w-0 max-md:px-0 max-md:break-words" : mobilePage ? "max-md:px-0 max-md:text-2xl" : ""}`}
         >
           {mobileTitle ? (
             <>
@@ -120,9 +125,16 @@ export function Modal({
             title
           )}
         </h2>
-        {description ? (
+        {description || mobileDescription ? (
           <p id={`${id}-description`} className="mt-1 text-sm leading-5 text-field-hint">
-            {description}
+            {mobileDescription ? (
+              <>
+                <span className="md:hidden">{mobileDescription}</span>
+                <span className="hidden md:inline">{description}</span>
+              </>
+            ) : (
+              description
+            )}
           </p>
         ) : null}
       </div>

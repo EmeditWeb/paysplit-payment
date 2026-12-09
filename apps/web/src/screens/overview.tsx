@@ -10,15 +10,14 @@ import {
   MetricCard,
   Modal,
   type Money,
-  NotificationCard,
   StatusBadge,
 } from "@paysplit/ui";
 import Image from "next/image";
 import { useState } from "react";
+import { DashboardNotifications, notificationTitle } from "./dashboard-notifications";
 import type { Account, CashPeriod, Transaction, Wallet } from "./fixtures";
 import { Ledger } from "./ledger";
 import { DashboardMetrics } from "./mobile-dashboard-metrics";
-import { MobileNotifications } from "./mobile-notifications";
 import { PaySplitCardArtwork } from "./paysplit-card-art";
 import {
   ActionLink,
@@ -204,10 +203,17 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
   const member = useMember();
   const gate = useGate();
   const [modal, setModal] = useState(openModal ?? null);
+  const latestActivity = data.transactions.data[0];
   return (
     <WebFrame
       active="/dashboard"
-      mobile={{ home: { name: data.name, date: data.createdAt } }}
+      mobile={{
+        home: {
+          name: data.name,
+          date: data.createdAt,
+          ...(latestActivity ? { activity: notificationTitle(latestActivity) } : {}),
+        },
+      }}
       title={`${data.greeting}, ${data.name}!`}
       subtitle={formatDate(data.createdAt)}
       hero={<PaySplitCardArtwork placement="dashboard" cardholderName={data.name} />}
@@ -349,15 +355,14 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
           />
         </Modal>
       </ScreenContent>
-      <Modal open={modal === "notifications"} onClose={() => setModal(null)} title="Notifications" mobilePage>
-        <MobileNotifications transactions={data.transactions.data} />
-        <div className="hidden md:block">
-          <NotificationCard>
-            {data.transactions.data[0]
-              ? `Recent split: ${data.transactions.data[0].destination}`
-              : "Updates about your wallet and salary splits appear here."}
-          </NotificationCard>
-        </div>
+      <Modal
+        open={modal === "notifications"}
+        onClose={() => setModal(null)}
+        title="Notifications"
+        mobilePage
+        mobileToolbar
+      >
+        <DashboardNotifications transactions={data.transactions.data} />
       </Modal>
     </WebFrame>
   );

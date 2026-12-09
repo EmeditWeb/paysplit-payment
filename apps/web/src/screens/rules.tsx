@@ -116,6 +116,7 @@ export function RulesScreen({
     <WebFrame
       active="/split-rules"
       title="Split Rules"
+      mobile={{ actions: null }}
       actions={
         <Button onClick={() => onOpen("create")} {...gate}>
           Add New Rule
@@ -140,28 +141,55 @@ export function RulesScreen({
           <Panel title="Allocation Progress">
             <div className="flex flex-wrap justify-between gap-2 text-sm">
               <p>{formatPercent(basisPoints)} of Salary</p>
-              <p>{formatMoney(remaining)} unallocated</p>
+              <p className="hidden md:block">{formatMoney(remaining)} unallocated</p>
             </div>
-            <dl className="mb-4 grid grid-cols-2 gap-3 rounded-xl bg-primary-50 p-3 text-sm md:hidden">
-              <div>
-                <dt className="text-gray-700">Monthly salary</dt>
-                <dd className="break-words font-semibold">{formatMoney(salary)}</dd>
-              </div>
-              <div>
-                <dt className="text-gray-700">Allocated</dt>
-                <dd className="break-words font-semibold">{formatMoney(allocated)}</dd>
-              </div>
-            </dl>
             <progress
               className="mt-2 h-4 w-full accent-primary-600"
               aria-label="Allocation progress"
               max={10000}
-              value={Math.min(10000, basisPoints)}
+              value={Math.max(0, Math.min(10000, basisPoints))}
             />
+            {splitRules.data.length ? (
+              <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-700 md:hidden">
+                {[...new Set(splitRules.data.map(({ destination }) => destination))]
+                  .slice(0, 5)
+                  .map((destination) => (
+                    <li className="min-w-0 [overflow-wrap:anywhere]" key={destination}>
+                      <span
+                        aria-hidden="true"
+                        className="mr-1.5 inline-block size-2 rounded-full bg-primary-500"
+                      />
+                      {destination}
+                    </li>
+                  ))}
+              </ul>
+            ) : null}
+            <dl className="mt-4 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 rounded-xl bg-primary-50 p-3 text-sm md:hidden">
+              {[
+                { label: "Monthly Salary Baseline", amount: salary },
+                { label: "Spend Account Remainder", amount: remaining },
+                { label: "Total Allocated", amount: allocated },
+                { label: "Total Unallocated", amount: remaining },
+              ].map(({ label, amount }) => (
+                <div className="min-w-0" key={label}>
+                  <dt className="text-xs text-gray-700">{label}</dt>
+                  <dd className="mt-1 font-semibold tabular-nums [overflow-wrap:anywhere]">
+                    {formatMoney(amount)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </Panel>
           <Panel
             title="All Salary Rules"
-            actions={<Tabs items={filters} value={filter} onChange={onFilterChange} label="Rule status" />}
+            actions={
+              <>
+                <Tabs items={filters} value={filter} onChange={onFilterChange} label="Rule status" />
+                <Button size="sm" className="md:hidden" onClick={() => onOpen("create")} {...gate}>
+                  Add New Rule
+                </Button>
+              </>
+            }
           >
             <div className="md:hidden">
               {splitRules.data.length ? (
@@ -234,6 +262,7 @@ export function RulesScreen({
           onClose={() => onOpen(null)}
           title={selected?.name ?? "Split rule"}
           mobilePage
+          mobileToolbar
           mobileTitle="Details"
           actions={
             selected ? (

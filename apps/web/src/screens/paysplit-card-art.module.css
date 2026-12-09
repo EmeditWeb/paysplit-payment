@@ -258,6 +258,17 @@
   .horizon {
     inset-inline-start: 0;
   }
+
+  .camera {
+    display: grid;
+    inset: 3rem 0 2rem 10%;
+    perspective: 560px;
+  }
+
+  .dashboard .stack {
+    inline-size: min(45vw, 11rem);
+    margin-block-end: 0;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

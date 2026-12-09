@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { WalletCards } from "./destinations";
 import type { Account, Wallet } from "./fixtures";
 import { MobileSettingsMenu } from "./mobile-settings-menu";
+import { PaySplitCardArtwork } from "./paysplit-card-art";
 import {
   Details,
   type Field,
@@ -139,6 +140,7 @@ export function SettingsScreen({
   return (
     <WebFrame
       title="Profile & Settings"
+      hero={<PaySplitCardArtwork placement="dashboard" cardholderName={firstName || member.name} />}
       mobile={{
         title: mobileDetails ? mobileTitles[tab] : "Profile",
         ...(mobileDetails ? { back: () => setMobileDetails(false) } : {}),
@@ -288,7 +290,13 @@ export function SettingsScreen({
             </Panel>
           </div>
         ) : null}
-        <Modal open={openAccount} onClose={() => onAccountChange(false)} title="Account Details" mobilePage>
+        <Modal
+          open={openAccount}
+          onClose={() => onAccountChange(false)}
+          title="Account Details"
+          mobilePage
+          mobileToolbar
+        >
           <Details
             items={[
               {
