@@ -125,9 +125,9 @@ export function AuthScreen({
   ...state
 }: AuthScreenProps) {
   const screen = screens[flow];
-  const fixedTheme = flow === "sign-in" || flow === "sign-up";
+  const isEntryForm = flow === "sign-in" || flow === "sign-up";
   return (
-    <div className="contents" data-paysplit-fixed-theme={fixedTheme || undefined}>
+    <div className="contents" data-paysplit-fixed-theme={isEntryForm || undefined}>
       <LandingScreen />
       <Modal
         open
@@ -139,8 +139,11 @@ export function AuthScreen({
         icon={<Image src="/screens/mark.svg" alt="" width={48} height={48} unoptimized />}
         width={flow === "welcome" ? 803 : 540}
       >
-        {fixedTheme ? null : <ThemeToggle className="absolute top-4 left-4" />}
-        <ScreenContent {...state}>
+        {isEntryForm ? null : <ThemeToggle className="absolute top-4 left-4" />}
+        <ScreenContent
+          {...state}
+          status={isEntryForm && state.status === "loading" ? "default" : (state.status ?? "default")}
+        >
           {flow === "welcome" ? (
             <div className="grid gap-4">
               <div className="grid gap-3 sm:grid-cols-2">
