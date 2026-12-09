@@ -65,6 +65,21 @@ Production keys for the live site go into Vercel separately (covered in the depl
 6. While you're in Settings, open **Preferences** and, under **Transfers**, turn **off** "Confirm transfers before sending"
    (OTP) for test mode if the option is shown. Automatic splits can't wait for an OTP.
 
+### 3b. Flutterwave (salary accounts, test mode) → `FLUTTERWAVE_SECRET_KEY`
+
+Paystack test mode won't issue dedicated virtual accounts to this business, so the salary account comes from
+Flutterwave's test mode instead.
+
+1. Go to <https://app.flutterwave.com/register> and create an account. Choose **Nigeria** as the country.
+   You don't need to submit business documents: test mode works straight away.
+2. Make sure the switch at the top of the dashboard is on **Test mode** (not Live).
+3. Open **Settings → API Keys** (on some dashboards it's under **Developers**).
+4. Copy the **Secret Key**. It starts with `FLWSECK_TEST-`. Run `pnpm secrets:set FLUTTERWAVE_SECRET_KEY` and paste it
+   with a right-click.
+5. If the page shows a **Client ID** and **Client Secret** instead of a secret key, stop and tell me: that's
+   Flutterwave's newer API and needs different key names.
+6. Leave webhooks empty for now. We set them in Milestone 4.
+
 ### 4. Dojah (KYC sandbox) → `DOJAH_APP_ID`, `DOJAH_SECRET_KEY`
 
 1. Go to <https://app.dojah.io/auth/signup> and create an account.
