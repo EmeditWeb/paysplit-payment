@@ -11,6 +11,7 @@ export type Employee = {
   salary: Money;
   paid: Money;
   salaryAccount: { bankName: string; lastFour: string } | null;
+  avatarUrl: string | null;
 };
 export type Activity = {
   id: string;

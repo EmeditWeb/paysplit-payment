@@ -70,7 +70,7 @@ Each milestone ends with tests passing, a code audit, fixes, and an update to th
 
 | #   | Milestone                                                                                     | Status                    |
 | --- | --------------------------------------------------------------------------------------------- | ------------------------- |
-| M0  | Foundations: monorepo, CI, database, auth, API skeleton, deploys, provider spikes             | 🟡 deployed; keys pending |
+| M0  | Foundations: monorepo, CI, database, auth, API skeleton, deploys, provider spikes             | 🟡 Flutterwave spike left |
 | M1  | Money core: allocation engine, double-entry ledger, state machines                            | ⬜                        |
 | M2  | Onboarding and KYC: profile, BVN/NIN + liveness, eligibility guard, salary account            | ⬜                        |
 | M3  | Destinations and rules: setup checklist, wallets, beneficiaries, split rules                  | ⬜                        |
@@ -165,6 +165,10 @@ The API follows eight conventions so that any endpoint can be guessed from any o
 
 Plus health: `GET /v1/health`, `GET /v1/ready`, request IDs on every response, structured logs, rate limits, verified webhooks.
 
+Live so far: `GET /v1/me` (the signed-in member) and `PUT` / `DELETE /v1/me/avatar` (profile photo). Calls carry the
+Clerk session token as `Authorization: Bearer <token>`; the API only accepts tokens minted for our web and admin apps.
+Full reference at [/docs](https://paysplit-api.vercel.app/docs).
+
 ---
 
 ## 6. Tech stack
@@ -224,13 +228,15 @@ pnpm secrets:check        # see which keys are set
 pnpm dev                  # web :3000, admin :3001, api :4000
 ```
 
-| Command                     | What it does                                             |
-| --------------------------- | -------------------------------------------------------- |
-| `pnpm dev`                  | Runs web, admin and API together with the decrypted keys |
-| `pnpm test`                 | Runs every test suite                                    |
-| `pnpm typecheck`            | Type-checks every package                                |
-| `pnpm lint` / `pnpm format` | Checks / fixes lint and formatting (Biome)               |
-| `pnpm build`                | Production builds of all apps                            |
+| Command                     | What it does                                              |
+| --------------------------- | --------------------------------------------------------- |
+| `pnpm dev`                  | Runs web, admin and API together with the decrypted keys  |
+| `pnpm test`                 | Runs every test suite                                     |
+| `pnpm typecheck`            | Type-checks every package                                 |
+| `pnpm lint` / `pnpm format` | Checks / fixes lint and formatting (Biome)                |
+| `pnpm build`                | Production builds of all apps                             |
+| `pnpm db:generate`          | Writes a SQL migration from changes to the Drizzle schema |
+| `pnpm db:migrate`           | Applies pending migrations to `DATABASE_URL` (Neon)       |
 
 ---
 

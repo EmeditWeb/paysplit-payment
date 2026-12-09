@@ -1,3 +1,4 @@
+import { tierFor } from "@paysplit/contracts";
 import type { Metadata } from "next";
 import { loadMember, pendingAccount } from "@/live/account";
 import { LiveSettings } from "@/live/views";
@@ -14,6 +15,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
     <LiveSettings
       member={member}
       account={pendingAccount(member)}
+      tier={tierFor(member.onboarding)}
       initial={pick(query, "tab", ["profile", "security", "notifications", "devices", "salary"], "profile")}
     />
   );

@@ -12,13 +12,16 @@
   },
   "scripts": {
     "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node22 --packages=external --outfile=dist/index.js",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
     "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {
+    "drizzle-kit": "^0.31.11",
     "esbuild": "^0.28.2"
   }
 }

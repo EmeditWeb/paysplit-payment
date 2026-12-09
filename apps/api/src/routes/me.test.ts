@@ -1,0 +1,190 @@
+import type { FileRecord } from "@paysplit/db";
+import sharp from "sharp";
+import { beforeEach, describe, expect, it } from "vitest";
+import { createApp } from "../app.js";
+import { loadEnv } from "../env.js";
+import { createLogger } from "../logger.js";
+import type { Services } from "../services.js";
+
+const env = loadEnv({ LOG_LEVEL: "silent", NODE_ENV: "test" });
+const logger = createLogger("silent");
+
+// In-memory stand-ins for Clerk, Neon and Blob that record what the routes did.
+function fakeServices() {
+  const rows = new Map<string, FileRecord>();
+  const blobs = new Map<string, Buffer>();
+  const avatarUrls = new Map<string, string | null>();
+  const services: Services = {
+    verifySession: async (token) => (token === "good" ? "user_1" : null),
+    getMember: async (id) => ({
+      id,
+      firstName: "Ada",
+      lastName: "Okafor",
+      email: "ada@example.com",
+      publicMetadata: { role: "customer", onboarding: "setup" },
+    }),
+    setAvatarUrl: async (id, url) => {
+      avatarUrls.set(id, url);
+    },
+    avatars: {
+      find: async (ownerId) => rows.get(ownerId) ?? null,
+      save: async (avatar) => {
+        const row = { ...avatar, id: crypto.randomUUID(), purpose: "avatar" as const, createdAt: new Date() };
+        rows.set(avatar.ownerId, row);
+        return row;
+      },
+      remove: async (ownerId) => {
+        rows.delete(ownerId);
+      },
+    },
+    storage: {
+      put: async (pathname, data) => {
+        const url = `https://blob.test/${pathname}`;
+        blobs.set(url, data);
+        return { url };
+      },
+      remove: async (url) => {
+        blobs.delete(url);
+      },
+    },
+  };
+  return { services, rows, blobs, avatarUrls };
+}
+
+const auth = { Authorization: "Bearer good" };
+const photo = (width: number, height: number, color = "#3366ff") =>
+  sharp({ create: { width, height, channels: 3, background: color } })
+    .jpeg({ quality: 95 })
+    .toBuffer();
+const upload = (data: Buffer | string, type = "image/jpeg") => {
+  const form = new FormData();
+  form.set("file", new File([typeof data === "string" ? data : new Uint8Array(data)], "photo", { type }));
+  return form;
+};
+
+let fake: ReturnType<typeof fakeServices>;
+let app: ReturnType<typeof createApp>;
+beforeEach(() => {
+  fake = fakeServices();
+  app = createApp({ env, logger, services: fake.services });
+});
+
+describe("GET /v1/me", () => {
+  it("needs a valid session token", async () => {
+    expect((await app.request("/v1/me")).status).toBe(401);
+    expect((await app.request("/v1/me", { headers: { Authorization: "Bearer forged" } })).status).toBe(401);
+  });
+
+  it("returns the member with role and onboarding read from Clerk", async () => {
+    const res = await app.request("/v1/me", { headers: auth });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      id: "user_1",
+      firstName: "Ada",
+      lastName: "Okafor",
+      email: "ada@example.com",
+      role: "customer",
+      onboarding: "setup",
+      avatar: null,
+    });
+  });
+
+  it("is unavailable when accounts are not configured", async () => {
+    const bare = createApp({ env, logger });
+    expect((await bare.request("/v1/me", { headers: auth })).status).toBe(503);
+  });
+});
+
+describe("PUT /v1/me/avatar", () => {
+  it("compresses a large photo to a 512px WebP and records both sizes", async () => {
+    const original = await photo(3000, 2000);
+    const res = await app.request("/v1/me/avatar", { method: "PUT", headers: auth, body: upload(original) });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toMatchObject({
+      contentType: "image/webp",
+      width: 512,
+      height: 512,
+      originalBytes: original.length,
+    });
+    expect(body.bytes).toBeLessThan(original.length);
+
+    const stored = fake.blobs.get(body.url);
+    expect(stored).toBeDefined();
+    expect((await sharp(stored).metadata()).format).toBe("webp");
+    expect(fake.rows.get("user_1")?.bytes).toBe(body.bytes);
+    expect(fake.avatarUrls.get("user_1")).toBe(body.url);
+  });
+
+  it("replaces the previous photo and deletes its file", async () => {
+    const first = await (
+      await app.request("/v1/me/avatar", {
+        method: "PUT",
+        headers: auth,
+        body: upload(await photo(600, 600)),
+      })
+    ).json();
+    const second = await (
+      await app.request("/v1/me/avatar", {
+        method: "PUT",
+        headers: auth,
+        body: upload(await photo(600, 600, "#ff3366")),
+      })
+    ).json();
+    expect(second.url).not.toBe(first.url);
+    expect(fake.blobs.has(first.url)).toBe(false);
+    expect(fake.blobs.has(second.url)).toBe(true);
+  });
+
+  it("rejects files that are not images, even with an image content type", async () => {
+    const res = await app.request("/v1/me/avatar", {
+      method: "PUT",
+      headers: auth,
+      body: upload("not a photo"),
+    });
+    expect(res.status).toBe(415);
+    expect((await res.json()).error.code).toBe("UNSUPPORTED_MEDIA_TYPE");
+  });
+
+  it("rejects unsupported types and missing files", async () => {
+    const pdf = await app.request("/v1/me/avatar", {
+      method: "PUT",
+      headers: auth,
+      body: upload("%PDF", "application/pdf"),
+    });
+    expect(pdf.status).toBe(415);
+    const empty = await app.request("/v1/me/avatar", { method: "PUT", headers: auth, body: new FormData() });
+    expect(empty.status).toBe(400);
+  });
+
+  it("rejects files over 4 MB before processing them", async () => {
+    const res = await app.request("/v1/me/avatar", {
+      method: "PUT",
+      headers: auth,
+      body: upload(Buffer.alloc(4 * 1024 * 1024 + 1)),
+    });
+    expect(res.status).toBe(413);
+  });
+
+  it("needs a session", async () => {
+    const res = await app.request("/v1/me/avatar", { method: "PUT", body: upload(await photo(10, 10)) });
+    expect(res.status).toBe(401);
+  });
+});
+
+describe("DELETE /v1/me/avatar", () => {
+  it("removes the record, the file and the Clerk pointer", async () => {
+    const { url } = await (
+      await app.request("/v1/me/avatar", {
+        method: "PUT",
+        headers: auth,
+        body: upload(await photo(100, 100)),
+      })
+    ).json();
+    const res = await app.request("/v1/me/avatar", { method: "DELETE", headers: auth });
+    expect(res.status).toBe(204);
+    expect(fake.rows.has("user_1")).toBe(false);
+    expect(fake.blobs.has(url)).toBe(false);
+    expect(fake.avatarUrls.get("user_1")).toBeNull();
+  });
+});

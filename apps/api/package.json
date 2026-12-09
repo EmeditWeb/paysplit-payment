@@ -9,13 +9,16 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@clerk/backend": "^3.36.2",
     "@hono/node-server": "^2.1.11",
     "@hono/zod-openapi": "^1.6.4",
     "@paysplit/contracts": "workspace:*",
     "@paysplit/db": "workspace:*",
     "@scalar/hono-api-reference": "^0.12.30",
+    "@vercel/blob": "^2.9.0",
     "hono": "^4.13.23",
     "pino": "^10.4.0",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {

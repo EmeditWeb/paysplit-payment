@@ -1,5 +1,5 @@
 import { currentUser } from "@clerk/nextjs/server";
-import { type OnboardingStage, onboardingFrom } from "@paysplit/contracts";
+import { avatarUrlFrom, type OnboardingStage, onboardingFrom } from "@paysplit/contracts";
 import { greeting, type Money } from "@paysplit/ui";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -13,6 +13,7 @@ export type Member = {
   phoneNumber: string;
   createdAt: string;
   onboarding: OnboardingStage;
+  avatarUrl: string | null;
 };
 
 /** The signed-in member as Clerk knows them, fetched once per request. The (app) layout guarantees a session. */
@@ -26,6 +27,7 @@ export const loadMember = cache(async (): Promise<Member> => {
     phoneNumber: user.primaryPhoneNumber?.phoneNumber ?? "",
     createdAt: new Date(user.createdAt).toISOString(),
     onboarding: onboardingFrom(user.publicMetadata),
+    avatarUrl: avatarUrlFrom(user.publicMetadata),
   };
 });
 

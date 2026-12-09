@@ -1,12 +1,11 @@
 "use client";
 
-import { Button, Checkbox, type CursorPage, formatMoney, Modal, StatusBadge } from "@paysplit/ui";
-import Image from "next/image";
+import { Avatar, Button, Checkbox, type CursorPage, formatMoney, Modal, StatusBadge } from "@paysplit/ui";
 import Link from "next/link";
+import { useRef } from "react";
 import { WalletCards } from "./destinations";
 import type { Account, Wallet } from "./fixtures";
 import {
-  avatarSrc,
   Details,
   type Field,
   type FormContract,
@@ -16,6 +15,7 @@ import {
   ScreenForm,
   type ScreenState,
   Tabs,
+  useMember,
   WebFrame,
 } from "./shared";
 
@@ -52,6 +52,10 @@ export type SettingsProps = FormContract &
     preferences: Record<string, boolean>;
     openAccount: boolean;
     onAccountChange: (open: boolean) => void;
+    /** Verification tier label, worked out from the member's KYC stage. */
+    tier: string;
+    onPhotoChange: (file: File) => void;
+    photoUploading: boolean;
   };
 const security: Field[] = [
   {
@@ -92,8 +96,13 @@ export function SettingsScreen({
   onSubmit,
   errors,
   submitting,
+  tier,
+  onPhotoChange,
+  photoUploading,
   ...state
 }: SettingsProps) {
+  const member = useMember();
+  const photoInput = useRef<HTMLInputElement>(null);
   const { firstName, lastName, email, phoneNumber, employerName, payday, monthlySalary } = profile;
   const profileFields: Field[] = [
     { name: "firstName", label: "First name", initial: firstName, autoComplete: "given-name" },
@@ -124,19 +133,40 @@ export function SettingsScreen({
           <div className="grid content-start gap-4">
             <Panel title="Profile">
               <div className="flex flex-wrap items-center gap-4">
-                <Image
-                  src={avatarSrc}
-                  alt=""
-                  width={72}
-                  height={72}
-                  className="rounded-full object-cover"
-                  unoptimized
-                />
+                <Avatar src={member.avatarUrl} name={`${firstName} ${lastName}`} size={72} />
                 <div>
                   <p className="text-xl font-semibold">
                     {firstName} {lastName}
                   </p>
-                  <StatusBadge tone="info">Tier 2</StatusBadge>
+                  <StatusBadge tone="info">{tier}</StatusBadge>
+                  <div>
+                    <input
+                      ref={photoInput}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/avif"
+                      className="sr-only"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0];
+                        event.currentTarget.value = "";
+                        if (file) onPhotoChange(file);
+                      }}
+                    />
+                    <Button
+                      variant="text"
+                      size="sm"
+                      className="min-h-11"
+                      disabled={photoUploading}
+                      onClick={() => photoInput.current?.click()}
+                    >
+                      {photoUploading
+                        ? "Uploading photo..."
+                        : member.avatarUrl
+                          ? "Change photo"
+                          : "Add photo"}
+                    </Button>
+                  </div>
                 </div>
               </div>
               <Details items={[{ label: "Member since", value: formatDate(profile.createdAt) }]} />

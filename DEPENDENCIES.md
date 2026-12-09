@@ -11,11 +11,12 @@ Status: ✅ installed and in use · 🟡 chosen, arrives in a later milestone
 | --------------------- | ----------------------------------------------------------- | ------------------ |
 | GitHub + Actions      | Repo and CI (lint, typecheck, tests, build)                 | ✅                 |
 | Figma (MCP connector) | Design source of truth                                      | ✅                 |
-| Neon                  | Postgres                                                    | 🟡 waiting for key |
-| Clerk                 | Auth (users and admins)                                     | 🟡 waiting for key |
+| Neon                  | Postgres                                                    | ✅                 |
+| Clerk                 | Auth (users and admins)                                     | ✅                 |
 | Paystack (test mode)  | Virtual accounts, pay-ins, bank lookup, transfers, webhooks | 🟡 waiting for key |
 | Dojah (sandbox)       | BVN/NIN lookup and liveness                                 | 🟡 waiting for key |
 | Vercel                | Hosting web, admin, API                                     | ✅                 |
+| Vercel Blob           | Profile photo storage (store `paysplit-avatars`, fra1)      | ✅                 |
 | Inngest               | Background jobs, cron, durable retries                      | 🟡 M4              |
 | Ably                  | Realtime push to clients (no polling)                       | 🟡 M4              |
 | Resend                | Transactional email                                         | 🟡 M2              |
@@ -38,6 +39,10 @@ Status: ✅ installed and in use · 🟡 chosen, arrives in a later milestone
 | @scalar/hono-api-reference            | api             | API docs page at `/docs`                      | ✅                  |
 | pino                                  | api             | Structured logs with redaction                | ✅                  |
 | drizzle-orm, @neondatabase/serverless | db              | Typed SQL, Neon driver with transactions      | ✅                  |
+| drizzle-kit                           | db              | Generates and applies SQL migrations          | ✅                  |
+| @clerk/backend                        | api             | Verifies session tokens, reads users          | ✅                  |
+| sharp                                 | api             | Resizes and compresses photos to WebP         | ✅                  |
+| @vercel/blob                          | api             | Uploads and deletes files in the Blob store   | ✅                  |
 | next, react, react-dom                | web, admin, ui  | App framework                                 | ✅                  |
 | tailwindcss, @tailwindcss/postcss     | web, admin      | Styling with Figma tokens                     | ✅                  |
 | esbuild                               | contracts, db   | Compiles shared server packages for Vercel    | ✅                  |

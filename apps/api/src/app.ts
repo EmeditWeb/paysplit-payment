@@ -9,6 +9,8 @@ import type { Env } from "./env.js";
 import { errorCatalogueMarkdown, errorResponse, toAppError } from "./errors.js";
 import type { Logger } from "./logger.js";
 import { healthRoutes } from "./routes/health.js";
+import { meRoutes } from "./routes/me.js";
+import type { Services } from "./services.js";
 
 export type AppEnv = { Variables: RequestIdVariables & { logger: Logger } };
 
@@ -17,9 +19,13 @@ export type AppDeps = {
   logger: Logger;
   /** Resolves when the database answers; undefined when no database is configured. */
   checkDatabase?: () => Promise<void>;
+  /** Accounts, photos and storage; undefined when their keys are not configured. */
+  services?: Services;
 };
 
-export function createApp({ env, logger, checkDatabase }: AppDeps) {
+const avatarPath = "/v1/me/avatar";
+
+export function createApp({ env, logger, checkDatabase, services }: AppDeps) {
   const app = new OpenAPIHono<AppEnv>({
     // Request validation failures use the standard error shape and list every bad field.
     defaultHook: (result, c) => {
@@ -66,12 +72,21 @@ export function createApp({ env, logger, checkDatabase }: AppDeps) {
       credentials: true,
     }),
   );
-  app.use(
-    "*",
-    bodyLimit({ maxSize: 100 * 1024, onError: (c) => errorResponse(c, new AppError("PAYLOAD_TOO_LARGE")) }),
-  );
+  const jsonLimit = bodyLimit({
+    maxSize: 100 * 1024,
+    onError: (c) => errorResponse(c, new AppError("PAYLOAD_TOO_LARGE")),
+  });
+  // Photo uploads set their own, larger limit.
+  app.use("*", (c, next) => (c.req.path === avatarPath ? next() : jsonLimit(c, next)));
 
   app.route("/v1", healthRoutes({ version: env.APP_VERSION, checkDatabase }));
+  app.route("/v1", meRoutes(services));
+
+  app.openAPIRegistry.registerComponent("securitySchemes", "bearer", {
+    type: "http",
+    scheme: "bearer",
+    description: "A Clerk session token from the web or admin app (`getToken()`).",
+  });
 
   app.doc31("/v1/openapi.json", {
     openapi: "3.1.0",

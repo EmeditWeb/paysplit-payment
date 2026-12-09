@@ -12,6 +12,7 @@ export const ERRORS = {
   FORBIDDEN: { status: 403, message: "You don't have permission to do that." },
   NOT_FOUND: { status: 404, message: "We couldn't find what you were looking for." },
   PAYLOAD_TOO_LARGE: { status: 413, message: "The request is too large." },
+  UNSUPPORTED_MEDIA_TYPE: { status: 415, message: "That file type isn't supported." },
   RATE_LIMITED: { status: 429, message: "Too many requests. Please wait a moment and try again." },
   INTERNAL_ERROR: { status: 500, message: "Something went wrong on our side. Please try again." },
   SERVICE_UNAVAILABLE: {

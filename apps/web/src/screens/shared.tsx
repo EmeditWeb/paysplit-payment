@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Avatar,
   Brand,
   Button,
   buttonClass,
@@ -41,7 +42,6 @@ export type Field = {
   pattern?: string;
   maxLength?: number;
 };
-export const avatarSrc = "/screens/avatar.jpg";
 export const numberDate = new Intl.DateTimeFormat("en-NG", {
   timeZone: "Africa/Lagos",
   month: "short",
@@ -54,14 +54,18 @@ export const focus =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
 
 // Money actions (exports, wallets, beneficiaries, split rules) stay locked until onboarding is complete.
-const ActionsLocked = createContext(false);
-export function ActionsLock({ locked, children }: { locked: boolean; children: ReactNode }) {
-  return <ActionsLocked value={locked}>{children}</ActionsLocked>;
+// The signed-in member, as every member screen needs it: name and photo for the header, and whether
+// money actions are locked because onboarding is incomplete.
+export type MemberChrome = { name: string; avatarUrl: string | null; locked: boolean };
+const MemberContext = createContext<MemberChrome>({ name: "", avatarUrl: null, locked: false });
+export function MemberProvider({ value, children }: { value: MemberChrome; children: ReactNode }) {
+  return <MemberContext value={value}>{children}</MemberContext>;
 }
+export const useMember = () => useContext(MemberContext);
 const lockedHint = "Complete your account setup to use this";
 /** Spread onto a gated Button: disables it, with a hint, while onboarding is incomplete. */
 export function useGate() {
-  return useContext(ActionsLocked) ? { disabled: true, title: lockedHint } : {};
+  return useMember().locked ? { disabled: true, title: lockedHint } : {};
 }
 
 export function ActionLink({
@@ -121,6 +125,7 @@ export function WebFrame({
   onNotifications?: () => void;
   onSearch?: () => void;
 }) {
+  const member = useMember();
   const utility = `grid size-11 shrink-0 place-items-center rounded-sm border border-border bg-surface hover:bg-gray-50 ${focus}`;
   return (
     <div className="min-h-dvh bg-canvas text-charcoal">
@@ -166,25 +171,11 @@ export function WebFrame({
             <ThemeToggle />
             {onProfile ? (
               <button onClick={onProfile} type="button" className={utility} aria-label="Profile">
-                <Image
-                  className="rounded-full object-cover"
-                  src={avatarSrc}
-                  alt=""
-                  width={23}
-                  height={23}
-                  unoptimized
-                />
+                <Avatar src={member.avatarUrl} name={member.name} size={23} />
               </button>
             ) : (
               <Link href="/settings" className={utility} aria-label="Profile and settings">
-                <Image
-                  className="rounded-full object-cover"
-                  src={avatarSrc}
-                  alt=""
-                  width={23}
-                  height={23}
-                  unoptimized
-                />
+                <Avatar src={member.avatarUrl} name={member.name} size={23} />
               </Link>
             )}
           </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Avatar,
   Button,
   type CursorPage,
   EmptyState,
@@ -19,7 +20,6 @@ import { Ledger } from "./ledger";
 import { PaySplitCardArtwork } from "./paysplit-card-art";
 import {
   ActionLink,
-  avatarSrc,
   Details,
   focus,
   formatDate,
@@ -27,6 +27,7 @@ import {
   ScreenContent,
   type ScreenState,
   useGate,
+  useMember,
   WebFrame,
 } from "./shared";
 
@@ -198,6 +199,7 @@ type DashboardProps = ScreenState & {
   openModal?: "profile" | "notifications" | "signOut" | "onboarding" | null;
 };
 export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state }: DashboardProps) {
+  const member = useMember();
   const gate = useGate();
   const [modal, setModal] = useState(openModal ?? null);
   return (
@@ -310,7 +312,7 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
           onClose={() => setModal(null)}
           title={data.salaryAccount.name}
           width={400}
-          icon={<Image src={avatarSrc} alt="" width={64} height={64} className="rounded-full" unoptimized />}
+          icon={<Avatar src={member.avatarUrl} name={member.name} size={64} />}
           actions={
             <>
               <Button variant="outline" onClick={() => setModal("signOut")}>

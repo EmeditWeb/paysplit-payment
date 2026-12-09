@@ -1,12 +1,17 @@
 import { Pool } from "@neondatabase/serverless";
 import { sql } from "drizzle-orm";
+
+export { and, eq, sql } from "drizzle-orm";
+
 import { drizzle } from "drizzle-orm/neon-serverless";
+import * as schema from "./schema.js";
+
+export * from "./schema.js";
 
 // The WebSocket Pool driver supports interactive transactions and row locks, which the ledger needs.
-// Schema tables are added from Milestone 1.
 export function createDb(databaseUrl: string) {
   const pool = new Pool({ connectionString: databaseUrl });
-  return drizzle({ client: pool });
+  return drizzle({ client: pool, schema });
 }
 
 export type Db = ReturnType<typeof createDb>;

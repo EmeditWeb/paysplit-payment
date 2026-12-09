@@ -1,6 +1,6 @@
 "use client";
 
-import { useClerk, useSession, useUser } from "@clerk/nextjs";
+import { useAuth, useClerk, useSession, useUser } from "@clerk/nextjs";
 import type { SessionWithActivitiesResource } from "@clerk/nextjs/types";
 import { Toast } from "@paysplit/ui";
 import { useRouter } from "next/navigation";
@@ -15,6 +15,7 @@ import { type RuleFilter, RulesScreen } from "@/screens/rules";
 import { type Device, type Profile, SettingsScreen, type SettingsTab } from "@/screens/settings";
 import type { FormValues } from "@/screens/shared";
 import type { Member } from "./account";
+import { uploadPhoto } from "./photo";
 
 const empty = { data: [], nextCursor: null };
 const zero = { amountMinor: 0, currency: "NGN" } as const;
@@ -252,13 +253,17 @@ export function LiveSettings({
   member,
   account,
   initial,
+  tier,
 }: {
   member: Member;
   account: Account;
   initial: SettingsTab;
+  tier: string;
 }) {
   const router = useRouter();
   const { user } = useUser();
+  const { getToken } = useAuth();
+  const [photoUploading, setPhotoUploading] = useState(false);
   const { session } = useSession();
   const [tab, setTab] = useState(initial);
   const [openAccount, setOpenAccount] = useState(false);
@@ -321,6 +326,22 @@ export function LiveSettings({
   return (
     <>
       <SettingsScreen
+        tier={tier}
+        photoUploading={photoUploading}
+        onPhotoChange={async (file) => {
+          setPhotoUploading(true);
+          try {
+            const token = await getToken();
+            if (!token) throw new Error("Your session has ended. Please sign in again.");
+            await uploadPhoto(file, token);
+            show({ tone: "success", title: "Photo updated" });
+            router.refresh();
+          } catch (error) {
+            show({ tone: "danger", title: error instanceof Error ? error.message : "Upload failed." });
+          } finally {
+            setPhotoUploading(false);
+          }
+        }}
         profile={profile}
         salaryAccount={account}
         wallets={empty}

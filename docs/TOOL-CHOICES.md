@@ -54,6 +54,18 @@ business logic (`domain`), database schema (`db`) and API contracts (`contracts`
 - **Drizzle** because it stays close to SQL, is fully typed, has plain SQL migrations, and works with Neon's driver,
   which supports interactive transactions.
 
+## File storage: Vercel Blob ✅
+
+Profile photos are files, so they live in object storage, not in Postgres: storing bytes in the database bloats
+backups and sends every image load through the database. **Vercel Blob** is S3-style storage already on our
+hosting account, served from a CDN, with no extra credentials to manage. Neon keeps a `files` row per upload
+(URL, sizes before and after compression, dimensions, checksum).
+
+Photos are compressed twice. The browser scales them to 1024px first, which keeps uploads small on mobile data and
+under Vercel's 4.5 MB request limit. The API then uses **sharp** to make a 512px WebP with metadata (including GPS)
+stripped, typically 10 to 40 KB. The file name is a content hash, so a URL never changes meaning and is cached for a
+year. KYC documents will get a separate **private** store with short-lived signed links in M2.
+
 ## Authentication: Clerk 🟡
 
 Email and password, email verification codes, password reset, MFA, session management and device lists out of the box.

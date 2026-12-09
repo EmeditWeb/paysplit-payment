@@ -1,5 +1,5 @@
 import { clerkClient, type User } from "@clerk/nextjs/server";
-import { roleFrom } from "@paysplit/contracts";
+import { avatarUrlFrom, roleFrom } from "@paysplit/contracts";
 import type { Summary } from "@/screens/admin";
 import type { Employee } from "@/screens/types";
 
@@ -20,6 +20,7 @@ function toEmployee(user: User): Employee {
     salary: zero,
     paid: zero,
     salaryAccount: null,
+    avatarUrl: avatarUrlFrom(user.publicMetadata),
   };
 }
 

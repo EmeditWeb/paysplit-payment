@@ -13,3 +13,9 @@ export function onboardingFrom(metadata: unknown): OnboardingStage {
 
 /** Exports, wallets, beneficiaries and split rules open only once onboarding is complete. */
 export const canTransact = (stage: OnboardingStage) => stage === "verified";
+
+/**
+ * Verification tier shown to the member, following the CBN tiered KYC idea: Tier 1 once the account exists
+ * (verified email), Tier 2 once BVN or NIN and liveness pass. Tier 3 (address proof) arrives with M2 KYC.
+ */
+export const tierFor = (stage: OnboardingStage) => (stage === "verified" ? "Tier 2" : "Tier 1");

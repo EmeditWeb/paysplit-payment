@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canTransact, onboardingFrom } from "./onboarding.js";
+import { canTransact, onboardingFrom, tierFor } from "./onboarding.js";
 
 describe("onboarding", () => {
   it("treats missing, unknown or malformed metadata as KYC due", () => {
@@ -17,5 +17,11 @@ describe("onboarding", () => {
     expect(canTransact("kyc")).toBe(false);
     expect(canTransact("setup")).toBe(false);
     expect(canTransact("verified")).toBe(true);
+  });
+
+  it("shows Tier 1 until KYC passes, then Tier 2", () => {
+    expect(tierFor("kyc")).toBe("Tier 1");
+    expect(tierFor("setup")).toBe("Tier 1");
+    expect(tierFor("verified")).toBe("Tier 2");
   });
 });

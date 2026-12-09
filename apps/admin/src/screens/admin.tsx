@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Avatar,
   Brand,
   Button,
   Checkbox,
@@ -20,7 +21,7 @@ import {
 } from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
-import type { FormEvent, ReactNode } from "react";
+import { createContext, type FormEvent, type ReactNode, useContext } from "react";
 import type { Activity, Employee } from "./types";
 
 export type Status = "default" | "loading" | "empty" | "error" | "success";
@@ -40,6 +41,13 @@ const links = [
 ];
 export type Summary = { total: number; verified: number; pending: number; paid: Money };
 
+/** The signed-in staff member, shown in the header and on the settings page. */
+export type Staff = { name: string; avatarUrl: string | null; roleLabel: string };
+const StaffContext = createContext<Staff>({ name: "", avatarUrl: null, roleLabel: "" });
+export function StaffProvider({ value, children }: { value: Staff; children: ReactNode }) {
+  return <StaffContext value={value}>{children}</StaffContext>;
+}
+
 function Frame({
   active,
   title,
@@ -51,6 +59,7 @@ function Frame({
   children: ReactNode;
   subtitle?: string;
 }) {
+  const staff = useContext(StaffContext);
   return (
     <div className="min-h-dvh bg-canvas">
       <header className="border-b border-border bg-white">
@@ -81,15 +90,8 @@ function Frame({
             href="/settings"
             className={`col-start-2 row-start-1 flex min-h-11 items-center gap-2 justify-self-end rounded-sm border border-border px-3 text-sm md:col-start-3 ${focus}`}
           >
-            <Image
-              src="/screens/avatar.jpg"
-              alt=""
-              width={23}
-              height={23}
-              className="rounded-full object-cover"
-              unoptimized
-            />
-            Marcus
+            <Avatar src={staff.avatarUrl} name={staff.name} size={23} />
+            {staff.name.split(" ")[0]}
           </Link>
         </div>
       </header>
@@ -497,14 +499,7 @@ export function AdminUserDetail({
       <Content {...state}>
         <div className="grid gap-5">
           <section className="flex flex-wrap items-center gap-4 rounded-[20px] bg-primary-50 p-5">
-            <Image
-              src="/screens/avatar.jpg"
-              alt=""
-              width={72}
-              height={72}
-              className="rounded-full object-cover"
-              unoptimized
-            />
+            <Avatar src={user.avatarUrl} name={user.name} size={72} />
             <div className="min-w-0">
               <p className="text-xl font-semibold">{user.name}</p>
               <p className="break-all text-sm">{user.email}</p>
@@ -624,22 +619,16 @@ export function AdminSettings({
   submitting,
   ...state
 }: State & AccountForm & { name: string; email: string; createdAt: string; phoneNumber: string }) {
+  const staff = useContext(StaffContext);
   const error = (key: string) => (errors?.[key] ? { error: errors[key] } : {});
   return (
     <Frame active="/settings" title="Settings">
       <Content {...state}>
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <Panel title="Administrator">
-            <Image
-              src="/screens/avatar.jpg"
-              alt=""
-              width={72}
-              height={72}
-              className="mb-4 rounded-full"
-              unoptimized
-            />
+            <Avatar src={staff.avatarUrl} name={name} size={72} className="mb-4" />
             <p className="text-xl font-semibold">{name}</p>
-            <StatusBadge tone="info">Super Admin</StatusBadge>
+            <StatusBadge tone="info">{staff.roleLabel}</StatusBadge>
             <Details
               items={[
                 { label: "Account ID", value: email },
