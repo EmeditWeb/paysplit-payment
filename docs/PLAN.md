@@ -171,18 +171,18 @@ Audit at the end of every milestone: `/ponytail-audit` (or `/code-review`) on th
 
 ### Spike results (2026-12-09, scripts in `scripts/spikes/`)
 
-| Check                                             | Result                                                                                         |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Neon connection                                   | ✅ PostgreSQL 18 over the pooled connection                                                    |
-| Paystack bank list                                | ✅ 300 Nigerian banks                                                                          |
-| Paystack dedicated virtual account (risk 1)       | ❌ "Dedicated NUBAN is not available for your business" (feature not enabled on account)       |
-| Paystack account-name lookup and transfer         | ⚠️ not proven: the test account number did not resolve, so no transfer was attempted           |
-| Flutterwave bank list and account-name lookup     | ✅ 598 banks; test account resolves to a name                                                  |
-| Flutterwave permanent virtual account (risk 1)    | ✅ created with a BVN, no expiry: this is the salary account. Paystack's gap is closed         |
-| Flutterwave temporary virtual account             | ✅ created with an amount and expiry                                                           |
-| Flutterwave transfer (payout)                     | ⚠️ IP whitelisted; now "merchant is not enabled to make transfers": Flutterwave must enable it |
-| Dojah BVN and NIN lookup                          | ✅ names, date of birth, phone and photo returned for the sandbox test numbers                 |
-| Dojah selfie match against the BVN photo (risk 2) | ✅ endpoint works in sandbox (`match`, `confidence_value`); active liveness uses the widget    |
+| Check                                             | Result                                                                                                                                         |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Neon connection                                   | ✅ PostgreSQL 18 over the pooled connection                                                                                                    |
+| Paystack bank list                                | ✅ 300 Nigerian banks                                                                                                                          |
+| Paystack dedicated virtual account (risk 1)       | ❌ "Dedicated NUBAN is not available for your business" (feature not enabled on account)                                                       |
+| Paystack account-name lookup and transfer         | ❌ test bank `001` resolves, but creating any payee fails ("Cannot resolve account" / "can't make the transfer to this recipient"); balance ₦0 |
+| Flutterwave bank list and account-name lookup     | ✅ 598 banks; test account resolves to a name                                                                                                  |
+| Flutterwave permanent virtual account (risk 1)    | ✅ created with a BVN, no expiry: this is the salary account. Paystack's gap is closed                                                         |
+| Flutterwave temporary virtual account             | ✅ created with an amount and expiry                                                                                                           |
+| Flutterwave transfer (payout)                     | ⚠️ IP whitelisted; now "merchant is not enabled to make transfers": Flutterwave must enable it                                                 |
+| Dojah BVN and NIN lookup                          | ✅ names, date of birth, phone and photo returned for the sandbox test numbers                                                                 |
+| Dojah selfie match against the BVN photo (risk 2) | ✅ endpoint works in sandbox (`match`, `confidence_value`); active liveness uses the widget                                                    |
 
 ---
 
