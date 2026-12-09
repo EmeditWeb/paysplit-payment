@@ -181,6 +181,22 @@ export function AuthScreen({
                   </Link>
                 ) : null}
               </ScreenForm>
+              {flow === "sign-up" ? (
+                <nav className="mt-3 flex flex-wrap justify-center gap-x-4" aria-label="PaySplit policies">
+                  <Link
+                    href="/terms"
+                    className={`inline-flex min-h-11 items-center text-sm text-primary-700 ${focus}`}
+                  >
+                    Terms and Conditions
+                  </Link>
+                  <Link
+                    href="/privacy"
+                    className={`inline-flex min-h-11 items-center text-sm text-primary-700 ${focus}`}
+                  >
+                    Privacy Policy
+                  </Link>
+                </nav>
+              ) : null}
               {flow === "verify-email" ? (
                 <div className="text-center">
                   <Button variant="text" className="min-h-11" onClick={onResend}>

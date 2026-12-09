@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import LandingScreen from "@/screens/landing";
 import { LandingAlternate } from "@/screens/landing-alternate";
+import { PublicFooter } from "@/screens/public-site";
 import type { Query } from "@/screens/route-values";
 import { LandingStructuredData } from "./landing-seo";
 import {
@@ -52,6 +53,7 @@ export default async function Page({ searchParams }: PageProps) {
           <LandingScreen />
         </>
       )}
+      <PublicFooter landing />
     </div>
   );
 }

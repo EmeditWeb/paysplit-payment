@@ -14,7 +14,7 @@ export function LandingAlternate() {
           <Brand tone="light" label="PaySplit" prominent />
         </Link>
         <nav className="hidden items-center gap-4 text-sm lg:flex" aria-label="Marketing navigation">
-          <Link className="inline-flex min-h-11 items-center" href="/">
+          <Link className="inline-flex min-h-11 items-center" href="/about">
             About PaySplit
           </Link>
           <Link className="inline-flex min-h-11 min-w-11 items-center justify-center" href="/sign-in">

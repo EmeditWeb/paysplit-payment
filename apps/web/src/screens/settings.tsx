@@ -2,6 +2,7 @@
 
 import { Button, Checkbox, type CursorPage, formatMoney, Modal, StatusBadge } from "@paysplit/ui";
 import Image from "next/image";
+import Link from "next/link";
 import { WalletCards } from "./destinations";
 import type { Account, Wallet } from "./fixtures";
 import {
@@ -140,14 +141,14 @@ export function SettingsScreen({
             </Panel>
             <Panel title="Here to help">
               <p className="text-sm text-gray-700">
-                Questions about your account? Our support team is available around the clock.
+                Find help with verification, salary splits, and transactions.
               </p>
-              <a
-                href="mailto:support@paysplit.example"
+              <Link
+                href="/contact"
                 className="inline-flex min-h-11 items-center text-sm font-medium text-primary-700"
               >
                 Contact support →
-              </a>
+              </Link>
             </Panel>
           </div>
           <div className="grid content-start gap-4">
