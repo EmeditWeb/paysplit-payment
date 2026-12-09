@@ -68,21 +68,21 @@ they support. Every naira is accounted for in a double-entry ledger.
 
 Each milestone ends with tests passing, a code audit, fixes, and an update to this README.
 
-| #   | Milestone                                                                                     | Status               |
-| --- | --------------------------------------------------------------------------------------------- | -------------------- |
-| M0  | Foundations: monorepo, CI, database, auth, API skeleton, deploys, provider spikes             | ✅ (see payout note) |
-| M1  | Money core: allocation engine, double-entry ledger, state machines                            | ✅                   |
-| M2  | Onboarding and KYC: profile, BVN/NIN + liveness, eligibility guard, salary account            | ⬜                   |
-| M3  | Destinations and rules: setup checklist, wallets, beneficiaries, split rules                  | ⬜                   |
-| M4  | Pay-in to payout: webhooks, auto split, Run Now, transfers, retries, reconciliation, realtime | ⬜                   |
-| M5  | Visibility: dashboard, analytics, history, receipts, statements, notifications, devices       | ⬜                   |
-| M6  | Admin dashboard                                                                               | ⬜                   |
-| M7  | Hardening: security review, accessibility, error states, end-to-end tests, docs               | ⬜                   |
-| M8  | Mobile app (Flutter) on the same API                                                          | ⬜ later             |
+| #   | Milestone                                                                                     | Status   |
+| --- | --------------------------------------------------------------------------------------------- | -------- |
+| M0  | Foundations: monorepo, CI, database, auth, API skeleton, deploys, provider spikes             | ✅       |
+| M1  | Money core: allocation engine, double-entry ledger, state machines                            | ✅       |
+| M2  | Onboarding and KYC: profile, BVN/NIN + liveness, eligibility guard, salary account            | ⬜       |
+| M3  | Destinations and rules: setup checklist, wallets, beneficiaries, split rules                  | ⬜       |
+| M4  | Pay-in to payout: webhooks, auto split, Run Now, transfers, retries, reconciliation, realtime | ⬜       |
+| M5  | Visibility: dashboard, analytics, history, receipts, statements, notifications, devices       | ⬜       |
+| M6  | Admin dashboard                                                                               | ⬜       |
+| M7  | Hardening: security review, accessibility, error states, end-to-end tests, docs               | ⬜       |
+| M8  | Mobile app (Flutter) on the same API                                                          | ⬜ later |
 
-Payout note: Flutterwave transfers are not yet enabled on the test account, so payouts cannot be proven until
-Flutterwave switches them on. Until then a **simulated** payment provider (clearly labelled wherever its results
-appear) stands in behind the same interface, so the full flow can be built and tested. Nothing before M4 sends transfers. Spike results are in [docs/PLAN.md](docs/PLAN.md).
+Payout note: Flutterwave test transfers work from a whitelisted IP. The deployed API on Vercel has no fixed outgoing
+IP, so production payouts need one (decided in M4). Until the Flutterwave adapter lands, a **simulated** payment
+provider (clearly labelled wherever its results appear) stands in behind the same interface. Spike results are in [docs/PLAN.md](docs/PLAN.md).
 
 Full plan: [docs/PLAN.md](docs/PLAN.md).
 

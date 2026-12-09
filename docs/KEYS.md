@@ -69,8 +69,9 @@ payouts. Paystack was dropped in M0 because its test mode would not issue dedica
    Flutterwave's newer API and needs different key names.
 6. **Payouts need two more things.** Flutterwave only sends transfers for API calls from whitelisted IP addresses:
    under **Settings**, turn on **IP Whitelisting** and add the public IPv4 address of the machine calling the API.
-   Transfers must also be enabled on the account; if the API answers "merchant is not enabled to make transfers",
-   ask Flutterwave support to enable transfers for test mode.
+   Transfers must also be enabled for the API: in Test mode, open **Settings → Business Preferences → Security**,
+   and under **Transfer preferences** choose **Enable Transfers via API and Dashboard**. Without it the API answers
+   "merchant is not enabled to make transfers". Keep **Collections** on "API and Checkout".
 7. Leave webhooks empty for now. We set them in Milestone 4.
 
 ### 4. Dojah (KYC sandbox) → `DOJAH_APP_ID`, `DOJAH_SECRET_KEY`

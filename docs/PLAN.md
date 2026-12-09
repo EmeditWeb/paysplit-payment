@@ -164,7 +164,7 @@ Audit at the end of every milestone: `/ponytail-audit` (or `/code-review`) on th
 
 1. **Salary virtual account in test mode**: (a) ✅ Flutterwave creates permanent virtual accounts (Paystack refused, so the
    plan switched to Flutterwave on 2026-12-09). (b) Still open for M4: simulate an inbound credit that fires the real
-   webhook. (c) Payouts need transfers enabled on the account and a whitelisted, fixed outgoing IP.
+   webhook. (c) ✅ Payouts work from a whitelisted IP once API transfers are enabled; production needs a fixed outgoing IP (M4).
 2. **Dojah liveness in sandbox**: confirm the widget/selfie endpoint returns test results; otherwise pair Dojah lookup with Smile ID sandbox liveness.
 3. **Vercel functions + long work**: all multi-step money work runs in Inngest steps, not in the request.
 4. **Neon serverless transactions**: use the Neon `Pool` (WebSocket) driver for interactive transactions + row locks.
@@ -180,7 +180,7 @@ Audit at the end of every milestone: `/ponytail-audit` (or `/code-review`) on th
 | Flutterwave bank list and account-name lookup     | ✅ 598 banks; test account resolves to a name                                                                                                  |
 | Flutterwave permanent virtual account (risk 1)    | ✅ created with a BVN, no expiry: this is the salary account. Paystack's gap is closed                                                         |
 | Flutterwave temporary virtual account             | ✅ created with an amount and expiry                                                                                                           |
-| Flutterwave transfer (payout)                     | ⚠️ IP whitelisted; now "merchant is not enabled to make transfers": Flutterwave must enable it                                                 |
+| Flutterwave transfer (payout)                     | ✅ queued (200, status NEW) with our own reference, after whitelisting the IP and enabling API transfers in Business Preferences               |
 | Dojah BVN and NIN lookup                          | ✅ names, date of birth, phone and photo returned for the sandbox test numbers                                                                 |
 | Dojah selfie match against the BVN photo (risk 2) | ✅ endpoint works in sandbox (`match`, `confidence_value`); active liveness uses the widget                                                    |
 
