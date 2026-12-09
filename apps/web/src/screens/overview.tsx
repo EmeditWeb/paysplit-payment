@@ -194,15 +194,7 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
       active="/dashboard"
       title={`Good Afternoon, ${data.name}!`}
       subtitle={formatDate(data.createdAt)}
-      hero={
-        <div className="absolute top-24 left-[39%] hidden w-[min(36vw,469px)] md:block">
-          <NotificationCard stacked onView={() => setModal("notifications")}>
-            {data.transactions.data[0]
-              ? `Recent split: ${data.transactions.data[0].destination}`
-              : "Complete onboarding to start splitting your salary."}
-          </NotificationCard>
-        </div>
-      }
+      hero
       actions={
         <>
           <ActionLink outline href="/analytics">
@@ -338,9 +330,6 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
         >
           <p className="text-center text-sm text-gray-700">You can sign back in to view your account.</p>
         </Modal>
-        <Modal open={modal === "notifications"} onClose={() => setModal(null)} title="Notifications">
-          <NotificationCard>Updates about your wallet and salary splits appear here.</NotificationCard>
-        </Modal>
         <Modal
           open={modal === "onboarding"}
           onClose={() => setModal(null)}
@@ -357,6 +346,13 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
           />
         </Modal>
       </ScreenContent>
+      <Modal open={modal === "notifications"} onClose={() => setModal(null)} title="Notifications">
+        <NotificationCard>
+          {data.transactions.data[0]
+            ? `Recent split: ${data.transactions.data[0].destination}`
+            : "Updates about your wallet and salary splits appear here."}
+        </NotificationCard>
+      </Modal>
     </WebFrame>
   );
 }

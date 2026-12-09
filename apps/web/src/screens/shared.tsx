@@ -94,7 +94,7 @@ export function WebFrame({
   subtitle?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
-  hero?: ReactNode;
+  hero?: boolean;
   onProfile?: () => void;
   onNotifications?: () => void;
   onSearch?: () => void;
@@ -175,7 +175,6 @@ export function WebFrame({
               : "flex min-h-[100px] flex-wrap items-center justify-between gap-4 py-5"
           }
         >
-          {hero}
           <div
             key={title}
             className={hero ? "paysplit-page-enter relative z-10 min-w-0" : "paysplit-page-enter min-w-0"}
