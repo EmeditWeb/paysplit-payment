@@ -19,7 +19,7 @@
   display: none;
 }
 
-:root[data-paysplit-theme="dark"]:not(:has([data-paysplit-marketing])) {
+:root[data-paysplit-theme="dark"]:not(:has([data-paysplit-fixed-theme])) {
   color-scheme: dark;
   --color-canvas: #0c1320;
   --color-surface: #142033;
@@ -60,7 +60,7 @@
   --color-pending-bg: #402e25;
 }
 
-:root[data-paysplit-theme="dark"]:not(:has([data-paysplit-marketing])) .paysplit-wordmark.text-black {
+:root[data-paysplit-theme="dark"]:not(:has([data-paysplit-fixed-theme])) .paysplit-wordmark.text-black {
   color: var(--color-charcoal);
 }
 
@@ -72,7 +72,7 @@
   display: block;
 }
 
-:root[data-paysplit-theme="dark"]:not(:has([data-paysplit-marketing])) img[src^="/foundations/"]:is(
+:root[data-paysplit-theme="dark"]:not(:has([data-paysplit-fixed-theme])) img[src^="/foundations/"]:is(
   [src$="/arrow-right.svg"],
   [src$="/bell.svg"],
   [src$="/chevron.svg"],
