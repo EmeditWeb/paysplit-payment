@@ -95,9 +95,9 @@ export function KycScreen({
     <WebFrame active="/dashboard" title="Complete KYC" subtitle="Dashboard / Onboarding">
       <ScreenContent {...state}>
         <div className={`${styles.grid} mx-auto grid gap-3.5 lg:grid-cols-[minmax(0,492fr)_minmax(0,860fr)]`}>
-          <Panel title="Verification progress" className={styles.panel}>
+          <Panel title="Verification progress" className={`${styles.panel} ${styles.progress}`}>
             <Image
-              className="mx-auto my-3.5"
+              className="mx-auto my-3.5 hidden lg:block"
               src="/screens/kyc.png"
               alt=""
               width={124}
@@ -105,7 +105,7 @@ export function KycScreen({
               unoptimized
             />
             <KycStepper layout="compact" currentStep={step} />
-            <p className="mx-auto mt-5 max-w-sm text-center text-sm text-gray-700">
+            <p className="mx-auto mt-5 hidden max-w-sm text-center text-sm text-gray-700 lg:block">
               We’ll use your phone number for verification and messages about your account.
             </p>
           </Panel>
