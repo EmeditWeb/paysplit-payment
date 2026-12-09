@@ -17,7 +17,7 @@ describe("simulated payment provider", () => {
       email: "a@b.c",
       firstName: "Ada",
       lastName: "Obi",
-      bvn: "22222222222",
+      identity: { method: "bvn" as const, number: "22222222222" },
       phoneNumber: "08000000000",
     };
     const a = await p.createSalaryAccount(input);

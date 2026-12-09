@@ -1,12 +1,15 @@
+import { kycStatuses } from "@paysplit/domain";
 import { sql } from "drizzle-orm";
 import {
   bigint,
   bigserial,
+  boolean,
   check,
   index,
   integer,
   jsonb,
   pgTable,
+  real,
   text,
   timestamp,
   uniqueIndex,
@@ -59,10 +62,54 @@ export const members = pgTable(
     lastName: text("last_name").notNull(),
     /** Display only: never triggers a split. Days past the month's end clamp to its last day. */
     payday: integer("payday"),
+    /** ISO country code and E.164 phone number from the KYC profile step. */
+    country: text("country"),
+    phoneNumber: text("phone_number"),
+    kycStatus: text("kyc_status", { enum: kycStatuses }).notNull().default("not_started"),
+    kycUpdatedAt: timestamp("kyc_updated_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [check("members_payday_range", sql`${t.payday} between 1 and 31`)],
+);
+
+/**
+ * One identity check: an ID number looked up with the provider, then a selfie compared with the ID photo.
+ * The full ID number is stored only encrypted (the salary account needs it once approved). The hash finds the same
+ * number across members without decrypting anything; the masked form is what people see.
+ */
+export const kycChecks = pgTable(
+  "kyc_checks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id),
+    method: text("method", { enum: ["bvn", "nin"] }).notNull(),
+    provider: text("provider", { enum: ["dojah"] }).notNull(),
+    idNumberMasked: text("id_number_masked").notNull(),
+    idNumberHash: text("id_number_hash").notNull(),
+    idNumberEncrypted: text("id_number_encrypted").notNull(),
+    /** null when the provider can't enforce names (sandbox). */
+    nameMatched: boolean("name_matched"),
+    /** Face check attempts (each one is a set of live frames). */
+    selfieAttempts: integer("selfie_attempts").notNull().default(0),
+    /** The weakest face match across the last attempt's frames, 0 to 100. */
+    selfieConfidence: real("selfie_confidence"),
+    /** The prompts the member must follow, in order, for the next face check. Cleared when used: one use only. */
+    livenessChallenge: text("liveness_challenge"),
+    livenessChallengeExpiresAt: timestamp("liveness_challenge_expires_at", { withTimezone: true }),
+    status: text("status", { enum: kycStatuses }).notNull(),
+    /** Shown to the member when they have to act, or why a person is reviewing. */
+    reason: text("reason"),
+    createdAt: createdAt(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("kyc_checks_member").on(t.memberId, t.createdAt),
+    // One ID number can verify only one member.
+    uniqueIndex("kyc_checks_one_approval_per_id").on(t.idNumberHash).where(sql`${t.status} = 'approved'`),
+  ],
 );
 
 /** The member's dedicated salary account number at the payment provider. */
@@ -328,3 +375,5 @@ export type SplitRuleRow = typeof splitRules.$inferSelect;
 export type SalaryPayment = typeof salaryPayments.$inferSelect;
 export type SplitRun = typeof splitRuns.$inferSelect;
 export type SplitItem = typeof splitItems.$inferSelect;
+export type KycCheck = typeof kycChecks.$inferSelect;
+export type SalaryAccountRow = typeof salaryAccounts.$inferSelect;

@@ -1,16 +1,19 @@
 import { createClerkClient, verifyToken } from "@clerk/backend";
 import { and, type Db, eq, files } from "@paysplit/db";
 import { del, put } from "@vercel/blob";
+import { createKycStore } from "./kyc-store.js";
 import type { Services } from "./services.js";
 
 const yearInSeconds = 60 * 60 * 24 * 365;
 
-export function createServices(opts: {
-  db: Db;
-  clerkSecretKey: string;
-  blobToken: string;
-  authorizedParties: string[];
-}): Services {
+export function createServices(
+  opts: {
+    db: Db;
+    clerkSecretKey: string;
+    blobToken: string;
+    authorizedParties: string[];
+  } & Pick<Services, "verification" | "salaryAccounts" | "idSecrets">,
+): Services {
   const clerk = createClerkClient({ secretKey: opts.clerkSecretKey });
   return {
     async verifySession(token) {
@@ -38,6 +41,13 @@ export function createServices(opts: {
       } catch {
         return null;
       }
+    },
+    verification: opts.verification,
+    salaryAccounts: opts.salaryAccounts,
+    idSecrets: opts.idSecrets,
+    kyc: createKycStore(opts.db),
+    async setOnboarding(userId, stage) {
+      await clerk.users.updateUserMetadata(userId, { publicMetadata: { onboarding: stage } });
     },
     async setAvatarUrl(userId, url) {
       // Clerk merges metadata, so role and onboarding are kept; null removes the key.

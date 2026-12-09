@@ -72,7 +72,7 @@ Each milestone ends with tests passing, a code audit, fixes, and an update to th
 | --- | --------------------------------------------------------------------------------------------- | -------- |
 | M0  | Foundations: monorepo, CI, database, auth, API skeleton, deploys, provider spikes             | ✅       |
 | M1  | Money core: allocation engine, double-entry ledger, state machines                            | ✅       |
-| M2  | Onboarding and KYC: profile, BVN/NIN + liveness, eligibility guard, salary account            | ⬜       |
+| M2  | Onboarding and KYC: profile, BVN/NIN + liveness, eligibility guard, salary account            | ✅       |
 | M3  | Destinations and rules: setup checklist, wallets, beneficiaries, split rules                  | ⬜       |
 | M4  | Pay-in to payout: webhooks, auto split, Run Now, transfers, retries, reconciliation, realtime | ⬜       |
 | M5  | Visibility: dashboard, analytics, history, receipts, statements, notifications, devices       | ⬜       |
@@ -83,6 +83,25 @@ Each milestone ends with tests passing, a code audit, fixes, and an update to th
 Payout note: Flutterwave test transfers work from a whitelisted IP. The deployed API on Vercel has no fixed outgoing
 IP, so production payouts need one (decided in M4). Until the Flutterwave adapter lands, a **simulated** payment
 provider (clearly labelled wherever its results appear) stands in behind the same interface. Spike results are in [docs/PLAN.md](docs/PLAN.md).
+
+### How KYC works (M2)
+
+1. **Profile:** country and mobile number. Nigeria only for now; the number is stored as +234 and shown masked.
+2. **BVN or NIN:** looked up with Dojah. The number is encrypted (AES-256-GCM) and stored with a keyed hash so the
+   same number can't verify two accounts; only the masked form (`222****2222`) is ever shown or returned. A missing
+   record or a name that doesn't match the profile asks the member to try again. Five lookups a day.
+3. **Live face check:** the camera opens in the oval and the API issues three instructions (look straight, smile,
+   open your mouth) in a random order, valid for 2 minutes and one use. One frame is taken per instruction. Every
+   frame must hold exactly one live face (Dojah liveness), show the expression asked for, and match the BVN/NIN
+   photo. A near miss, or a third failed try, goes to a person instead of locking the member out. Frames are
+   checked and discarded, never stored.
+4. **Approved:** the member moves on to setup and gets a salary account (Flutterwave permanent virtual account),
+   created exactly once even if requests race. If the provider is down, the member stays approved and it is
+   created on retry. Every route that moves money or sets up splits checks approval on the server.
+
+**Sandbox limit:** Dojah's sandbox returns the same made-up person for every ID number and the same canned face
+result for every picture, so a real face can't pass the face check there; every check still runs as it would live.
+Live Dojah keys make the whole flow work for real people with no code change (`DOJAH_BASE_URL=https://api.dojah.io`).
 
 Full plan: [docs/PLAN.md](docs/PLAN.md).
 

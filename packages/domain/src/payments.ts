@@ -10,18 +10,32 @@ export type PayoutResult = {
   failureReason: string | null;
 };
 
+export type SalaryAccount = {
+  accountNumber: string;
+  bankName: string;
+  accountName: string;
+  providerReference: string;
+};
+
+/** The part of a provider that issues salary accounts. Flutterwave does this today; payouts follow in M4. */
+export type SalaryAccountProvider = Pick<PaymentProvider, "name" | "createSalaryAccount">;
+
 export interface PaymentProvider {
   /** "simulated" is shown in the product wherever its results appear, so nobody mistakes them for real payouts. */
   readonly name: "flutterwave" | "simulated";
 
+  /**
+   * A permanent account number for the member's salary. Needs a verified BVN or NIN. Not idempotent at Flutterwave
+   * (the same reference twice makes two accounts), so callers must make sure it runs once per member.
+   */
   createSalaryAccount(input: {
     customerReference: string;
     email: string;
     firstName: string;
     lastName: string;
-    bvn: string;
+    identity: { method: "bvn" | "nin"; number: string };
     phoneNumber: string;
-  }): Promise<{ accountNumber: string; bankName: string; accountName: string; providerReference: string }>;
+  }): Promise<SalaryAccount>;
 
   resolveAccount(input: { bankCode: string; accountNumber: string }): Promise<{ accountName: string } | null>;
 

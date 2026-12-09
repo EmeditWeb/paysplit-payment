@@ -9,6 +9,7 @@ import type { Env } from "./env.js";
 import { errorCatalogueMarkdown, errorResponse, toAppError } from "./errors.js";
 import type { Logger } from "./logger.js";
 import { healthRoutes } from "./routes/health.js";
+import { kycRoutes, livenessPath } from "./routes/kyc.js";
 import { meRoutes } from "./routes/me.js";
 import type { Services } from "./services.js";
 
@@ -23,7 +24,8 @@ export type AppDeps = {
   services?: Services;
 };
 
-const avatarPath = "/v1/me/avatar";
+/** Uploads that set their own, larger body limit. */
+const uploadPaths = new Set(["/v1/me/avatar", livenessPath]);
 
 export function createApp({ env, logger, checkDatabase, services }: AppDeps) {
   const app = new OpenAPIHono<AppEnv>({
@@ -76,11 +78,16 @@ export function createApp({ env, logger, checkDatabase, services }: AppDeps) {
     maxSize: 100 * 1024,
     onError: (c) => errorResponse(c, new AppError("PAYLOAD_TOO_LARGE")),
   });
-  // Photo uploads set their own, larger limit.
-  app.use("*", (c, next) => (c.req.path === avatarPath ? next() : jsonLimit(c, next)));
+  app.use("*", (c, next) => (uploadPaths.has(c.req.path) ? next() : jsonLimit(c, next)));
 
   app.route("/v1", healthRoutes({ version: env.APP_VERSION, checkDatabase }));
   app.route("/v1", meRoutes(services));
+  app.route(
+    "/v1",
+    kycRoutes(services, {
+      onAccountError: (err) => logger.error({ err }, "kyc: salary account creation failed, member can retry"),
+    }),
+  );
 
   app.openAPIRegistry.registerComponent("securitySchemes", "bearer", {
     type: "http",

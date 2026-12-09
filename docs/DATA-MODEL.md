@@ -21,6 +21,7 @@ erDiagram
   ledger_accounts ||--o{ postings : "balance from"
   split_runs ||--o{ journal_entries : records
   members ||--o{ files : uploads
+  members ||--o{ kyc_checks : "verifies with"
 ```
 
 ## Tables
@@ -40,6 +41,7 @@ erDiagram
 | `journal_entries` | One money movement, unique reference                                                             |
 | `postings`        | The lines of an entry. Positive is a debit, negative a credit                                    |
 | `files`           | Uploaded files (profile photos), bytes in Vercel Blob                                            |
+| `kyc_checks`      | One per BVN/NIN attempt: masked, hashed and encrypted number, face check tries and the decision  |
 
 ## Guarantees the database enforces
 
@@ -57,6 +59,9 @@ They are tested against Neon in `packages/db/src/ledger.db.test.ts`.
 | A payout is sent once                     | Unique `split_items.transfer_reference`, reused on every retry          |
 | A rule has one destination and one amount | `num_nonnulls(...) = 1` checks                                          |
 | Amounts and percentages are in range      | Checks: fixed > 0, basis points 1 to 10000, priority 1 to 10            |
+| One ID number verifies one member         | Partial unique index on `kyc_checks(id_number_hash)` where approved     |
+| ID numbers are never stored readable      | Check: `id_number_masked` must have the masked shape                    |
+| KYC statuses are known values             | Checks on `members.kyc_status` and `kyc_checks.status`                  |
 
 ## How money moves through the ledger
 

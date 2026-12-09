@@ -70,6 +70,11 @@ type KycProps = FormContract &
     onResend: () => void;
     onCapture: () => void;
     onClose: () => void;
+    /** The live camera view, filling the oval. */
+    camera?: ReactNode;
+    /** The instruction to follow now, shown under the oval. */
+    livenessPrompt?: string;
+    captureLabel?: string;
   };
 export function KycScreen({
   stage,
@@ -82,6 +87,9 @@ export function KycScreen({
   onResend,
   onCapture,
   onClose,
+  camera,
+  livenessPrompt = "Keep your face within the frame and follow the instructions.",
+  captureLabel = "Take shot",
   onSubmit,
   errors,
   submitting,
@@ -188,20 +196,21 @@ export function KycScreen({
               ) : null}
               {liveness ? (
                 <div className="grid gap-4">
-                  <div
-                    aria-hidden="true"
-                    className="mx-auto grid aspect-[272/380] w-full max-w-[272px] place-items-center rounded-[48%] border border-primary-150 bg-primary-50"
-                  >
-                    <span className="h-3/4 w-3/4 rounded-[50%] border-2 border-dashed border-primary-600" />
+                  <div className="relative mx-auto grid aspect-[272/380] w-full max-w-[272px] place-items-center overflow-hidden rounded-[48%] border border-primary-150 bg-primary-50">
+                    {camera}
+                    <span
+                      aria-hidden="true"
+                      className="relative h-3/4 w-3/4 rounded-[50%] border-2 border-dashed border-primary-600"
+                    />
                   </div>
                   <div className="text-center">
                     <p className="text-lg font-semibold">Checking your face</p>
-                    <p className="mx-auto mt-1 max-w-[17rem] text-sm text-gray-700">
-                      Keep your face within the frame and follow the instructions.
+                    <p className="mx-auto mt-1 max-w-[17rem] text-sm text-gray-700" aria-live="polite">
+                      {livenessPrompt}
                     </p>
                   </div>
                   <Button className="h-12" disabled={submitting} onClick={onCapture}>
-                    {submitting ? "Verifying…" : "Take shot"}
+                    {submitting ? "Verifying…" : captureLabel}
                   </Button>
                 </div>
               ) : null}

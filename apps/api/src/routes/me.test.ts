@@ -1,55 +1,12 @@
-import type { FileRecord } from "@paysplit/db";
 import sharp from "sharp";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { loadEnv } from "../env.js";
 import { createLogger } from "../logger.js";
-import type { Services } from "../services.js";
+import { fakeServices } from "../test-fakes.js";
 
 const env = loadEnv({ LOG_LEVEL: "silent", NODE_ENV: "test" });
 const logger = createLogger("silent");
-
-// In-memory stand-ins for Clerk, Neon and Blob that record what the routes did.
-function fakeServices() {
-  const rows = new Map<string, FileRecord>();
-  const blobs = new Map<string, Buffer>();
-  const avatarUrls = new Map<string, string | null>();
-  const services: Services = {
-    verifySession: async (token) => (token === "good" ? "user_1" : null),
-    getMember: async (id) => ({
-      id,
-      firstName: "Ada",
-      lastName: "Okafor",
-      email: "ada@example.com",
-      publicMetadata: { role: "customer", onboarding: "setup" },
-    }),
-    setAvatarUrl: async (id, url) => {
-      avatarUrls.set(id, url);
-    },
-    avatars: {
-      find: async (ownerId) => rows.get(ownerId) ?? null,
-      save: async (avatar) => {
-        const row = { ...avatar, id: crypto.randomUUID(), purpose: "avatar" as const, createdAt: new Date() };
-        rows.set(avatar.ownerId, row);
-        return row;
-      },
-      remove: async (ownerId) => {
-        rows.delete(ownerId);
-      },
-    },
-    storage: {
-      put: async (pathname, data) => {
-        const url = `https://blob.test/${pathname}`;
-        blobs.set(url, data);
-        return { url };
-      },
-      remove: async (url) => {
-        blobs.delete(url);
-      },
-    },
-  };
-  return { services, rows, blobs, avatarUrls };
-}
 
 const auth = { Authorization: "Bearer good" };
 const photo = (width: number, height: number, color = "#3366ff") =>
@@ -76,13 +33,14 @@ describe("GET /v1/me", () => {
   });
 
   it("returns the member with role and onboarding read from Clerk", async () => {
+    fake.onboarding.set("user_1", "setup");
     const res = await app.request("/v1/me", { headers: auth });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       id: "user_1",
       firstName: "Ada",
       lastName: "Okafor",
-      email: "ada@example.com",
+      email: "user_1@example.com",
       role: "customer",
       onboarding: "setup",
       avatar: null,
