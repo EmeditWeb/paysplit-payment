@@ -15,7 +15,6 @@ import {
   ScreenForm,
   type ScreenState,
 } from "./shared";
-import { ThemeToggle } from "./theme-toggle";
 
 export type AuthFlow =
   | "sign-in"
@@ -139,7 +138,6 @@ export function AuthScreen({
         icon={<Image src="/screens/mark.svg" alt="" width={48} height={48} unoptimized />}
         width={flow === "welcome" ? 803 : 540}
       >
-        {isEntryForm ? null : <ThemeToggle className="absolute top-4 left-4" />}
         <ScreenContent
           {...state}
           status={isEntryForm && state.status === "loading" ? "default" : (state.status ?? "default")}
