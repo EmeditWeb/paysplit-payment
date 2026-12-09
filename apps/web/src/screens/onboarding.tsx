@@ -70,6 +70,11 @@ type KycProps = FormContract &
     onResend: () => void;
     onCapture: () => void;
     onClose: () => void;
+    /** The live camera view for the oval; the example photo shows when absent. */
+    camera?: ReactNode;
+    /** The instruction to follow now, shown under the oval. */
+    livenessPrompt?: string;
+    captureLabel?: string;
   };
 export function KycScreen({
   stage,
@@ -82,6 +87,9 @@ export function KycScreen({
   onResend,
   onCapture,
   onClose,
+  camera,
+  livenessPrompt = "Position your face inside the oval",
+  captureLabel = "Take shot",
   onSubmit,
   errors,
   submitting,
@@ -192,22 +200,26 @@ export function KycScreen({
                     Ensure you are in good lighting. Look directly into the camera frame.
                   </p>
                   <div className="relative mx-auto grid aspect-[4/3] w-full max-w-[390px] place-items-center overflow-hidden rounded-[20px] bg-gray-850 max-md:aspect-[272/380] max-md:max-w-[272px] max-md:rounded-[48%]">
-                    <Image
-                      src="/screens/selfie.jpg"
-                      alt="Example face position for liveness verification"
-                      fill
-                      sizes="(width < 768px) 90vw, 450px"
-                      className="object-cover"
-                      unoptimized
-                    />
+                    {camera ?? (
+                      <Image
+                        src="/screens/selfie.jpg"
+                        alt="Example face position for liveness verification"
+                        fill
+                        sizes="(width < 768px) 90vw, 450px"
+                        className="object-cover"
+                        unoptimized
+                      />
+                    )}
                     <div
                       aria-hidden="true"
                       className="relative h-4/5 w-1/2 rounded-[50%] border-2 border-white"
                     />
                   </div>
-                  <p className="text-center text-sm">Position your face inside the oval</p>
+                  <p className="text-center text-sm" aria-live="polite">
+                    {livenessPrompt}
+                  </p>
                   <Button disabled={submitting} onClick={onCapture}>
-                    {submitting ? "Verifying…" : "Take shot"}
+                    {submitting ? "Verifying…" : captureLabel}
                   </Button>
                 </>
               ) : null}

@@ -75,6 +75,9 @@ metadata and checked on the server for every admin route.
 ## KYC: Dojah (sandbox) 🟡
 
 Nigerian provider covering **BVN and NIN lookup plus liveness** in one sandbox, as the brief requires for Nigerian candidates.
+PaySplit uses Dojah's APIs (lookup, `/ml/liveness`, BVN/NIN face match) behind its own face check screen rather than
+the hosted widget, so the server issues the random instructions and checks every frame itself.
+**Sandbox limit:** fixed test people and canned face results, so real faces only pass with live keys.
 Sits behind a `VerificationProvider` interface with a region router, so an international provider can be added as one adapter.
 **Alternatives:** Smile ID, Prembly (Nigeria); Didit, Persona, Stripe Identity (international).
 

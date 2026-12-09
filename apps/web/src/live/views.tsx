@@ -2,9 +2,10 @@
 
 import { useAuth, useClerk, useSession, useUser } from "@clerk/nextjs";
 import type { SessionWithActivitiesResource } from "@clerk/nextjs/types";
+import type { KycState } from "@paysplit/contracts";
 import { Toast } from "@paysplit/ui";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { describe } from "@/auth/auth-flow";
 import { type DestinationDialog, DestinationsScreen, type DestinationTab } from "@/screens/destinations";
 import type { Account, Transaction } from "@/screens/fixtures";
@@ -16,13 +17,14 @@ import { type RuleFilter, RulesScreen } from "@/screens/rules";
 import { type Device, type Profile, SettingsScreen, type SettingsTab } from "@/screens/settings";
 import type { FormValues } from "@/screens/shared";
 import type { Member } from "./account";
+import { type CameraHandle, LiveCamera } from "./camera";
+import { kycApi, type LivenessChallenge } from "./kyc-api";
 import { uploadPhoto } from "./photo";
 
 const empty = { data: [], nextCursor: null };
 const zero = { amountMinor: 0, currency: "NGN" } as const;
 // Said wherever a form has nowhere to save yet, instead of pretending it worked.
-const notLive =
-  "This isn't saved yet. Wallets, beneficiaries, split rules and KYC go live with the PaySplit API.";
+const notLive = "This isn't saved yet. Wallets, beneficiaries and split rules go live with the PaySplit API.";
 
 function exportCsv(rows: readonly Transaction[]) {
   const cells = [
@@ -90,72 +92,137 @@ export function LiveTransactions() {
   );
 }
 
-const kycNext: Record<KycStage, KycStage> = {
-  profile: "nigeria",
-  nigeria: "verify",
-  international: "liveness",
-  verify: "verify",
-  liveness: "liveness",
-  approved: "approved",
+/** The screen stage for the API's next step. */
+export function kycStageFor(state: KycState): KycStage {
+  if (state.nextStep === "profile") return "profile";
+  if (state.nextStep === "identity") return "nigeria";
+  if (state.nextStep === "approved") return "approved";
+  return "liveness";
+}
+const countryCodes: Record<string, string> = {
+  Nigeria: "NG",
+  Ghana: "GH",
+  "United Kingdom": "GB",
+  "United States": "US",
 };
-const kycBack: Record<KycStage, KycStage> = {
-  profile: "profile",
+const kycBack: Partial<Record<KycStage, KycStage>> = {
   nigeria: "profile",
   international: "profile",
-  verify: "nigeria",
-  liveness: "verify",
-  approved: "liveness",
+  liveness: "nigeria",
 };
-export function LiveKyc({
-  initial,
-  initialMethod,
-  phoneHint,
-}: {
-  initial: KycStage;
-  initialMethod: KycIdentityMethod;
-  phoneHint: string;
-}) {
+
+export function LiveKyc({ initial, loadError }: { initial: KycState | null; loadError?: string }) {
   const router = useRouter();
-  const [stage, setStage] = useState(initial);
-  const [region, setRegion] = useState(initial === "international" ? "international" : "nigeria");
-  const [identityMethod, setIdentityMethod] = useState(initialMethod);
-  const [maskedNumber, setMaskedNumber] = useState(phoneHint);
+  const { getToken } = useAuth();
+  const [state, setState] = useState(initial);
+  const [stage, setStage] = useState<KycStage>(initial ? kycStageFor(initial) : "profile");
+  const [identityMethod, setIdentityMethod] = useState<KycIdentityMethod>(
+    initial?.method === "nin" ? "NIN" : "BVN",
+  );
+  const [submitting, setSubmitting] = useState(false);
+  const [challenge, setChallenge] = useState<LivenessChallenge | null>(null);
+  const frames = useRef<Blob[]>([]);
+  const camera = useRef<CameraHandle>(null);
   const [notice, show] = useNotice();
+  const fail = useCallback((message: string) => show({ tone: "danger", title: message }), [show]);
+  useEffect(() => {
+    if (loadError) fail(loadError);
+    else if (initial?.reason) show({ tone: "info", title: initial.reason });
+  }, [loadError, initial, fail, show]);
+
+  /** Runs one API step; shows the reason when the member has something to fix. */
+  async function run(step: (token: string | null) => Promise<KycState>) {
+    setSubmitting(true);
+    try {
+      const next = await step(await getToken());
+      setState(next);
+      setStage(kycStageFor(next));
+      if (next.status === "approved") router.refresh();
+      else if (next.reason)
+        show({ tone: next.status === "pending_review" ? "info" : "danger", title: next.reason });
+      return next;
+    } catch (err) {
+      fail(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      return null;
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function capture() {
+    if (!challenge) {
+      setSubmitting(true);
+      try {
+        setChallenge(await kycApi.challenge(await getToken()));
+        frames.current = [];
+      } catch (err) {
+        fail(err instanceof Error ? err.message : "We couldn't start the face check.");
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+    const frame = await camera.current?.capture();
+    if (!frame) return fail("Your camera isn't ready yet. Allow camera access and try again.");
+    frames.current.push(frame);
+    if (frames.current.length < challenge.prompts.length) {
+      setChallenge({ ...challenge }); // shows the next instruction
+      return;
+    }
+    const sent = frames.current;
+    frames.current = [];
+    setChallenge(null);
+    await run((token) => kycApi.liveness(token, sent));
+  }
+
+  const inReview = state?.nextStep === "review" || state?.nextStep === "rejected";
+  const prompt = challenge?.prompts[frames.current.length];
   return (
     <>
       <KycScreen
         stage={stage}
-        phoneHint={maskedNumber}
+        phoneHint={state?.maskedPhone ?? "your phone"}
         identityMethod={identityMethod}
         codeSent={false}
-        onStageChange={(next) => {
-          if (next === "nigeria" || next === "international") setRegion(next);
-          setStage(next);
+        onStageChange={setStage}
+        onPrevious={() => {
+          setChallenge(null);
+          setStage(kycBack[stage] ?? stage);
         }}
-        onPrevious={() =>
-          setStage(stage === "liveness" && region === "international" ? region : kycBack[stage])
-        }
         onSkip={() => router.push("/dashboard")}
-        onResend={() => show({ tone: "info", title: notLive })}
-        onSubmit={({ country, phoneNumber, identityMethod: method }) => {
-          if (stage === "verify") {
-            show({ tone: "info", title: notLive });
-            return;
+        onResend={() => undefined}
+        onSubmit={({ country, phoneNumber, identityMethod: method, identityNumber }) => {
+          if (stage === "profile" && typeof country === "string" && typeof phoneNumber === "string") {
+            const code = countryCodes[country];
+            if (code !== "NG")
+              return fail("PaySplit verifies Nigerian identities for now. International ID is coming soon.");
+            return void run((token) => kycApi.profile(token, { country: code, phoneNumber }));
           }
-          if (stage === "profile" && typeof phoneNumber === "string") {
-            const selectedRegion = country === "Nigeria" ? "nigeria" : "international";
-            setRegion(selectedRegion);
-            setMaskedNumber(`••••••••${phoneNumber.slice(-2)}`);
-            setStage(selectedRegion);
-            return;
+          if (
+            stage === "nigeria" &&
+            (method === "BVN" || method === "NIN") &&
+            typeof identityNumber === "string"
+          ) {
+            setIdentityMethod(method);
+            return void run((token) =>
+              kycApi.identity(token, { method: method === "BVN" ? "bvn" : "nin", number: identityNumber }),
+            );
           }
-          if (stage === "nigeria" && (method === "BVN" || method === "NIN")) setIdentityMethod(method);
-          setStage(kycNext[stage]);
+          if (stage === "international")
+            fail("International ID is coming soon. Use your BVN or NIN for now.");
         }}
-        // Approval comes from Dojah once KYC is wired; until then nobody is marked verified.
-        onCapture={() => show({ tone: "info", title: notLive })}
-        onClose={() => setStage("liveness")}
-        submitting={false}
+        camera={stage === "liveness" && !inReview ? <LiveCamera ref={camera} onError={fail} /> : undefined}
+        livenessPrompt={
+          inReview
+            ? (state?.reason ?? "A person is reviewing your verification.")
+            : prompt
+              ? `${prompt.text} (${frames.current.length + 1} of ${challenge?.prompts.length})`
+              : "Position your face inside the oval, in good light"
+        }
+        captureLabel={inReview ? "Back to dashboard" : challenge ? "Take shot" : "Start face check"}
+        onCapture={() => (inReview ? router.push("/dashboard") : void capture())}
+        onClose={() => router.push("/setup")}
+        submitting={submitting}
       />
       {notice}
     </>

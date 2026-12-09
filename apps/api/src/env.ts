@@ -10,6 +10,14 @@ const EnvSchema = z.object({
   DATABASE_URL: z.string().min(1).optional(),
   CLERK_SECRET_KEY: z.string().min(1).optional(),
   BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
+  DOJAH_APP_ID: z.string().min(1).optional(),
+  DOJAH_SECRET_KEY: z.string().min(1).optional(),
+  /** https://sandbox.dojah.io for test numbers, https://api.dojah.io for real people. */
+  DOJAH_BASE_URL: z.url().default("https://sandbox.dojah.io"),
+  /** 32 random bytes, base64. Encrypts BVN and NIN numbers at rest. */
+  KYC_ENCRYPTION_KEY: z.string().min(1).optional(),
+  /** Without it, salary accounts come from the simulated provider (labelled as simulated). */
+  FLUTTERWAVE_SECRET_KEY: z.string().min(1).optional(),
   APP_VERSION: z.string().default(process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || "dev"),
 });
 

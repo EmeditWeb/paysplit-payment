@@ -2,12 +2,11 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { AppError, Avatar, avatarLimits, ErrorBody, Me, onboardingFrom, roleFrom } from "@paysplit/contracts";
 import type { FileRecord } from "@paysplit/db";
 import { bodyLimit } from "hono/body-limit";
-import { createMiddleware } from "hono/factory";
-import type { AppEnv } from "../app.js";
 import { compressAvatar } from "../images.js";
 import type { Services } from "../services.js";
+import { requireSession, type SessionEnv } from "./session.js";
 
-type MeEnv = AppEnv & { Variables: AppEnv["Variables"] & { userId: string } };
+type MeEnv = SessionEnv;
 
 const errors = (codes: Record<number, string>) =>
   Object.fromEntries(
@@ -81,18 +80,11 @@ const toAvatar = (row: FileRecord): Avatar => ({
 });
 
 export function meRoutes(services: Services | undefined) {
-  const requireSession = createMiddleware<MeEnv>(async (c, next) => {
-    if (!services) throw new AppError("SERVICE_UNAVAILABLE");
-    const token = c.req.header("Authorization")?.match(/^Bearer (.+)$/)?.[1];
-    const userId = token ? await services.verifySession(token) : null;
-    if (!userId) throw new AppError("UNAUTHENTICATED");
-    c.set("userId", userId);
-    await next();
-  });
+  const session = requireSession(services);
 
   const app = new OpenAPIHono<MeEnv>();
-  app.use("/me", requireSession);
-  app.use("/me/*", requireSession);
+  app.use("/me", session);
+  app.use("/me/*", session);
   // Photos need more room than the API-wide 100 KB limit; anything bigger than this never reaches sharp.
   app.use(
     "/me/avatar",

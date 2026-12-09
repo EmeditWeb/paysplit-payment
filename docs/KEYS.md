@@ -82,7 +82,11 @@ payouts. Paystack was dropped in M0 because its test mode would not issue dedica
 4. Open **Developers → Configuration** (sometimes labelled **API Keys**).
 5. Copy the **App ID** and run `pnpm secrets:set DOJAH_APP_ID`.
 6. Copy the **Secret Key** for sandbox (starts with `test_sk_`) and run `pnpm secrets:set DOJAH_SECRET_KEY`.
-7. `NEXT_PUBLIC_DOJAH_WIDGET_ID` is not needed yet. We create the verification widget together in Milestone 2.
+7. No widget is needed. PaySplit has its own face check screen and calls Dojah's APIs directly.
+
+`KYC_ENCRYPTION_KEY` is not from any website: it is 32 random bytes generated on your machine and saved with
+`pnpm secrets:set KYC_ENCRYPTION_KEY`. It encrypts BVN and NIN numbers in the database. Losing it makes stored numbers
+unreadable, so the deployed API keeps its own copy in Vercel's encrypted environment variables.
 
 ### 5. Vercel (hosting): no key in `.env`
 

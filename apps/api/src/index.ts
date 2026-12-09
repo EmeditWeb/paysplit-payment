@@ -6,18 +6,36 @@ import { createServices } from "./adapters.js";
 import { type AppEnv, createApp } from "./app.js";
 import { loadEnv } from "./env.js";
 import { createLogger } from "./logger.js";
+import { createDojahProvider } from "./providers/dojah.js";
+import { createFlutterwaveAccounts } from "./providers/flutterwave.js";
+import { createSimulatedProvider } from "./providers/simulated.js";
+import { createIdSecrets } from "./secrets.js";
 
 const env = loadEnv();
 const logger = createLogger(env.LOG_LEVEL);
 const db = env.DATABASE_URL ? createDb(env.DATABASE_URL) : undefined;
 
 const services =
-  db && env.CLERK_SECRET_KEY && env.BLOB_READ_WRITE_TOKEN
+  db &&
+  env.CLERK_SECRET_KEY &&
+  env.BLOB_READ_WRITE_TOKEN &&
+  env.DOJAH_APP_ID &&
+  env.DOJAH_SECRET_KEY &&
+  env.KYC_ENCRYPTION_KEY
     ? createServices({
         db,
         clerkSecretKey: env.CLERK_SECRET_KEY,
         blobToken: env.BLOB_READ_WRITE_TOKEN,
         authorizedParties: [env.WEB_URL, env.ADMIN_URL],
+        verification: createDojahProvider({
+          appId: env.DOJAH_APP_ID,
+          secretKey: env.DOJAH_SECRET_KEY,
+          baseUrl: env.DOJAH_BASE_URL,
+        }),
+        salaryAccounts: env.FLUTTERWAVE_SECRET_KEY
+          ? createFlutterwaveAccounts({ secretKey: env.FLUTTERWAVE_SECRET_KEY })
+          : createSimulatedProvider(),
+        idSecrets: createIdSecrets(env.KYC_ENCRYPTION_KEY),
       })
     : undefined;
 
