@@ -1,7 +1,13 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { employees } from "@/screens/fixtures";
 import { UserDetailPreview } from "@/screens/preview";
 import { pick, type Query, status } from "@/screens/route-values";
+export const metadata: Metadata = {
+  title: "User Details",
+  description: "Review an employee account, verification, and financial activity.",
+};
+
 export default async function Page({
   params,
   searchParams,

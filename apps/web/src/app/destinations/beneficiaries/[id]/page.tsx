@@ -1,7 +1,13 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { beneficiaries } from "@/screens/fixtures";
 import { DestinationsPreview } from "@/screens/previews";
 import { type Query, status } from "@/screens/route-values";
+export const metadata: Metadata = {
+  title: "Beneficiary Details",
+  description: "View beneficiary account information and transfer history.",
+};
+
 export default async function Page({
   params,
   searchParams,

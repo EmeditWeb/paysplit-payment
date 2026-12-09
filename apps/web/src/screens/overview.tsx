@@ -82,11 +82,11 @@ export function CashFlow({
                 className={`relative flex h-56 min-w-0 flex-1 items-end justify-center gap-[10%] px-[6%] hover:bg-primary-50/70 sm:px-[2%] ${focus} ${index % 2 === 1 ? "max-sm:hidden" : ""}`}
               >
                 <span
-                  className="w-full max-w-6 rounded-t bg-primary-500"
+                  className="paysplit-chart-bar w-full max-w-6 rounded-t bg-primary-500"
                   style={{ height: `${(Math.abs(item.wallet.amountMinor) / max) * 90}%` }}
                 />
                 <span
-                  className="w-full max-w-6 rounded-t bg-primary-850"
+                  className="paysplit-chart-bar w-full max-w-6 rounded-t bg-primary-850"
                   style={{ height: `${(Math.abs(item.beneficiary.amountMinor) / max) * 90}%` }}
                 />
               </button>
@@ -103,7 +103,7 @@ export function CashFlow({
             ))}
           </div>
           {period ? (
-            <p role="status" className="text-sm text-gray-700">
+            <p key={period.label} role="status" className="paysplit-swap text-sm text-gray-700">
               {period.label} · Wallets {formatMoney(period.wallet)} · Beneficiaries{" "}
               {formatMoney(period.beneficiary)}
             </p>

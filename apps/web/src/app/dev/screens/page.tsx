@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { beneficiaries, transactions, wallets } from "@/screens/fixtures";
 
@@ -100,6 +101,11 @@ const groups = [
     ],
   },
 ];
+export const metadata: Metadata = {
+  title: "Screen Review",
+  description: "Review PaySplit web and admin layouts with fixture data.",
+};
+
 export default function ScreensIndex() {
   return (
     <main className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8">

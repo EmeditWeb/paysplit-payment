@@ -149,32 +149,34 @@ export function DestinationsScreen({
         <Tabs items={tabs} value={tab} onChange={onTabChange} label="Destinations" />
       </div>
       <ScreenContent {...state}>
-        {tab === "wallets" ? (
-          <div className="grid gap-5">
-            {wallets.data.length ? (
-              <WalletCards wallets={wallets.data} />
-            ) : (
-              <Panel title="Wallets">
-                <EmptyState
-                  title="No wallet yet"
-                  description="Create a wallet to organise your money."
-                  action={<Button onClick={() => onOpen("wallet")}>Create Wallet</Button>}
-                />
-              </Panel>
-            )}
-            <Ledger transactions={transactions} title="All Wallet Activity" />
-          </div>
-        ) : (
-          <Panel title="All Beneficiaries">
-            <DataTable
-              label="Beneficiaries"
-              rows={beneficiaries}
-              columns={beneficiaryColumns}
-              {...(onLoadMore ? { onLoadMore } : {})}
-              emptyState={<EmptyState title="No saved beneficiary yet" illustration="beneficiaries" />}
-            />
-          </Panel>
-        )}
+        <div key={tab} className="paysplit-swap min-w-0">
+          {tab === "wallets" ? (
+            <div className="grid gap-5">
+              {wallets.data.length ? (
+                <WalletCards wallets={wallets.data} />
+              ) : (
+                <Panel title="Wallets">
+                  <EmptyState
+                    title="No wallet yet"
+                    description="Create a wallet to organise your money."
+                    action={<Button onClick={() => onOpen("wallet")}>Create Wallet</Button>}
+                  />
+                </Panel>
+              )}
+              <Ledger transactions={transactions} title="All Wallet Activity" />
+            </div>
+          ) : (
+            <Panel title="All Beneficiaries">
+              <DataTable
+                label="Beneficiaries"
+                rows={beneficiaries}
+                columns={beneficiaryColumns}
+                {...(onLoadMore ? { onLoadMore } : {})}
+                emptyState={<EmptyState title="No saved beneficiary yet" illustration="beneficiaries" />}
+              />
+            </Panel>
+          )}
+        </div>
         <Modal
           open={dialog === "wallet" || dialog === "beneficiary"}
           onClose={() => onOpen(null)}

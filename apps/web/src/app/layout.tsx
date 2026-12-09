@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Arimo, Inter, Poppins } from "next/font/google";
 import type { ReactNode } from "react";
+import { landingDescription, metadataOrigin } from "./site-metadata";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -14,7 +15,10 @@ const poppins = Poppins({
 
 export const metadata: Metadata = {
   title: { default: "PaySplit", template: "%s | PaySplit" },
-  description: "Your salary, split automatically into savings and the people you support.",
+  description: landingDescription,
+  applicationName: "PaySplit",
+  metadataBase: metadataOrigin,
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

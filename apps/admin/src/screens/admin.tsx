@@ -94,7 +94,7 @@ function Frame({
         </div>
       </header>
       <main className="mx-auto max-w-[1600px] px-4 pb-12 xl:px-9">
-        <div className="grid min-h-[100px] content-center gap-2 py-5">
+        <div key={title} className="paysplit-page-enter grid min-h-[100px] content-center gap-2 py-5">
           <h1 className="text-2xl font-semibold">{title}</h1>
           <p className="text-sm text-gray-700">{subtitle ?? `Overview / ${title}`}</p>
         </div>
@@ -178,7 +178,7 @@ function Tabs<T extends string>({
           type="button"
           aria-pressed={item.key === value}
           onClick={() => onChange(item.key)}
-          className={`min-h-11 min-w-11 rounded-lg px-3 text-sm transition-colors ${focus} ${item.key === value ? "bg-white font-medium text-primary-800 shadow-xs" : "text-gray-700 hover:bg-white"}`}
+          className={`paysplit-press min-h-11 min-w-11 rounded-lg px-3 text-sm transition-colors ${focus} ${item.key === value ? "bg-white font-medium text-primary-800 shadow-xs" : "text-gray-700 hover:bg-white"}`}
         >
           {item.label}
         </button>
@@ -524,74 +524,76 @@ export function AdminUserDetail({
             ))}
           </div>
           <Tabs items={userTabs} value={tab} onChange={onTab} label="Employee details" />
-          {tab === "activity" ? (
-            <Panel title="Financial Activity">
-              <DataTable label="Financial activity" columns={activityColumns} rows={activity} />
-            </Panel>
-          ) : null}
-          {tab === "rules" ? (
-            <Panel title="All Split Rules">
-              <DataTable label="All split rules" columns={ruleColumns} rows={splitRules} />
-            </Panel>
-          ) : null}
-          {tab === "wallets" ? (
-            <>
-              <div className="grid gap-4 sm:grid-cols-3">
-                {wallets.data.map((wallet) => (
-                  <Panel key={wallet.name} title={wallet.name}>
-                    <p className="text-sm text-gray-700">{wallet.category}</p>
-                    <p className="my-3 text-xl font-semibold">{formatMoney(wallet.money)}</p>
-                    <progress
-                      className="w-full accent-primary-600"
-                      max={10000}
-                      value={Math.min(10000, wallet.basisPoints)}
-                      aria-label={`${wallet.name} target progress`}
-                    />
-                    <p className="text-xs">{formatPercent(wallet.basisPoints)}</p>
-                  </Panel>
-                ))}
+          <div key={tab} className="paysplit-swap grid min-w-0 gap-5">
+            {tab === "activity" ? (
+              <Panel title="Financial Activity">
+                <DataTable label="Financial activity" columns={activityColumns} rows={activity} />
+              </Panel>
+            ) : null}
+            {tab === "rules" ? (
+              <Panel title="All Split Rules">
+                <DataTable label="All split rules" columns={ruleColumns} rows={splitRules} />
+              </Panel>
+            ) : null}
+            {tab === "wallets" ? (
+              <>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  {wallets.data.map((wallet) => (
+                    <Panel key={wallet.name} title={wallet.name}>
+                      <p className="text-sm text-gray-700">{wallet.category}</p>
+                      <p className="my-3 text-xl font-semibold">{formatMoney(wallet.money)}</p>
+                      <progress
+                        className="w-full accent-primary-600"
+                        max={10000}
+                        value={Math.min(10000, wallet.basisPoints)}
+                        aria-label={`${wallet.name} target progress`}
+                      />
+                      <p className="text-xs">{formatPercent(wallet.basisPoints)}</p>
+                    </Panel>
+                  ))}
+                </div>
+                <Panel title="All Wallet Activity">
+                  <DataTable label="Wallet activity" columns={activityColumns} rows={activity} />
+                </Panel>
+              </>
+            ) : null}
+            {tab === "beneficiaries" ? (
+              <Panel title="All Beneficiaries">
+                <DataTable label="All beneficiaries" columns={recipientColumns} rows={beneficiaries} />
+              </Panel>
+            ) : null}
+            {tab === "details" ? (
+              <div className="grid gap-4 md:grid-cols-2">
+                <Panel title="Account Details">
+                  <Details
+                    items={[
+                      {
+                        label: "Account Number",
+                        value: user.salaryAccount ? `••••••${user.salaryAccount.lastFour}` : "Pending",
+                      },
+                      { label: "Account Name", value: user.name },
+                      { label: "Bank Name", value: user.salaryAccount?.bankName ?? "Pending" },
+                      { label: "Salary Amount", value: formatMoney(user.salary) },
+                    ]}
+                  />
+                </Panel>
+                <Panel title="KYC Verification Checklist">
+                  <Details
+                    items={[
+                      {
+                        label: "Biometric Selfie",
+                        value: <StatusBadge tone={tones[user.verification]}>{user.verification}</StatusBadge>,
+                      },
+                      {
+                        label: "Government ID / BVN / NIN",
+                        value: user.verification === "verified" ? "Verified" : "Awaiting review",
+                      },
+                    ]}
+                  />
+                </Panel>
               </div>
-              <Panel title="All Wallet Activity">
-                <DataTable label="Wallet activity" columns={activityColumns} rows={activity} />
-              </Panel>
-            </>
-          ) : null}
-          {tab === "beneficiaries" ? (
-            <Panel title="All Beneficiaries">
-              <DataTable label="All beneficiaries" columns={recipientColumns} rows={beneficiaries} />
-            </Panel>
-          ) : null}
-          {tab === "details" ? (
-            <div className="grid gap-4 md:grid-cols-2">
-              <Panel title="Account Details">
-                <Details
-                  items={[
-                    {
-                      label: "Account Number",
-                      value: user.salaryAccount ? `••••••${user.salaryAccount.lastFour}` : "Pending",
-                    },
-                    { label: "Account Name", value: user.name },
-                    { label: "Bank Name", value: user.salaryAccount?.bankName ?? "Pending" },
-                    { label: "Salary Amount", value: formatMoney(user.salary) },
-                  ]}
-                />
-              </Panel>
-              <Panel title="KYC Verification Checklist">
-                <Details
-                  items={[
-                    {
-                      label: "Biometric Selfie",
-                      value: <StatusBadge tone={tones[user.verification]}>{user.verification}</StatusBadge>,
-                    },
-                    {
-                      label: "Government ID / BVN / NIN",
-                      value: user.verification === "verified" ? "Verified" : "Awaiting review",
-                    },
-                  ]}
-                />
-              </Panel>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
         </div>
       </Content>
     </Frame>
@@ -730,7 +732,7 @@ export function AdminLogin({
         <header className="flex h-[72px] items-center border-b border-border px-5 sm:px-8">
           <Brand />
         </header>
-        <main className="mx-auto w-full max-w-[588px] px-5 py-10 sm:px-6">
+        <main className="paysplit-page-enter mx-auto w-full max-w-[588px] px-5 py-10 sm:px-6">
           <header className="mb-6 text-center">
             <h1 className="text-2xl font-medium">{recovery ? "Forgot password?" : "Welcome back!"}</h1>
             <p className="mt-1 text-sm text-gray-700">

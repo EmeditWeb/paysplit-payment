@@ -174,6 +174,7 @@ export function KycScreen({
                   />
                   <ScreenForm
                     {...form}
+                    key={stage}
                     fields={stage === "nigeria" ? nigeria : international}
                     label={stage === "nigeria" ? "Verify identity" : "Submit for verification"}
                   />
