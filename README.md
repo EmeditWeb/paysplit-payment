@@ -59,6 +59,7 @@ they support. Every naira is accounted for in a double-entry ledger.
 
 - Platform KPIs: registered, verified and unverified users, total confirmed salary.
 - User search and full user detail: KYC, salary account, wallets, beneficiaries, rules, runs.
+- KYC review queue: members whose face check needs a person, with approve and reject (audited).
 - **Test pay-ins:** send a sandbox salary to an eligible user and watch the split happen live.
 - Audit log of sensitive actions.
 
