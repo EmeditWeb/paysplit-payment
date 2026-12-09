@@ -173,7 +173,7 @@ export function WebFrame({
         <div
           className={
             hero
-              ? "relative isolate -mx-4 mb-5 flex min-h-56 flex-wrap content-end items-end justify-between gap-4 overflow-hidden bg-black px-4 pt-16 pb-5 text-white md:min-h-[341px] xl:-mx-9 xl:px-9"
+              ? "relative isolate -mx-4 mb-5 flex min-h-56 flex-wrap content-end items-end justify-between gap-4 overflow-hidden bg-black px-4 py-5 text-white md:min-h-[341px] xl:-mx-9 xl:px-9"
               : "flex min-h-[100px] flex-wrap items-center justify-between gap-4 py-5"
           }
         >

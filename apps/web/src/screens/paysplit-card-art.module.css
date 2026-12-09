@@ -223,7 +223,6 @@
 .dashboard .stack {
   margin-block-end: 2.75rem;
   transform-style: preserve-3d;
-  transform: rotateX(var(--pointer-x, 0deg)) rotateY(var(--pointer-y, 0deg));
 }
 
 .dashboard .float {
@@ -249,16 +248,6 @@
   animation: card-sheen 8s ease-in-out infinite paused;
 }
 
-.dashboard[data-motion="playing"] :is(.illumination, .pulse, .float),
-.dashboard[data-motion="playing"] .face::after {
-  animation-play-state: running;
-}
-
-.motionControl {
-  position: absolute;
-  inset: 0.75rem 1rem auto auto;
-}
-
 @media (min-width: 48rem) {
   .camera {
     display: grid;
@@ -271,14 +260,14 @@
   }
 }
 
-@media (min-width: 80rem) {
-  .motionControl {
-    inset-inline-end: 2.25rem;
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
+  .dashboard :is(.illumination, .pulse, .float),
+  .dashboard .face::after {
+    animation-play-state: running;
+  }
+
   .dashboard .stack {
+    transform: rotateX(var(--pointer-x, 0deg)) rotateY(var(--pointer-y, 0deg));
     transition: transform 280ms ease-out;
   }
 }

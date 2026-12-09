@@ -1,6 +1,6 @@
 "use client";
 
-import { type PointerEvent, useRef, useState, useSyncExternalStore } from "react";
+import { type PointerEvent, useRef } from "react";
 import styles from "./paysplit-card-art.module.css";
 
 type CardArtworkProps =
@@ -8,16 +8,6 @@ type CardArtworkProps =
   | { placement: "setup"; cardholderName?: never };
 
 const reducedMotion = "(prefers-reduced-motion: reduce)";
-
-function subscribeToMotionPreference(onChange: () => void) {
-  const media = window.matchMedia(reducedMotion);
-  media.addEventListener("change", onChange);
-  return () => media.removeEventListener("change", onChange);
-}
-
-function prefersReducedMotion() {
-  return window.matchMedia(reducedMotion).matches;
-}
 
 function CardStack({ cardholderName }: { cardholderName?: string }) {
   const name = cardholderName?.trim();
@@ -40,10 +30,7 @@ function CardStack({ cardholderName }: { cardholderName?: string }) {
 }
 
 function DashboardCardArtwork({ cardholderName }: { cardholderName: string }) {
-  const reduced = useSyncExternalStore(subscribeToMotionPreference, prefersReducedMotion, () => true);
-  const [motion, setMotion] = useState<boolean | null>(null);
   const camera = useRef<HTMLDivElement>(null);
-  const playing = motion ?? !reduced;
 
   function resetTilt() {
     const style = camera.current?.style;
@@ -52,7 +39,7 @@ function DashboardCardArtwork({ cardholderName }: { cardholderName: string }) {
   }
 
   function tiltCard(event: PointerEvent<HTMLDivElement>) {
-    if (!playing || reduced || event.pointerType !== "mouse") return;
+    if (event.pointerType !== "mouse" || window.matchMedia(reducedMotion).matches) return;
     const bounds = event.currentTarget.getBoundingClientRect();
     const x = (event.clientX - bounds.left) / bounds.width - 0.5;
     const y = (event.clientY - bounds.top) / bounds.height - 0.5;
@@ -61,14 +48,9 @@ function DashboardCardArtwork({ cardholderName }: { cardholderName: string }) {
     style?.setProperty("--pointer-y", `${x * 14}deg`);
   }
 
-  function toggleMotion() {
-    if (playing) resetTilt();
-    setMotion(!playing);
-  }
-
   return (
-    <div className={styles.dashboard} data-motion={playing ? "playing" : "paused"}>
-      <div className={styles.scene} aria-hidden="true" onPointerMove={tiltCard} onPointerLeave={resetTilt}>
+    <div className={styles.dashboard} aria-hidden="true">
+      <div className={styles.scene} onPointerMove={tiltCard} onPointerLeave={resetTilt}>
         <div className={styles.illumination} />
         <div className={styles.horizon}>
           <div className={styles.ground}>
@@ -80,13 +62,6 @@ function DashboardCardArtwork({ cardholderName }: { cardholderName: string }) {
           <CardStack cardholderName={cardholderName} />
         </div>
       </div>
-      <button
-        type="button"
-        onClick={toggleMotion}
-        className={`${styles.motionControl} min-h-11 rounded-lg border border-white/20 bg-[#15243a] px-3 text-xs font-semibold text-white hover:bg-[#263955] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400`}
-      >
-        {playing ? "Pause motion" : "Play motion"}
-      </button>
     </div>
   );
 }
