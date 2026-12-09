@@ -11,6 +11,9 @@ import {
   RuleForm,
   type RuleOptions,
 } from "./forms";
+import styles from "./kyc.module.css";
+import { type KycIdentityMethod, KycNigeriaForm } from "./kyc-nigeria-form";
+import { KycProfileForm } from "./kyc-profile-form";
 import { PaySplitCardArtwork } from "./paysplit-card-art";
 import {
   ActionLink,
@@ -30,36 +33,6 @@ const regionChoices = [
   { key: "nigeria", label: "Nigeria Identity" },
   { key: "international", label: "International ID" },
 ] as const;
-const profile: Field[] = [
-  {
-    name: "country",
-    label: "Country",
-    options: ["Nigeria", "Ghana", "United Kingdom", "United States", "Other"],
-    initial: "Nigeria",
-  },
-  {
-    name: "phoneNumber",
-    label: "Mobile Phone Number",
-    type: "tel",
-    placeholder: "+234 803 456 7890",
-    autoComplete: "tel",
-  },
-];
-const nigeria: Field[] = [
-  {
-    name: "identityMethod",
-    label: "Select Identity Verification Method",
-    options: ["BVN", "NIN"],
-    initial: "BVN",
-  },
-  {
-    name: "identityNumber",
-    label: "Identity number",
-    placeholder: "e.g. 22234918239",
-    pattern: "[0-9]{11}",
-    maxLength: 11,
-  },
-];
 const international: Field[] = [
   {
     name: "identityMethod",
@@ -88,6 +61,8 @@ const verification: Field[] = [
 type KycProps = FormContract &
   ScreenState & {
     stage: KycStage;
+    identityMethod?: KycIdentityMethod;
+    codeSent?: boolean;
     phoneHint: string;
     onStageChange: (stage: KycStage) => void;
     onPrevious: () => void;
@@ -98,6 +73,8 @@ type KycProps = FormContract &
   };
 export function KycScreen({
   stage,
+  identityMethod = "BVN",
+  codeSent = true,
   phoneHint,
   onStageChange,
   onPrevious,
@@ -117,29 +94,30 @@ export function KycScreen({
   return (
     <WebFrame active="/dashboard" title="Complete KYC" subtitle="Dashboard / Onboarding">
       <ScreenContent {...state}>
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,492fr)_minmax(0,860fr)]">
-          <Panel title="Verification progress" className="min-h-64">
+        <div className={`${styles.grid} mx-auto grid gap-3.5 lg:grid-cols-[minmax(0,492fr)_minmax(0,860fr)]`}>
+          <Panel title="Verification progress" className={`${styles.panel} ${styles.progress}`}>
             <Image
-              className="mx-auto my-4"
+              className="mx-auto my-3.5 hidden lg:block"
               src="/screens/kyc.png"
               alt=""
-              width={144}
-              height={144}
+              width={124}
+              height={124}
               unoptimized
             />
             <KycStepper layout="compact" currentStep={step} />
-            <p className="mx-auto mt-6 max-w-sm text-center text-sm text-gray-700">
+            <p className="mx-auto mt-5 hidden max-w-sm text-center text-sm text-gray-700 lg:block">
               We’ll use your phone number for verification and messages about your account.
             </p>
           </Panel>
           <Panel
+            className={styles.panel}
             title={
               stage === "profile"
                 ? "Profile Basics"
                 : region
                   ? "Select Verification Region"
                   : stage === "verify"
-                    ? "Verify BVN"
+                    ? `Verify ${identityMethod}`
                     : "Biometric Liveness Verification"
             }
             actions={
@@ -153,13 +131,13 @@ export function KycScreen({
               </>
             }
           >
-            <div className="mx-auto grid w-full max-w-[704px] gap-5 py-5 md:py-10">
+            <div className={`${styles.fields} mx-auto grid w-full max-w-[612px] gap-4 py-4 md:py-8`}>
               {stage === "profile" ? (
                 <>
                   <p className="text-gray-700">
-                    Select your operating region and default currency for salary processing.
+                    Choose your country and enter the mobile number you’ll use for verification.
                   </p>
-                  <ScreenForm {...form} fields={profile} label="Continue" />
+                  <KycProfileForm {...form} />
                 </>
               ) : null}
               {region ? (
@@ -173,23 +151,21 @@ export function KycScreen({
                     onChange={onStageChange}
                     label="Verification region"
                   />
-                  <ScreenForm
-                    {...form}
-                    key={stage}
-                    fields={stage === "nigeria" ? nigeria : international}
-                    label={stage === "nigeria" ? "Verify identity" : "Submit for verification"}
-                  />
                   {stage === "nigeria" ? (
-                    <p className="rounded-sm bg-primary-50 p-4 text-sm text-gray-700">
-                      Dial *565*0# on your registered mobile number to check your BVN.
-                    </p>
-                  ) : null}
+                    <KycNigeriaForm {...form} initialMethod={identityMethod} />
+                  ) : (
+                    <ScreenForm {...form} fields={international} label="Submit for verification" />
+                  )}
                 </>
               ) : null}
               {stage === "verify" ? (
                 <>
-                  <p className="text-gray-700">We’ve sent a code to {phoneHint}.</p>
-                  <ScreenForm {...form} fields={verification} label="Verify BVN phone number" />
+                  <p className="text-gray-700">
+                    {codeSent
+                      ? `Enter the code sent to ${phoneHint} to verify your ${identityMethod}.`
+                      : `Verification codes for ${identityMethod} are not available yet.`}
+                  </p>
+                  <ScreenForm {...form} fields={verification} label={`Verify ${identityMethod}`} />
                   <Button variant="text" className="min-h-11 justify-self-start" onClick={onResend}>
                     Didn’t get a code? Click to resend.
                   </Button>
@@ -200,7 +176,7 @@ export function KycScreen({
                   <p className="text-gray-700">
                     Ensure you are in good lighting. Look directly into the camera frame.
                   </p>
-                  <div className="relative mx-auto grid aspect-[4/3] w-full max-w-md place-items-center overflow-hidden rounded-[20px] bg-gray-850">
+                  <div className="relative mx-auto grid aspect-[4/3] w-full max-w-[390px] place-items-center overflow-hidden rounded-[20px] bg-gray-850">
                     <Image
                       src="/screens/selfie.jpg"
                       alt="Example face position for liveness verification"

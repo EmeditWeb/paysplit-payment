@@ -1,0 +1,60 @@
+.grid {
+  max-inline-size: 75rem;
+}
+
+.panel {
+  padding: 0.875rem;
+}
+
+.fields :is(input:not([type="checkbox"]), select, button[type="submit"]) {
+  block-size: 3.25rem;
+}
+
+.countryWithFlag {
+  position: relative;
+}
+
+.countryWithFlag select {
+  padding-inline-start: 3rem;
+}
+
+.countryWithFlag > img {
+  position: absolute;
+  inset-block-start: 2.8125rem;
+  inset-inline-start: 0.875rem;
+  block-size: 1rem;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.phoneWithCode input {
+  padding-inline-start: 4rem;
+}
+
+.phoneWithCode > div > span {
+  inline-size: auto;
+}
+
+@media (min-width: 40rem) {
+  .panel {
+    padding: 1.125rem;
+  }
+}
+
+@media (max-width: 63.999rem) {
+  .progress ol {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .progress li {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .progress li > [aria-hidden="true"] {
+    display: none;
+  }
+}

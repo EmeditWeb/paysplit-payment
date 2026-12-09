@@ -15,6 +15,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
   if (member.onboarding === "verified") redirect("/dashboard");
   return (
     <LiveKyc
+      initialMethod={pick(query, "method", ["BVN", "NIN"], "BVN")}
       phoneHint={member.phoneNumber ? `••••••••${member.phoneNumber.slice(-2)}` : "your phone"}
       initial={pick(query, "step", ["profile", "nigeria", "international", "verify", "liveness"], "profile")}
     />
