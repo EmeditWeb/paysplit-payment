@@ -1,10 +1,22 @@
 import { sql } from "drizzle-orm";
-import { integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  bigserial,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 /**
  * Every file a member uploads. The bytes live in object storage (Vercel Blob); this row is the record of it:
  * where it is, what it is, and how big it was before and after we compressed it.
- * ownerId is the Clerk user id until the users table arrives in Milestone 1.
+ * ownerId is the Clerk user id (the same id as members.id).
  */
 export const files = pgTable(
   "files",
@@ -27,3 +39,292 @@ export const files = pgTable(
 );
 
 export type FileRecord = typeof files.$inferSelect;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Milestone 1: members, destinations, rules, runs and the double-entry ledger.
+// Money is always bigint kobo. Percentages are basis points. Ids for members are Clerk user ids.
+// ---------------------------------------------------------------------------------------------------------------
+
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
+const kobo = (name: string) => bigint(name, { mode: "bigint" });
+
+/** One row per member, created the first time the API sees their Clerk user. */
+export const members = pgTable(
+  "members",
+  {
+    id: text("id").primaryKey(),
+    email: text("email").notNull(),
+    firstName: text("first_name").notNull(),
+    lastName: text("last_name").notNull(),
+    /** Display only: never triggers a split. Days past the month's end clamp to its last day. */
+    payday: integer("payday"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check("members_payday_range", sql`${t.payday} between 1 and 31`)],
+);
+
+/** The member's dedicated salary account number at the payment provider. */
+export const salaryAccounts = pgTable(
+  "salary_accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: text("member_id")
+      .notNull()
+      .unique()
+      .references(() => members.id),
+    provider: text("provider", { enum: ["flutterwave", "simulated"] }).notNull(),
+    providerReference: text("provider_reference").notNull(),
+    accountNumber: text("account_number").notNull(),
+    bankName: text("bank_name").notNull(),
+    accountName: text("account_name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("salary_accounts_provider_ref").on(t.provider, t.providerReference)],
+);
+
+export const wallets = pgTable(
+  "wallets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id),
+    name: text("name").notNull(),
+    category: text("category").notNull(),
+    targetKobo: kobo("target_kobo"),
+    description: text("description"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("wallets_member").on(t.memberId), check("wallets_target_positive", sql`${t.targetKobo} > 0`)],
+);
+
+export const beneficiaries = pgTable(
+  "beneficiaries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id),
+    name: text("name").notNull(),
+    category: text("category").notNull(),
+    bankCode: text("bank_code").notNull(),
+    bankName: text("bank_name").notNull(),
+    accountNumber: text("account_number").notNull(),
+    /** The name the bank returned for the account number, shown before the member saves. */
+    resolvedAccountName: text("resolved_account_name").notNull(),
+    narration: text("narration"),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("beneficiaries_member").on(t.memberId),
+    check("beneficiaries_account_number", sql`${t.accountNumber} ~ '^[0-9]{10}$'`),
+  ],
+);
+
+/** One rule per destination. Exactly one of fixed_kobo or basis_points is set. */
+export const splitRules = pgTable(
+  "split_rules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id),
+    walletId: uuid("wallet_id").references(() => wallets.id),
+    beneficiaryId: uuid("beneficiary_id").references(() => beneficiaries.id),
+    fixedKobo: kobo("fixed_kobo"),
+    basisPoints: integer("basis_points"),
+    priority: integer("priority").notNull(),
+    status: text("status", { enum: ["draft", "active", "paused"] })
+      .notNull()
+      .default("draft"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("split_rules_member").on(t.memberId),
+    uniqueIndex("split_rules_one_per_wallet").on(t.walletId),
+    uniqueIndex("split_rules_one_per_beneficiary").on(t.beneficiaryId),
+    check("split_rules_one_destination", sql`num_nonnulls(${t.walletId}, ${t.beneficiaryId}) = 1`),
+    check("split_rules_one_amount", sql`num_nonnulls(${t.fixedKobo}, ${t.basisPoints}) = 1`),
+    check("split_rules_fixed_positive", sql`${t.fixedKobo} > 0`),
+    check("split_rules_bps_range", sql`${t.basisPoints} between 1 and 10000`),
+    check("split_rules_priority_range", sql`${t.priority} between 1 and 10`),
+  ],
+);
+
+/** Raw provider webhooks. The unique key is what makes a repeated webhook harmless. */
+export const providerEvents = pgTable(
+  "provider_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    provider: text("provider", { enum: ["flutterwave", "simulated"] }).notNull(),
+    eventId: text("event_id").notNull(),
+    type: text("type").notNull(),
+    payload: jsonb("payload").notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("provider_events_unique").on(t.provider, t.eventId)],
+);
+
+/** A confirmed salary credit into a member's salary account. */
+export const salaryPayments = pgTable(
+  "salary_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id),
+    provider: text("provider", { enum: ["flutterwave", "simulated"] }).notNull(),
+    providerReference: text("provider_reference").notNull(),
+    amountKobo: kobo("amount_kobo").notNull(),
+    currency: text("currency", { enum: ["NGN"] })
+      .notNull()
+      .default("NGN"),
+    senderName: text("sender_name"),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("salary_payments_provider_ref").on(t.provider, t.providerReference),
+    index("salary_payments_member").on(t.memberId),
+    check("salary_payments_amount_positive", sql`${t.amountKobo} > 0`),
+  ],
+);
+
+/** One split run: automatic for a salary payment, or a member's Run Now on unallocated funds. */
+export const splitRuns = pgTable(
+  "split_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id),
+    kind: text("kind", { enum: ["auto", "manual"] }).notNull(),
+    salaryPaymentId: uuid("salary_payment_id").references(() => salaryPayments.id),
+    /** The salary percentage rules were taken from, and what was available to split. */
+    salaryKobo: kobo("salary_kobo").notNull(),
+    availableKobo: kobo("available_kobo").notNull(),
+    allocatedKobo: kobo("allocated_kobo").notNull(),
+    status: text("status", { enum: ["pending", "successful", "partially_completed", "failed"] }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("split_runs_member").on(t.memberId),
+    // A salary payment is split automatically at most once, whatever retries happen.
+    uniqueIndex("split_runs_one_auto_per_payment").on(t.salaryPaymentId).where(sql`${t.kind} = 'auto'`),
+    check("split_runs_auto_has_payment", sql`${t.kind} = 'manual' or ${t.salaryPaymentId} is not null`),
+  ],
+);
+
+/** One line per rule in a run: a wallet allocation, a payout, or a skip with its reason. */
+export const splitItems = pgTable(
+  "split_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => splitRuns.id),
+    ruleId: uuid("rule_id")
+      .notNull()
+      .references(() => splitRules.id),
+    walletId: uuid("wallet_id").references(() => wallets.id),
+    beneficiaryId: uuid("beneficiary_id").references(() => beneficiaries.id),
+    amountKobo: kobo("amount_kobo").notNull(),
+    status: text("status", {
+      enum: ["allocated", "skipped", "queued", "in_flight", "succeeded", "failed", "reversed"],
+    }).notNull(),
+    skipReason: text("skip_reason", { enum: ["insufficient_funds", "zero_amount"] }),
+    /** Sent to the provider as the transfer reference; retries reuse it so nothing is paid twice. */
+    transferReference: text("transfer_reference").unique(),
+    provider: text("provider", { enum: ["flutterwave", "simulated"] }),
+    providerTransferId: text("provider_transfer_id"),
+    failureReason: text("failure_reason"),
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("split_items_one_per_rule").on(t.runId, t.ruleId),
+    index("split_items_transfer_status").on(t.status).where(sql`${t.status} in ('queued', 'in_flight')`),
+    check("split_items_one_destination", sql`num_nonnulls(${t.walletId}, ${t.beneficiaryId}) = 1`),
+    check("split_items_skip_reason", sql`(${t.status} = 'skipped') = (${t.skipReason} is not null)`),
+  ],
+);
+
+/**
+ * Ledger accounts, keyed like `salary:<memberId>`, `wallet:<walletId>`, `system:provider_clearing`.
+ * net_debit_kobo is a cache kept by a trigger on postings; reconciliation checks it against the postings.
+ */
+export const ledgerAccounts = pgTable(
+  "ledger_accounts",
+  {
+    key: text("key").primaryKey(),
+    kind: text("kind", { enum: ["salary", "wallet", "payout_in_flight", "provider_clearing"] }).notNull(),
+    memberId: text("member_id").references(() => members.id),
+    currency: text("currency", { enum: ["NGN"] })
+      .notNull()
+      .default("NGN"),
+    netDebitKobo: kobo("net_debit_kobo").notNull().default(sql`0`),
+    createdAt: createdAt(),
+  },
+  (t) => [index("ledger_accounts_member").on(t.memberId)],
+);
+
+/** Immutable. The unique reference is how a retried write is recognised and refused. */
+export const journalEntries = pgTable(
+  "journal_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    reference: text("reference").notNull().unique(),
+    kind: text("kind", {
+      enum: [
+        "salary_received",
+        "allocate_to_wallet",
+        "reserve_payout",
+        "settle_payout",
+        "reverse_payout",
+        "wallet_to_salary",
+      ],
+    }).notNull(),
+    memberId: text("member_id").references(() => members.id),
+    runId: uuid("run_id").references(() => splitRuns.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index("journal_entries_member").on(t.memberId, t.createdAt)],
+);
+
+/** Immutable. Positive is a debit, negative a credit; each entry's postings sum to zero (checked at commit). */
+export const postings = pgTable(
+  "postings",
+  {
+    id: bigserial("id", { mode: "bigint" }).primaryKey(),
+    entryId: uuid("entry_id")
+      .notNull()
+      .references(() => journalEntries.id),
+    accountKey: text("account_key")
+      .notNull()
+      .references(() => ledgerAccounts.key),
+    amountKobo: kobo("amount_kobo").notNull(),
+  },
+  (t) => [
+    index("postings_entry").on(t.entryId),
+    index("postings_account").on(t.accountKey),
+    check("postings_nonzero", sql`${t.amountKobo} <> 0`),
+  ],
+);
+
+export type Member = typeof members.$inferSelect;
+export type Wallet = typeof wallets.$inferSelect;
+export type Beneficiary = typeof beneficiaries.$inferSelect;
+export type SplitRuleRow = typeof splitRules.$inferSelect;
+export type SalaryPayment = typeof salaryPayments.$inferSelect;
+export type SplitRun = typeof splitRuns.$inferSelect;
+export type SplitItem = typeof splitItems.$inferSelect;

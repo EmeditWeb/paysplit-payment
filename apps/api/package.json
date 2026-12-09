@@ -14,6 +14,7 @@
     "@hono/zod-openapi": "^1.6.4",
     "@paysplit/contracts": "workspace:*",
     "@paysplit/db": "workspace:*",
+    "@paysplit/domain": "workspace:*",
     "@scalar/hono-api-reference": "^0.12.30",
     "@vercel/blob": "^2.9.0",
     "hono": "^4.13.23",

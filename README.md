@@ -71,7 +71,7 @@ Each milestone ends with tests passing, a code audit, fixes, and an update to th
 | #   | Milestone                                                                                     | Status               |
 | --- | --------------------------------------------------------------------------------------------- | -------------------- |
 | M0  | Foundations: monorepo, CI, database, auth, API skeleton, deploys, provider spikes             | ✅ (see payout note) |
-| M1  | Money core: allocation engine, double-entry ledger, state machines                            | ⬜                   |
+| M1  | Money core: allocation engine, double-entry ledger, state machines                            | ✅                   |
 | M2  | Onboarding and KYC: profile, BVN/NIN + liveness, eligibility guard, salary account            | ⬜                   |
 | M3  | Destinations and rules: setup checklist, wallets, beneficiaries, split rules                  | ⬜                   |
 | M4  | Pay-in to payout: webhooks, auto split, Run Now, transfers, retries, reconciliation, realtime | ⬜                   |
@@ -81,7 +81,8 @@ Each milestone ends with tests passing, a code audit, fixes, and an update to th
 | M8  | Mobile app (Flutter) on the same API                                                          | ⬜ later             |
 
 Payout note: Flutterwave transfers are not yet enabled on the test account, so payouts cannot be proven until
-Flutterwave switches them on. Nothing before M4 sends transfers. Spike results are in [docs/PLAN.md](docs/PLAN.md).
+Flutterwave switches them on. Until then a **simulated** payment provider (clearly labelled wherever its results
+appear) stands in behind the same interface, so the full flow can be built and tested. Nothing before M4 sends transfers. Spike results are in [docs/PLAN.md](docs/PLAN.md).
 
 Full plan: [docs/PLAN.md](docs/PLAN.md).
 
@@ -206,11 +207,11 @@ apps/
   api/        REST API (Hono), OpenAPI docs at /docs              port 4000
 packages/
   contracts/  Zod schemas shared by API and apps, the error catalogue
-  db/         Neon connection (Drizzle); schema arrives in M1
+  db/         Neon connection (Drizzle), schema, migrations, database-level ledger guards
   ui/         Figma design tokens and the shared component library
-  domain/     (M1) allocation engine and ledger rules, pure functions, no I/O
+  domain/     allocation engine, ledger entries, payout statuses, the PaymentProvider port; no I/O
 scripts/      secrets:set and secrets:check (encrypted .env handling)
-docs/         plan, Figma map, key guide, tool choices
+docs/         plan, data model, Figma map, key guide, tool choices
 ```
 
 ---
@@ -256,10 +257,18 @@ Every service runs in free sandbox or test mode, so no real money moves and no r
 
 ## 10. Testing
 
-**Today (M0):** 14 tests. The API suite checks health and readiness, the standard error body on unknown routes,
-that internal error details never reach the client, oversized request rejection, the CORS allow-list, and that the
-OpenAPI document lists every error code. The contracts suite checks the error catalogue itself.
-CI (GitHub Actions) runs lint, type checks, tests and builds on every push.
+**Today (M1):** 64 tests.
+
+- **Money engine** (`packages/domain`): the split engine and ledger, including property tests that run thousands of
+  random salaries and rule sets and check that no kobo is ever created or lost, no rule is paid in part, a rule is only
+  skipped when funds really were short, and every ledger entry sums to zero.
+- **Database guards** (`packages/db`): run against Neon inside a transaction that is always rolled back. They prove
+  Postgres itself refuses unbalanced entries, edits or deletes of the ledger, duplicate references and a second
+  automatic split of one salary. Skipped when no database URL is set.
+- **API** (`apps/api`): health and readiness, the error body, CORS, body limits, the profile photo routes, and the
+  simulated payment provider (outcomes, and that a repeated reference never pays twice).
+- **Contracts:** the error catalogue, roles and onboarding stages.
+  CI (GitHub Actions) runs lint, type checks, tests and builds on every push.
 
 Layers that grow with each milestone:
 
@@ -316,6 +325,7 @@ with a separate branch for previews (arrives with the database key).
 | Document                                     | What's in it                                               |
 | -------------------------------------------- | ---------------------------------------------------------- |
 | [docs/PLAN.md](docs/PLAN.md)                 | Scope, architecture, milestones, risks                     |
+| [docs/DATA-MODEL.md](docs/DATA-MODEL.md)     | Tables, diagram, and the guarantees the database enforces  |
 | [docs/FIGMA.md](docs/FIGMA.md)               | Screen-by-screen map of the Figma design and design tokens |
 | [docs/TOOL-CHOICES.md](docs/TOOL-CHOICES.md) | Every tool, sandbox and framework, and why                 |
 | [DEPENDENCIES.md](DEPENDENCIES.md)           | Every package and service in use                           |
