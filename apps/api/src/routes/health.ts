@@ -1,6 +1,6 @@
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
 import { ErrorBody, Health, Readiness } from "@paysplit/contracts";
-import type { AppEnv } from "../app";
+import type { AppEnv } from "../app.js";
 
 type Check = () => Promise<void>;
 

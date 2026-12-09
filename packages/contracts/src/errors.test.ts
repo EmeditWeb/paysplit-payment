@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AppError, ERRORS, ErrorBody, errorCodes } from "./errors";
+import { AppError, ERRORS, ErrorBody, errorCodes } from "./errors.js";
 
 describe("error catalogue", () => {
   it("gives every code a real HTTP error status and a user-safe message", () => {

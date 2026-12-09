@@ -2,7 +2,7 @@ import { AppError, ERRORS, type ErrorBody } from "@paysplit/contracts";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import type { Logger } from "./logger";
+import type { Logger } from "./logger.js";
 
 export function errorResponse(c: Context, err: AppError) {
   const body: ErrorBody = {

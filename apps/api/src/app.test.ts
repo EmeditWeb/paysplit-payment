@@ -1,8 +1,8 @@
 import { ErrorBody, errorCodes } from "@paysplit/contracts";
 import { describe, expect, it } from "vitest";
-import { createApp } from "./app";
-import { loadEnv } from "./env";
-import { createLogger } from "./logger";
+import { createApp } from "./app.js";
+import { loadEnv } from "./env.js";
+import { createLogger } from "./logger.js";
 
 const env = loadEnv({ LOG_LEVEL: "silent", NODE_ENV: "test" });
 const logger = createLogger("silent");

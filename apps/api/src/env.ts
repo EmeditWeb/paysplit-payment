@@ -8,7 +8,7 @@ const EnvSchema = z.object({
   WEB_URL: z.url().default("http://localhost:3000"),
   ADMIN_URL: z.url().default("http://localhost:3001"),
   DATABASE_URL: z.string().min(1).optional(),
-  APP_VERSION: z.string().default(process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "dev"),
+  APP_VERSION: z.string().default(process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || "dev"),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

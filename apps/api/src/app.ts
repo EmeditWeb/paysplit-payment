@@ -5,10 +5,10 @@ import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { type RequestIdVariables, requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
-import type { Env } from "./env";
-import { errorCatalogueMarkdown, errorResponse, toAppError } from "./errors";
-import type { Logger } from "./logger";
-import { healthRoutes } from "./routes/health";
+import type { Env } from "./env.js";
+import { errorCatalogueMarkdown, errorResponse, toAppError } from "./errors.js";
+import type { Logger } from "./logger.js";
+import { healthRoutes } from "./routes/health.js";
 
 export type AppEnv = { Variables: RequestIdVariables & { logger: Logger } };
 
