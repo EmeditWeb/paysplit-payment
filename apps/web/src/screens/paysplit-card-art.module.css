@@ -23,11 +23,6 @@
   mask-image: linear-gradient(103deg, transparent 7%, black 58%, #0008);
 }
 
-.dashboard {
-  position: absolute;
-  inset: 0 0 0 22%;
-}
-
 .setup {
   min-block-size: 8.75rem;
   border-radius: 1rem;
@@ -41,10 +36,9 @@
   container-type: inline-size;
 }
 
-.dashboard .stack {
-  display: none;
-  margin-inline-start: 15%;
-  margin-block-end: 2.75rem;
+.float {
+  position: absolute;
+  inset: 0;
 }
 
 .setup .stack {
@@ -158,15 +152,158 @@
   background: radial-gradient(circle 5.3cqi at -1.1cqi 50%, #ff5f00 99%, #f79e1b 100%);
 }
 
+.dashboard,
+.scene,
+.camera,
+.horizon,
+.illumination {
+  position: absolute;
+}
+
+.dashboard {
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 13% 122%, #174b72, transparent 55%),
+    linear-gradient(108deg, #03070c 9%, #081527 64%, #0c1f39);
+}
+
+.scene {
+  inset: 0;
+  overflow: hidden;
+}
+
+.illumination {
+  inset: -20% -12% -30% 32%;
+  background: radial-gradient(ellipse at center, #5960e74a, #277ed628 38%, transparent 65%);
+  animation: banner-illumination 9s ease-in-out infinite alternate paused;
+}
+
+.horizon {
+  inset: 0 0 0 23%;
+  perspective: 780px;
+  perspective-origin: 69% 45%;
+  mask-image: linear-gradient(99deg, transparent 0, black 39%);
+}
+
+.ground {
+  position: absolute;
+  inset: -25% -40% -48% -25%;
+  transform: rotateX(62deg) rotateZ(-11deg);
+}
+
+.rings {
+  position: absolute;
+  inset: 0;
+  background: repeating-radial-gradient(
+    ellipse at 59% 52%,
+    transparent 0 20px,
+    #72b9f24c 21px 22px,
+    transparent 23px 33px
+  );
+  mask-image: radial-gradient(ellipse at 59% 52%, black 15%, #000b 45%, transparent 78%);
+}
+
+.pulse {
+  position: absolute;
+  inset: 8%;
+  border: 2px solid #78caff;
+  border-radius: 50%;
+  box-shadow: 0 0 15px #73c2fcb3, inset 0 0 15px #73c2fc75;
+  animation: banner-ripple 6s ease-out infinite paused;
+}
+
+.camera {
+  inset: 0 0 0 41%;
+  display: none;
+  place-items: center;
+  perspective: 780px;
+  perspective-origin: 50% 39%;
+}
+
+.dashboard .stack {
+  margin-block-end: 2.75rem;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--pointer-x, 0deg)) rotateY(var(--pointer-y, 0deg));
+}
+
+.dashboard .float {
+  transform-style: preserve-3d;
+  animation: card-float 8s ease-in-out infinite paused;
+}
+
+.dashboard .back {
+  transform: translate3d(16%, -10%, -42px) rotateZ(15deg);
+  background: linear-gradient(144deg, #506d9d, #1b2d55 48%, #0e1931);
+}
+
+.dashboard .face {
+  transform: translateZ(18px);
+}
+
+.dashboard .face::after {
+  position: absolute;
+  inset: -40% -60%;
+  pointer-events: none;
+  content: "";
+  background: linear-gradient(112deg, transparent 41%, #dceeff40 49%, #dceeff68 52%, transparent 63%);
+  animation: card-sheen 8s ease-in-out infinite paused;
+}
+
+.dashboard[data-motion="playing"] :is(.illumination, .pulse, .float),
+.dashboard[data-motion="playing"] .face::after {
+  animation-play-state: running;
+}
+
+.motionControl {
+  position: absolute;
+  inset: 0.75rem 1rem auto auto;
+}
+
 @media (min-width: 48rem) {
-  .dashboard .stack {
-    display: block;
+  .camera {
+    display: grid;
   }
 }
 
 @media (max-width: 47.999rem) {
-  .dashboard {
-    inset-inline-start: 5%;
-    opacity: 0.66;
+  .horizon {
+    inset-inline-start: 0;
   }
+}
+
+@media (min-width: 80rem) {
+  .motionControl {
+    inset-inline-end: 2.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard .stack {
+    transition: transform 280ms ease-out;
+  }
+}
+
+@keyframes card-float {
+  0%, 100% {
+    transform: translateY(-4px) rotateX(11deg) rotateY(-13deg) rotateZ(-8deg);
+  }
+  50% {
+    transform: translateY(-13px) rotateX(18deg) rotateY(11deg) rotateZ(-5deg);
+  }
+}
+
+@keyframes card-sheen {
+  0%, 18% { transform: translateX(-56%); }
+  61%, 100% { transform: translateX(56%); }
+}
+
+@keyframes banner-ripple {
+  0% { transform: scale(0.22); opacity: 0; }
+  24% { opacity: 0.65; }
+  88%, 100% { transform: scale(1.18); opacity: 0; }
+}
+
+@keyframes banner-illumination {
+  from { transform: translate(-5%, 0); }
+  to { transform: translate(11%, 8%); }
 }
