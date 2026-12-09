@@ -21,7 +21,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import type { FormEvent, ReactNode } from "react";
-import type { Activity, Employee } from "./fixtures";
+import type { Activity, Employee } from "./types";
 
 export type Status = "default" | "loading" | "empty" | "error" | "success";
 export type State = { status: Status; message?: string; onRetry: () => void };
@@ -255,6 +255,7 @@ const activityColumns: TableColumn<Activity>[] = [
   { key: "money", label: "Amount", render: ({ money }) => formatMoney(money) },
 ];
 export function AdminOverview({
+  greeting,
   name,
   createdAt,
   summary,
@@ -262,6 +263,7 @@ export function AdminOverview({
   activity,
   ...state
 }: State & {
+  greeting: string;
   name: string;
   createdAt: string;
   summary: Summary;
@@ -269,7 +271,7 @@ export function AdminOverview({
   activity: CursorPage<Activity>;
 }) {
   return (
-    <Frame active="/" title={`Good Afternoon, ${name}!`} subtitle={date(createdAt)}>
+    <Frame active="/" title={`${greeting}, ${name}!`} subtitle={date(createdAt)}>
       <Content {...state}>
         <div className="grid gap-5">
           <Stats summary={summary} includePaid />
@@ -725,7 +727,25 @@ export function AdminLogin({
   onSubmit,
   errors,
   submitting,
-}: AccountForm & { recovery?: boolean }) {
+  step,
+  message,
+}: AccountForm & {
+  recovery?: boolean;
+  /** "code": Clerk emailed a sign-in code. "reset": Clerk emailed a password reset code. */
+  step?: "code" | "reset";
+  message?: string;
+}) {
+  const code = (
+    <Input
+      label="Verification code"
+      name="code"
+      inputMode="numeric"
+      autoComplete="one-time-code"
+      placeholder="000000"
+      required
+      {...(errors?.code ? { error: errors.code } : {})}
+    />
+  );
   return (
     <div className="flex min-h-dvh bg-canvas p-3 sm:p-5">
       <div className="flex flex-1 flex-col justify-between rounded-[20px] bg-white">
@@ -736,22 +756,43 @@ export function AdminLogin({
           <header className="mb-6 text-center">
             <h1 className="text-2xl font-medium">{recovery ? "Forgot password?" : "Welcome back!"}</h1>
             <p className="mt-1 text-sm text-gray-700">
-              {recovery
-                ? "Enter your admin email to receive reset instructions."
-                : "Please enter your details, to log in to your account"}
+              {step
+                ? "Enter the code we emailed you."
+                : recovery
+                  ? "Enter your admin email to receive reset instructions."
+                  : "Please enter your details, to log in to your account"}
             </p>
+            {message ? (
+              <p role="alert" className="mt-3 text-sm text-danger">
+                {message}
+              </p>
+            ) : null}
           </header>
           <form className="grid gap-4" onSubmit={handleForm(onSubmit)}>
-            <Input
-              label="Email"
-              name="email"
-              type="email"
-              placeholder="Enter your email"
-              autoComplete="email"
-              required
-              {...(errors?.email ? { error: errors.email } : {})}
-            />
-            {!recovery ? (
+            {step ? code : null}
+            {step === "reset" ? (
+              <Input
+                label="New password"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                placeholder="******"
+                required
+                {...(errors?.password ? { error: errors.password } : {})}
+              />
+            ) : null}
+            {step ? null : (
+              <Input
+                label="Email"
+                name="email"
+                type="email"
+                placeholder="Enter your email"
+                autoComplete="email"
+                required
+                {...(errors?.email ? { error: errors.email } : {})}
+              />
+            )}
+            {!recovery && !step ? (
               <>
                 <Input
                   label="Password"
@@ -775,7 +816,7 @@ export function AdminLogin({
             ) : null}
             <div className="mt-4 border-t border-border pt-6">
               <Button className="h-[60px] w-full" type="submit" disabled={submitting}>
-                {recovery ? "Send reset instructions" : "Confirm"}
+                {recovery && !step ? "Send reset instructions" : "Confirm"}
               </Button>
             </div>
           </form>

@@ -1,0 +1,19 @@
+import type { Metadata } from "next";
+import { loadMember } from "@/live/account";
+import { LiveKyc } from "@/live/views";
+import { pick, type Query } from "@/screens/route-values";
+
+export const metadata: Metadata = {
+  title: "Identity Verification",
+  description: "Complete PaySplit identity verification.",
+};
+
+export default async function Page({ searchParams }: { searchParams: Promise<Query> }) {
+  const [member, query] = await Promise.all([loadMember(), searchParams]);
+  return (
+    <LiveKyc
+      phoneHint={member.phoneNumber ? `••••••••${member.phoneNumber.slice(-2)}` : "your phone"}
+      initial={pick(query, "step", ["profile", "nigeria", "international", "verify", "liveness"], "profile")}
+    />
+  );
+}

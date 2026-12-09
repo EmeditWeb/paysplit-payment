@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import { AuthPreview } from "@/screens/auth";
-import { type Query, status } from "@/screens/route-values";
+import { AuthFlow } from "@/auth/auth-flow";
+
 export const metadata: Metadata = {
   title: "Forgot Password",
   description: "Request a password reset for your PaySplit account.",
 };
 
-export default async function Page({ searchParams }: { searchParams: Promise<Query> }) {
-  const query = await searchParams;
-  return <AuthPreview flow={"forgot-password"} status={status(query)} />;
+export default function Page() {
+  return <AuthFlow flow="forgot-password" />;
 }

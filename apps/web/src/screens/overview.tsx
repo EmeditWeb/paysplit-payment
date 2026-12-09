@@ -173,6 +173,7 @@ export function SalaryPartition({ parts, remaining }: { parts: readonly Partitio
 }
 
 export type DashboardData = {
+  greeting: string;
   name: string;
   createdAt: string;
   salaryAccount: Account;
@@ -200,7 +201,7 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
   return (
     <WebFrame
       active="/dashboard"
-      title={`Good Afternoon, ${data.name}!`}
+      title={`${data.greeting}, ${data.name}!`}
       subtitle={formatDate(data.createdAt)}
       hero={<PaySplitCardArtwork placement="dashboard" cardholderName={data.name} />}
       actions={

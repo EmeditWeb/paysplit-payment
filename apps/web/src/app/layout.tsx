@@ -1,3 +1,4 @@
+import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import { Arimo, Inter, Poppins } from "next/font/google";
 import type { ReactNode } from "react";
@@ -32,7 +33,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script>{themeBootScript}</script>
       </head>
-      <body className="font-sans antialiased">{children}</body>
+      <body className="font-sans antialiased">
+        <ClerkProvider signInUrl="/sign-in" signUpUrl="/sign-up">
+          {children}
+        </ClerkProvider>
+      </body>
     </html>
   );
 }

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import { LoginPreview } from "@/screens/preview";
+import { AdminSignIn } from "@/auth/admin-sign-in";
+import type { Query } from "@/screens/route-values";
+
 export const metadata: Metadata = { title: "Sign In", description: "Sign in to PaySplit Admin." };
 
-export default function Page() {
-  return <LoginPreview />;
+export default async function Page({ searchParams }: { searchParams: Promise<Query> }) {
+  return <AdminSignIn denied={(await searchParams).denied === "1"} />;
 }

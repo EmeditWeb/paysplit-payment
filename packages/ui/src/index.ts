@@ -19,7 +19,7 @@ export {
   type SelectOption,
   type SelectProps,
 } from "./fields";
-export { formatMoney, formatPercent, type Money } from "./format";
+export { formatMoney, formatPercent, greeting, type Money } from "./format";
 export { Modal, type ModalProps } from "./modal";
 export {
   MobileNavigation,

@@ -3,8 +3,6 @@
 import { Button, Modal } from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
 import LandingScreen from "./landing";
 import {
   ActionLink,
@@ -41,6 +39,14 @@ const password: Field = {
   placeholder: "Enter your password",
   autoComplete: "current-password",
 };
+const verificationCode: Field = {
+  name: "code",
+  label: "Verification code",
+  autoComplete: "one-time-code",
+  placeholder: "000000",
+  pattern: "[0-9]{6}",
+  maxLength: 6,
+};
 const newPassword: Field = {
   ...password,
   label: "New password",
@@ -64,22 +70,14 @@ const screens: Record<
       email,
       { name: "firstName", label: "First Name", placeholder: "Enter first name", autoComplete: "given-name" },
       { name: "lastName", label: "Last Name", placeholder: "Enter last name", autoComplete: "family-name" },
+      { ...newPassword, label: "Password", placeholder: "Create a password" },
     ],
     label: "Confirm",
   },
   "verify-email": {
     title: "Please check your email",
     description: "Enter the verification code sent to your email.",
-    fields: [
-      {
-        name: "code",
-        label: "Verification code",
-        autoComplete: "one-time-code",
-        placeholder: "000000",
-        pattern: "[0-9]{6}",
-        maxLength: 6,
-      },
-    ],
+    fields: [verificationCode],
     label: "Verify email",
   },
   "forgot-password": {
@@ -90,8 +88,9 @@ const screens: Record<
   },
   "reset-password": {
     title: "Reset password",
-    description: "Choose a new password for your PaySplit account.",
+    description: "Enter the code we emailed you and choose a new password.",
     fields: [
+      verificationCode,
       newPassword,
       {
         ...newPassword,
@@ -220,32 +219,5 @@ export function AuthScreen({
         </ScreenContent>
       </Modal>
     </div>
-  );
-}
-
-const next: Record<AuthFlow, string> = {
-  "sign-in": "/dashboard",
-  "sign-up": "/verify-email",
-  "verify-email": "/verify-email?welcome=1",
-  "forgot-password": "/reset-password",
-  "reset-password": "/sign-in",
-  welcome: "/kyc",
-};
-export function AuthPreview({ flow, status }: { flow: AuthFlow; status?: ScreenState["status"] }) {
-  const router = useRouter();
-  const [current, setCurrent] = useState(status ?? "default");
-  return (
-    <AuthScreen
-      flow={flow}
-      name="Paul"
-      email="paul.clarke@example.com"
-      onClose={() => router.push("/")}
-      onSubmit={() => router.push(next[flow])}
-      submitting={false}
-      status={current}
-      onRetry={() => setCurrent("default")}
-      onResend={() => setCurrent("success")}
-      {...(current === "success" ? { message: "Verification code resent." } : {})}
-    />
   );
 }

@@ -34,7 +34,7 @@ export type Profile = {
   phoneNumber: string;
   createdAt: string;
   employerName: string;
-  payday: number;
+  payday: number | null;
   monthlySalary: AccountMoney;
 };
 type AccountMoney = Parameters<typeof formatMoney>[0];
@@ -103,7 +103,12 @@ export function SettingsScreen({
   ];
   const salaryFields: Field[] = [
     { name: "employerName", label: "Employer", initial: employerName },
-    { name: "payday", label: "Expected Payday Day of Month", initial: String(payday), format: "integer" },
+    {
+      name: "payday",
+      label: "Expected Payday Day of Month",
+      initial: payday ? String(payday) : "",
+      format: "integer",
+    },
     {
       name: "monthlySalary",
       label: "Monthly Salary Amount (₦)",
