@@ -27,6 +27,7 @@ export {
   TopNavigation,
   type TopNavigationProps,
 } from "./navigation";
+export { ScrollReveal } from "./scroll-reveal";
 export { StatusPage } from "./status-page";
 export { KycStepper, SetupStepper, type StepperProps } from "./steppers";
 export { type CursorPage, DataTable, type DataTableProps, type TableColumn } from "./table";

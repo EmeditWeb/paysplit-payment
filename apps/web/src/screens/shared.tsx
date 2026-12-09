@@ -8,6 +8,7 @@ import {
   EmptyState,
   Input,
   type Money,
+  ScrollReveal,
   Select,
   Skeleton,
   Toast,
@@ -216,13 +217,13 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={`min-w-0 rounded-[20px] border border-border bg-white p-4 sm:p-5 ${className}`}>
+    <ScrollReveal className={`min-w-0 rounded-[20px] border border-border bg-white p-4 sm:p-5 ${className}`}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="min-w-0 text-base font-semibold break-words">{title}</h2>
         {actions}
       </div>
       {children}
-    </section>
+    </ScrollReveal>
   );
 }
 
@@ -290,7 +291,7 @@ export function Tabs<T extends string>({
           type="button"
           aria-pressed={item.key === value}
           onClick={() => onChange(item.key)}
-          className={`min-h-11 min-w-11 rounded-lg px-3 text-sm ${focus} ${item.key === value ? "bg-white font-medium text-primary-800 shadow-xs" : "text-gray-700 hover:bg-white"}`}
+          className={`min-h-11 min-w-11 rounded-lg px-3 text-sm transition-colors ${focus} ${item.key === value ? "bg-white font-medium text-primary-800 shadow-xs" : "text-gray-700 hover:bg-white"}`}
         >
           {item.label}
         </button>

@@ -12,6 +12,7 @@ import {
   Input,
   Modal,
   type Money,
+  ScrollReveal,
   Skeleton,
   StatusBadge,
   type TableColumn,
@@ -105,13 +106,13 @@ function Frame({
 
 function Panel({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
   return (
-    <section className="min-w-0 rounded-[20px] border border-border bg-white p-4 sm:p-5">
+    <ScrollReveal className="min-w-0 rounded-[20px] border border-border bg-white p-4 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-semibold">{title}</h2>
         {actions}
       </div>
       {children}
-    </section>
+    </ScrollReveal>
   );
 }
 function Content({ status, onRetry, message, children }: State & { children: ReactNode }) {
@@ -177,7 +178,7 @@ function Tabs<T extends string>({
           type="button"
           aria-pressed={item.key === value}
           onClick={() => onChange(item.key)}
-          className={`min-h-11 min-w-11 rounded-lg px-3 text-sm ${focus} ${item.key === value ? "bg-white font-medium text-primary-800 shadow-xs" : "text-gray-700 hover:bg-white"}`}
+          className={`min-h-11 min-w-11 rounded-lg px-3 text-sm transition-colors ${focus} ${item.key === value ? "bg-white font-medium text-primary-800 shadow-xs" : "text-gray-700 hover:bg-white"}`}
         >
           {item.label}
         </button>
