@@ -1,6 +1,7 @@
 import { Brand } from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
+import { publicNavLinks } from "./public-site";
 
 // Figma "Landing Page" frame 6418:11594 (1440 x 903).
 // Two soft blue radial glows over a black-to-#121212 linear gradient, as in the frame fill.
@@ -9,12 +10,6 @@ const pageBackground = [
   "radial-gradient(ellipse 31% 106% at 67% 112%, rgba(51,167,245,0.23), rgba(51,167,245,0.17) 45%, rgba(51,167,245,0) 100%)",
   "linear-gradient(90deg, #000000 0%, #121212 100%)",
 ].join(", ");
-
-const navLinks = [
-  { label: "About PaySplit", href: "/about" },
-  { label: "Blog", href: "/blog" },
-  { label: "Contact", href: "/contact" },
-];
 
 // Icon boxes and offsets match the Figma layers: Apple 28px box, Google Play 24px box.
 type StoreIcon = { src: string; box: number; width: number; height: number; left: number; top: number };
@@ -73,7 +68,7 @@ export default function LandingPage() {
           <Brand tone="light" label="PaySplit" prominent />
         </Link>
         <nav className="hidden items-center gap-8 text-sm leading-6 text-[#faf9f6] lg:flex">
-          {navLinks.map((link) => (
+          {publicNavLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
