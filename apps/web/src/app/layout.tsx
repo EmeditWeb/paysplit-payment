@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Arimo, Inter, Poppins } from "next/font/google";
 import type { ReactNode } from "react";
+import { themeBootScript } from "@/screens/theme-preference";
 import { landingDescription, metadataOrigin } from "./site-metadata";
 import "./globals.css";
 
@@ -23,7 +24,14 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en-NG" className={`${inter.variable} ${arimo.variable} ${poppins.variable}`}>
+    <html
+      lang="en-NG"
+      className={`${inter.variable} ${arimo.variable} ${poppins.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script>{themeBootScript}</script>
+      </head>
       <body className="font-sans antialiased">{children}</body>
     </html>
   );

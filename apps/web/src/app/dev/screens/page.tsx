@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { beneficiaries, transactions, wallets } from "@/screens/fixtures";
+import { ThemeToggle } from "@/screens/theme-toggle";
 
 const walletId = wallets[0]?.id;
 const beneficiaryId = beneficiaries[0]?.id;
@@ -109,11 +110,12 @@ export const metadata: Metadata = {
 export default function ScreensIndex() {
   return (
     <main className="mx-auto max-w-[1440px] px-4 py-8 sm:px-8">
+      <ThemeToggle className="float-right ml-4" />
       <h1 className="text-3xl font-semibold">PaySplit web screen review</h1>
       <p className="mt-2 text-sm text-gray-700">Customer and admin screens using local fixtures.</p>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {groups.map((group) => (
-          <section key={group.name} className="min-w-0 rounded-[20px] border border-border bg-white p-5">
+          <section key={group.name} className="min-w-0 rounded-[20px] border border-border bg-surface p-5">
             <h2 className="font-semibold">{group.name}</h2>
             <ul className="mt-2 divide-y divide-border">
               {group.links.map(([label, href]) =>

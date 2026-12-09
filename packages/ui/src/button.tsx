@@ -11,7 +11,7 @@ const base =
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-primary-500 text-white hover:bg-primary-600 active:bg-primary-700 disabled:bg-primary-50 disabled:text-primary-500",
+    "bg-primary-500 text-on-primary hover:bg-primary-600 active:bg-primary-700 disabled:bg-primary-50 disabled:text-primary-500",
   outline: "text-primary-500 hover:bg-primary-50 disabled:opacity-50",
   text: "text-primary-500 hover:underline disabled:opacity-50",
 };

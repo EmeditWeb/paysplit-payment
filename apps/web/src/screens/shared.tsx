@@ -10,13 +10,14 @@ import {
   type Money,
   ScrollReveal,
   Select,
-  Skeleton,
   Toast,
 } from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useId } from "react";
 import { PaySplitCardArtwork } from "./paysplit-card-art";
+import { ScreenLoading } from "./screen-loading";
+import { ThemeToggle } from "./theme-toggle";
 
 export type ScreenStatus = "default" | "loading" | "empty" | "error" | "success";
 export type ScreenState = { status?: ScreenStatus; message?: string; onRetry?: () => void };
@@ -100,10 +101,10 @@ export function WebFrame({
   onNotifications?: () => void;
   onSearch?: () => void;
 }) {
-  const utility = `grid size-11 shrink-0 place-items-center rounded-sm border border-border bg-white hover:bg-gray-50 ${focus}`;
+  const utility = `grid size-11 shrink-0 place-items-center rounded-sm border border-border bg-surface hover:bg-gray-50 ${focus}`;
   return (
     <div className="min-h-dvh bg-canvas text-charcoal">
-      <header className="border-b border-border bg-white">
+      <header className="border-b border-border bg-surface">
         <div className="mx-auto grid max-w-[1600px] grid-cols-[1fr_auto] items-center px-4 md:grid-cols-[1fr_auto_minmax(150px,1fr)] xl:px-9">
           <Link
             href="/"
@@ -142,6 +143,7 @@ export function WebFrame({
                 <Image src="/foundations/bell.svg" alt="" width={20} height={20} unoptimized />
               </button>
             ) : null}
+            <ThemeToggle />
             {onProfile ? (
               <button onClick={onProfile} type="button" className={utility} aria-label="Profile">
                 <Image
@@ -225,7 +227,9 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <ScrollReveal className={`min-w-0 rounded-[20px] border border-border bg-white p-4 sm:p-5 ${className}`}>
+    <ScrollReveal
+      className={`min-w-0 rounded-[20px] border border-border bg-surface p-4 sm:p-5 ${className}`}
+    >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="min-w-0 text-base font-semibold break-words">{title}</h2>
         {actions}
@@ -242,18 +246,7 @@ export function ScreenContent({
   emptyTitle = "Nothing here yet",
   children,
 }: ScreenState & { emptyTitle?: string; children: ReactNode }) {
-  if (status === "loading")
-    return (
-      <div
-        className="grid gap-4 rounded-[20px] border border-border bg-white p-5"
-        role="status"
-        aria-label="Loading screen"
-      >
-        <Skeleton className="h-8 w-1/3" />
-        <Skeleton className="h-24" />
-        <Skeleton className="h-24" />
-      </div>
-    );
+  if (status === "loading") return <ScreenLoading />;
   if (status === "error")
     return (
       <EmptyState
@@ -299,7 +292,7 @@ export function Tabs<T extends string>({
           type="button"
           aria-pressed={item.key === value}
           onClick={() => onChange(item.key)}
-          className={`paysplit-press min-h-11 min-w-11 rounded-lg px-3 text-sm transition-colors ${focus} ${item.key === value ? "bg-white font-medium text-primary-800 shadow-xs" : "text-gray-700 hover:bg-white"}`}
+          className={`paysplit-press min-h-11 min-w-11 rounded-lg px-3 text-sm transition-colors ${focus} ${item.key === value ? "bg-surface font-medium text-primary-800 shadow-xs" : "text-gray-700 hover:bg-surface"}`}
         >
           {item.label}
         </button>

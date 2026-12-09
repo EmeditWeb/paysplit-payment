@@ -24,6 +24,7 @@ import {
   Tabs,
   WebFrame,
 } from "./shared";
+import { ThemeToggle } from "./theme-toggle";
 
 export type KycStage = "profile" | "nigeria" | "international" | "verify" | "liveness" | "approved";
 const regionChoices = [
@@ -293,6 +294,7 @@ export function SetupScreen({
         title="Configure your Salary Partitions"
         description="Add your salary source and choose how to distribute incoming funds."
       >
+        <ThemeToggle className="absolute top-4 left-4" />
         <div className="grid gap-5">
           <SetupStepper currentStep={step} />
           <ScreenContent {...state}>

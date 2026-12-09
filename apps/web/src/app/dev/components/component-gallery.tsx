@@ -24,6 +24,7 @@ import {
   TopNavigation,
 } from "@paysplit/ui";
 import { type ReactNode, useState } from "react";
+import { ThemeToggle } from "@/screens/theme-toggle";
 import { columns, statuses, transactions } from "./fixtures";
 
 const navigation: NavigationSection[] = ["dashboard", "transactions", "destinations", "splitRules"];
@@ -66,6 +67,7 @@ export function ComponentGallery() {
   return (
     <main className="mx-auto max-w-[1440px] space-y-7 px-4 py-8 md:px-8">
       <div>
+        <ThemeToggle className="float-right ml-4" />
         <h1 className="text-3xl font-semibold">PaySplit component gallery</h1>
         <p className="mt-2 text-sm text-gray-700">
           Shared UI with local fixtures for comparison against the Style Guide.
