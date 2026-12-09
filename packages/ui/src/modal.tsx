@@ -58,7 +58,7 @@ export function Modal({
       className={`paysplit-dialog fixed inset-x-0 bottom-0 m-0 max-h-[calc(100dvh-1rem)] w-full max-w-none overflow-y-auto rounded-t-[20px] bg-surface text-charcoal shadow-xl backdrop:bg-black/50 md:inset-0 md:m-auto md:w-[calc(100%-2rem)] md:rounded-[20px] md:max-w-(--dialog-width) ${mobilePage ? "paysplit-app-dialog-page max-md:inset-0 max-md:h-dvh max-md:max-h-dvh max-md:rounded-none max-md:shadow-none" : ""}`}
     >
       <div
-        className={`relative px-4 pb-5 text-center sm:px-6 ${headerImageSrc ? "pt-16" : "pt-6"} ${mobilePage ? "max-md:pt-20 max-md:pb-7" : ""}`}
+        className={`paysplit-dialog-heading relative px-4 pb-5 text-center sm:px-6 ${headerImageSrc ? "pt-16" : "pt-6"} ${mobilePage ? "max-md:pt-20 max-md:pb-7" : ""}`}
       >
         {headerImageSrc ? (
           <div className={`absolute inset-x-0 top-0 h-12 ${mobilePage ? "max-md:hidden" : ""}`}>
@@ -81,7 +81,7 @@ export function Modal({
           type="button"
           onClick={onClose}
           aria-label="Close dialog"
-          className={`absolute top-4 right-4 grid size-11 place-items-center rounded-sm hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-primary-600 ${mobilePage ? "max-md:right-auto max-md:left-4" : ""}`}
+          className={`absolute top-4 right-4 grid size-12 place-items-center rounded-sm hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-primary-600 ${mobilePage ? "max-md:right-auto max-md:left-4" : ""}`}
         >
           {mobilePage ? (
             <Image

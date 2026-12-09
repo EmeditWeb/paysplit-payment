@@ -47,17 +47,19 @@ export function MobileSettingsMenu({
         <div className="min-w-0">
           <p className="break-words font-semibold">{name || "Your profile"}</p>
           <p className="break-all text-sm text-field-hint">{profile.email}</p>
-          <StatusBadge tone="info">{tier}</StatusBadge>
-          <Button
-            type="button"
-            size="sm"
-            variant="text"
-            className="min-h-11"
-            disabled={photoUploading}
-            onClick={onChoosePhoto}
-          >
-            {photoUploading ? "Uploading photo..." : avatarUrl ? "Change photo" : "Add photo"}
-          </Button>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3">
+            <StatusBadge tone="info">{tier}</StatusBadge>
+            <Button
+              type="button"
+              size="sm"
+              variant="text"
+              className="min-h-11"
+              disabled={photoUploading}
+              onClick={onChoosePhoto}
+            >
+              {photoUploading ? "Uploading photo..." : avatarUrl ? "Change photo" : "Add photo"}
+            </Button>
+          </div>
         </div>
       </div>
       {sections.map(({ title, items }) => (

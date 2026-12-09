@@ -104,6 +104,7 @@ export function MobileAppHeader({
 
   const tools = mobile?.actions ?? actions;
   const back = mobile?.back;
+  const headerTools = !back && mobile?.hideNavigation;
   return (
     <header className="border-b border-border bg-surface px-4 py-3 md:hidden">
       <div
@@ -117,7 +118,8 @@ export function MobileAppHeader({
         <h1 className={`min-w-0 text-lg leading-tight font-semibold ${back ? "" : "text-center"}`}>
           {mobile?.title ?? title}
         </h1>
-        {back ? null : (
+        {headerTools ? <div className="justify-self-end">{tools}</div> : null}
+        {back || headerTools ? null : (
           <Link
             href="/settings"
             className={`${iconTarget} justify-self-end`}
@@ -127,7 +129,9 @@ export function MobileAppHeader({
           </Link>
         )}
       </div>
-      {tools ? <div className="mt-2 flex flex-wrap items-center justify-end gap-2">{tools}</div> : null}
+      {tools && !headerTools ? (
+        <div className="mt-2 flex flex-wrap items-center justify-end gap-2">{tools}</div>
+      ) : null}
     </header>
   );
 }

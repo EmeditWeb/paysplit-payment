@@ -141,7 +141,7 @@ export function SettingsScreen({
       title="Profile & Settings"
       mobile={{
         title: mobileDetails ? mobileTitles[tab] : "Profile",
-        back: mobileDetails ? () => setMobileDetails(false) : "/dashboard",
+        ...(mobileDetails ? { back: () => setMobileDetails(false) } : {}),
         hideNavigation: true,
         actions: mobileDetails ? null : <ThemeToggle />,
       }}
