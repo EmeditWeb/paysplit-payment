@@ -17,6 +17,8 @@ import Image from "next/image";
 import { useState } from "react";
 import type { Account, CashPeriod, Transaction, Wallet } from "./fixtures";
 import { Ledger } from "./ledger";
+import { DashboardMetrics } from "./mobile-dashboard-metrics";
+import { MobileNotifications } from "./mobile-notifications";
 import { PaySplitCardArtwork } from "./paysplit-card-art";
 import {
   ActionLink,
@@ -205,6 +207,7 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
   return (
     <WebFrame
       active="/dashboard"
+      mobile={{ home: { name: data.name, date: data.createdAt } }}
       title={`${data.greeting}, ${data.name}!`}
       subtitle={formatDate(data.createdAt)}
       hero={<PaySplitCardArtwork placement="dashboard" cardholderName={data.name} />}
@@ -227,7 +230,7 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
       <ScreenContent {...state} emptyTitle="No dashboard activity yet">
         <div className="grid gap-5">
           {data.onboarding !== "verified" ? (
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-primary-100 bg-primary-50 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-primary-100 bg-primary-50 p-5 max-md:order-2">
               <div className="flex items-center gap-4">
                 <Image src="/screens/kyc.png" width={56} height={56} alt="" unoptimized />
                 <div>
@@ -240,45 +243,24 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
               <Button onClick={() => setModal("onboarding")}>Complete your account setup</Button>
             </div>
           ) : null}
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.45fr)_repeat(3,minmax(0,1fr))]">
-            <MetricCard
-              label="Salary Account Balance"
-              money={data.balance}
-              detail={
-                data.salaryAccount.status === "pending"
-                  ? "Account pending"
-                  : `••••${data.salaryAccount.accountNumber.slice(-4)} ${data.salaryAccount.name}`
-              }
-              onView={() => setModal("profile")}
-            />
-            <MetricCard
-              label="Split Allocation"
-              money={data.allocated}
-              detail="Allocation Rate"
-              basisPoints={data.parts
-                .filter((part) => part.tone !== "gray")
-                .reduce((sum, part) => sum + part.basisPoints, 0)}
-            />
-            <MetricCard
-              label="Total in Wallets"
-              money={data.walletBalance}
-              detail={`${data.wallets.data.length} active wallets`}
-            />
-            <Panel title="Expected Next Split Run">
-              <p className="text-xl font-semibold">
-                {data.nextSplitAt ? formatDate(data.nextSplitAt) : "Awaiting salary"}
-              </p>
-              <p className="mt-1 text-sm text-gray-700">Fund status</p>
-            </Panel>
-          </div>
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)]">
-            <CashFlow
-              periods={data.cashFlow}
-              balance={data.balance}
-              changeBasisPoints={data.changeBasisPoints}
-            />
-            <SalaryPartition parts={data.parts} remaining={data.remaining} />
-            <div>
+          <DashboardMetrics data={data} onProfile={() => setModal("profile")} />
+          <div className="grid gap-4 max-md:order-3 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)]">
+            <div className="max-md:order-2">
+              <CashFlow
+                periods={data.cashFlow}
+                balance={data.balance}
+                changeBasisPoints={data.changeBasisPoints}
+              />
+              <div className="md:hidden">
+                <ActionLink outline href="/analytics">
+                  View analytics
+                </ActionLink>
+              </div>
+            </div>
+            <div className="max-md:order-1">
+              <SalaryPartition parts={data.parts} remaining={data.remaining} />
+            </div>
+            <div className="max-md:order-3">
               <Ledger transactions={data.transactions} title="Recent Activity & Splits" />
               <div className="mt-2">
                 <ActionLink outline href="/transactions">
@@ -286,7 +268,7 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
                 </ActionLink>
               </div>
             </div>
-            <Panel title="Wallets">
+            <Panel title="Wallets" className="max-md:order-4">
               {data.wallets.data.length ? (
                 <Details
                   items={data.wallets.data.map((wallet) => ({
@@ -311,6 +293,8 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
           open={modal === "profile"}
           onClose={() => setModal(null)}
           title={data.salaryAccount.name}
+          mobilePage
+          mobileTitle="Account Details"
           width={400}
           icon={<Avatar src={member.avatarUrl} name={member.name} size={64} />}
           actions={
@@ -365,12 +349,15 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
           />
         </Modal>
       </ScreenContent>
-      <Modal open={modal === "notifications"} onClose={() => setModal(null)} title="Notifications">
-        <NotificationCard>
-          {data.transactions.data[0]
-            ? `Recent split: ${data.transactions.data[0].destination}`
-            : "Updates about your wallet and salary splits appear here."}
-        </NotificationCard>
+      <Modal open={modal === "notifications"} onClose={() => setModal(null)} title="Notifications" mobilePage>
+        <MobileNotifications transactions={data.transactions.data} />
+        <div className="hidden md:block">
+          <NotificationCard>
+            {data.transactions.data[0]
+              ? `Recent split: ${data.transactions.data[0].destination}`
+              : "Updates about your wallet and salary splits appear here."}
+          </NotificationCard>
+        </div>
       </Modal>
     </WebFrame>
   );
@@ -385,6 +372,7 @@ export function AnalyticsScreen({
   return (
     <WebFrame
       title="Analytics"
+      mobile={{ back: "/dashboard" }}
       actions={
         <Button onClick={onExport} {...gate}>
           Export

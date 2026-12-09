@@ -94,3 +94,51 @@
     80%, 100% { transform: translateY(0) rotate(360deg); }
   }
 }
+
+@media (max-width: 47.999rem) {
+  .paysplit-app-frame,
+  .paysplit-app-dialog-page {
+    background-color: light-dark(#f7f7f7, var(--color-canvas));
+  }
+
+  .paysplit-app-main {
+    padding-block-end: calc(7rem + env(safe-area-inset-bottom));
+  }
+
+  .paysplit-mobile-home {
+    background:
+      radial-gradient(ellipse at 84% 100%, #25608d80, transparent 68%),
+      linear-gradient(110deg, #0b1725, #122941);
+  }
+}
+
+@media (max-width: 47.999rem) {
+  .paysplit-mobile-setup-progress ol {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.375rem;
+  }
+
+  .paysplit-mobile-setup-progress li {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .paysplit-mobile-setup-progress li > [aria-hidden="true"] {
+    display: none;
+  }
+
+  .paysplit-app-dialog-page[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .paysplit-app-dialog-page > :nth-child(2) {
+    flex: 1;
+  }
+}
+
+:root[data-paysplit-theme="dark"]:not(:has([data-paysplit-fixed-theme])) img[src="/app-design/back.svg"] {
+  filter: invert(1);
+}

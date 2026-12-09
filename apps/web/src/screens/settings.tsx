@@ -2,9 +2,10 @@
 
 import { Avatar, Button, Checkbox, type CursorPage, formatMoney, Modal, StatusBadge } from "@paysplit/ui";
 import Link from "next/link";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { WalletCards } from "./destinations";
 import type { Account, Wallet } from "./fixtures";
+import { MobileSettingsMenu } from "./mobile-settings-menu";
 import {
   Details,
   type Field,
@@ -18,6 +19,7 @@ import {
   useMember,
   WebFrame,
 } from "./shared";
+import { ThemeToggle } from "./theme-toggle";
 
 const tabs = [
   { key: "profile", label: "Personal details" },
@@ -27,6 +29,13 @@ const tabs = [
   { key: "salary", label: "Salary income source" },
 ] as const;
 export type SettingsTab = (typeof tabs)[number]["key"];
+const mobileTitles: Record<SettingsTab, string> = {
+  profile: "Profile Details",
+  security: "Password",
+  notifications: "Notification",
+  devices: "Device Management",
+  salary: "Salary Income Source",
+};
 export type Profile = {
   firstName: string;
   lastName: string;
@@ -103,6 +112,7 @@ export function SettingsScreen({
 }: SettingsProps) {
   const member = useMember();
   const photoInput = useRef<HTMLInputElement>(null);
+  const [mobileDetails, setMobileDetails] = useState(tab !== "profile");
   const { firstName, lastName, email, phoneNumber, employerName, payday, monthlySalary } = profile;
   const profileFields: Field[] = [
     { name: "firstName", label: "First name", initial: firstName, autoComplete: "given-name" },
@@ -127,10 +137,48 @@ export function SettingsScreen({
   ];
   const form = { onSubmit, submitting, ...(errors ? { errors } : {}) };
   return (
-    <WebFrame title="Profile & Settings">
+    <WebFrame
+      title="Profile & Settings"
+      mobile={{
+        title: mobileDetails ? mobileTitles[tab] : "Profile",
+        back: mobileDetails ? () => setMobileDetails(false) : "/dashboard",
+        hideNavigation: true,
+        actions: mobileDetails ? null : <ThemeToggle />,
+      }}
+    >
       <ScreenContent {...state}>
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <div className="grid content-start gap-4">
+        <input
+          ref={photoInput}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/avif"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            if (file) onPhotoChange(file);
+          }}
+        />
+
+        {!mobileDetails ? (
+          <MobileSettingsMenu
+            profile={profile}
+            avatarUrl={member.avatarUrl}
+            tier={tier}
+            photoUploading={photoUploading}
+            onChoosePhoto={() => photoInput.current?.click()}
+            onAccountDetails={() => onAccountChange(true)}
+            onSelect={(next) => {
+              onTabChange(next);
+              setMobileDetails(true);
+            }}
+          />
+        ) : null}
+        <div
+          className={`${mobileDetails ? "grid" : "hidden md:grid"} gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]`}
+        >
+          <div className="hidden content-start gap-4 md:grid">
             <Panel title="Profile">
               <div className="flex flex-wrap items-center gap-4">
                 <Avatar src={member.avatarUrl} name={`${firstName} ${lastName}`} size={72} />
@@ -140,19 +188,6 @@ export function SettingsScreen({
                   </p>
                   <StatusBadge tone="info">{tier}</StatusBadge>
                   <div>
-                    <input
-                      ref={photoInput}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/avif"
-                      className="sr-only"
-                      tabIndex={-1}
-                      aria-hidden="true"
-                      onChange={(event) => {
-                        const file = event.currentTarget.files?.[0];
-                        event.currentTarget.value = "";
-                        if (file) onPhotoChange(file);
-                      }}
-                    />
                     <Button
                       variant="text"
                       size="sm"
@@ -187,11 +222,14 @@ export function SettingsScreen({
             </Panel>
           </div>
           <div className="grid content-start gap-4">
-            <div>
+            <div className="hidden md:block">
               <Tabs items={tabs} value={tab} onChange={onTabChange} label="Settings sections" />
             </div>
             <div key={tab} className="paysplit-swap min-w-0">
-              <Panel title={tabs.find((item) => item.key === tab)?.label ?? "Settings"}>
+              <Panel
+                title={tabs.find((item) => item.key === tab)?.label ?? "Settings"}
+                className="max-md:border-transparent max-md:bg-transparent max-md:p-0"
+              >
                 {tab === "profile" ? (
                   <ScreenForm {...form} fields={profileFields} label="Save changes" />
                 ) : null}
@@ -244,13 +282,13 @@ export function SettingsScreen({
           </div>
         </div>
         {wallets.data.length ? (
-          <div className="mt-4">
+          <div className="mt-4 hidden md:block">
             <Panel title="Wallets">
               <WalletCards wallets={wallets.data} />
             </Panel>
           </div>
         ) : null}
-        <Modal open={openAccount} onClose={() => onAccountChange(false)} title="Account Details">
+        <Modal open={openAccount} onClose={() => onAccountChange(false)} title="Account Details" mobilePage>
           <Details
             items={[
               {

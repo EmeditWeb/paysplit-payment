@@ -114,6 +114,12 @@ export default function ScreensIndex() {
       <ThemeToggle className="float-right ml-4" />
       <h1 className="text-3xl font-semibold">PaySplit web screen review</h1>
       <p className="mt-2 text-sm text-gray-700">Customer and admin screens using local fixtures.</p>
+      <Link
+        href="/dev/mobile"
+        className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-700 focus-visible:outline-2 focus-visible:outline-primary-600"
+      >
+        Open the App Design gallery
+      </Link>
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {groups.map((group) => (
           <section key={group.name} className="min-w-0 rounded-[20px] border border-border bg-surface p-5">

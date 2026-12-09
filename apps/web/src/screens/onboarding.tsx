@@ -92,10 +92,22 @@ export function KycScreen({
   const region = stage === "nigeria" || stage === "international";
   const liveness = stage === "liveness" || stage === "approved";
   return (
-    <WebFrame active="/dashboard" title="Complete KYC" subtitle="Dashboard / Onboarding">
+    <WebFrame
+      active="/dashboard"
+      title="Complete KYC"
+      subtitle="Dashboard / Onboarding"
+      mobile={{
+        title: "Profile Verification",
+        back: step === 0 ? "/dashboard" : onPrevious,
+        hideNavigation: true,
+      }}
+    >
       <ScreenContent {...state}>
         <div className={`${styles.grid} mx-auto grid gap-3.5 lg:grid-cols-[minmax(0,492fr)_minmax(0,860fr)]`}>
-          <Panel title="Verification progress" className={`${styles.panel} ${styles.progress}`}>
+          <Panel
+            title="Verification progress"
+            className={`${styles.panel} ${styles.progress} hidden md:block`}
+          >
             <Image
               className="mx-auto my-3.5 hidden lg:block"
               src="/screens/kyc.png"
@@ -109,8 +121,11 @@ export function KycScreen({
               We’ll use your phone number for verification and messages about your account.
             </p>
           </Panel>
+          <div className={`${styles.progress} md:hidden`}>
+            <KycStepper layout="compact" currentStep={step} />
+          </div>
           <Panel
-            className={styles.panel}
+            className={`${styles.panel} max-md:border-transparent max-md:bg-transparent max-md:p-0`}
             title={
               stage === "profile"
                 ? "Profile Basics"
@@ -121,14 +136,14 @@ export function KycScreen({
                     : "Biometric Liveness Verification"
             }
             actions={
-              <>
+              <div className="hidden gap-2 md:flex">
                 <Button variant="outline" disabled={step === 0} onClick={onPrevious}>
                   Previous
                 </Button>
                 <Button variant="outline" onClick={onSkip}>
                   Skip step
                 </Button>
-              </>
+              </div>
             }
           >
             <div className={`${styles.fields} mx-auto grid w-full max-w-[612px] gap-4 py-4 md:py-8`}>
@@ -176,7 +191,7 @@ export function KycScreen({
                   <p className="text-gray-700">
                     Ensure you are in good lighting. Look directly into the camera frame.
                   </p>
-                  <div className="relative mx-auto grid aspect-[4/3] w-full max-w-[390px] place-items-center overflow-hidden rounded-[20px] bg-gray-850">
+                  <div className="relative mx-auto grid aspect-[4/3] w-full max-w-[390px] place-items-center overflow-hidden rounded-[20px] bg-gray-850 max-md:aspect-[272/380] max-md:max-w-[272px] max-md:rounded-[48%]">
                     <Image
                       src="/screens/selfie.jpg"
                       alt="Example face position for liveness verification"
@@ -201,6 +216,8 @@ export function KycScreen({
         </div>
         <Modal
           open={stage === "approved"}
+          mobilePage
+          mobileIcon
           onClose={onClose}
           title="Identity Approved"
           width={415}
@@ -263,6 +280,7 @@ export function SetupScreen({
       {background}
       <Modal
         open
+        mobilePage
         onClose={onClose}
         wide
         headerImageSrc="/screens/modal-header.jpg"
@@ -270,7 +288,9 @@ export function SetupScreen({
         description="Add your salary source and choose how to distribute incoming funds."
       >
         <div className="grid gap-5">
-          <SetupStepper currentStep={step} />
+          <div className="paysplit-mobile-setup-progress">
+            <SetupStepper currentStep={step} />
+          </div>
           <ScreenContent {...state}>
             <h3 className="mb-4 text-lg font-semibold">{setupTitles[stage]}</h3>
             {stage === "income" ? <ScreenForm {...form} fields={incomeFields} label="Continue" /> : null}

@@ -15,6 +15,7 @@ import {
 } from "@paysplit/ui";
 import type { SplitRule } from "./fixtures";
 import { RuleForm, type RuleOptions } from "./forms";
+import { MobileActionSuccess } from "./mobile-action-success";
 import {
   Details,
   type FormContract,
@@ -121,9 +122,17 @@ export function RulesScreen({
         </Button>
       }
     >
-      <ScreenContent {...state}>
+      <ScreenContent
+        {...state}
+        mobileSuccess={
+          <MobileActionSuccess
+            title="Split Rule Created"
+            description="Your salary split rule has been saved."
+          />
+        }
+      >
         <div className="grid gap-4">
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="hidden gap-4 md:grid md:grid-cols-3">
             <MetricCard label="Monthly Salary Baseline" money={salary} />
             <MetricCard label="Total Allocated" money={allocated} />
             <MetricCard label="Spend Account Remainder" money={remaining} />
@@ -133,6 +142,16 @@ export function RulesScreen({
               <p>{formatPercent(basisPoints)} of Salary</p>
               <p>{formatMoney(remaining)} unallocated</p>
             </div>
+            <dl className="mb-4 grid grid-cols-2 gap-3 rounded-xl bg-primary-50 p-3 text-sm md:hidden">
+              <div>
+                <dt className="text-gray-700">Monthly salary</dt>
+                <dd className="break-words font-semibold">{formatMoney(salary)}</dd>
+              </div>
+              <div>
+                <dt className="text-gray-700">Allocated</dt>
+                <dd className="break-words font-semibold">{formatMoney(allocated)}</dd>
+              </div>
+            </dl>
             <progress
               className="mt-2 h-4 w-full accent-primary-600"
               aria-label="Allocation progress"
@@ -144,22 +163,54 @@ export function RulesScreen({
             title="All Salary Rules"
             actions={<Tabs items={filters} value={filter} onChange={onFilterChange} label="Rule status" />}
           >
-            <DataTable
-              label="All salary rules"
-              columns={columns}
-              rows={splitRules}
-              {...(onLoadMore ? { onLoadMore } : {})}
-              emptyState={
-                <EmptyState
-                  title="No split rules yet"
-                  action={
-                    <Button onClick={() => onOpen("create")} {...gate}>
-                      Add New Rule
-                    </Button>
-                  }
-                />
-              }
-            />
+            <div className="md:hidden">
+              {splitRules.data.length ? (
+                <ul className="divide-y divide-border">
+                  {splitRules.data.map((rule) => (
+                    <li key={rule.id}>
+                      <button
+                        type="button"
+                        onClick={() => onOpen("detail", rule)}
+                        className="flex min-h-[64px] w-full items-center justify-between gap-2 rounded-sm px-1 py-2 text-left focus-visible:outline-2 focus-visible:outline-primary-600"
+                      >
+                        <div className="min-w-0">
+                          <p className="break-words font-semibold">{rule.name}</p>
+                          <p className="text-sm text-gray-700">{rule.destination}</p>
+                        </div>
+                        <StatusBadge tone={rule.status === "active" ? "success" : "neutral"}>
+                          {rule.status === "active" ? "Active" : "Paused"}
+                        </StatusBadge>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState illustration={null} title="No split rules yet" />
+              )}
+              {splitRules.nextCursor && onLoadMore ? (
+                <Button size="sm" variant="outline" onClick={onLoadMore}>
+                  Load more
+                </Button>
+              ) : null}
+            </div>
+            <div className="hidden md:block">
+              <DataTable
+                label="All salary rules"
+                columns={columns}
+                rows={splitRules}
+                {...(onLoadMore ? { onLoadMore } : {})}
+                emptyState={
+                  <EmptyState
+                    title="No split rules yet"
+                    action={
+                      <Button onClick={() => onOpen("create")} {...gate}>
+                        Add New Rule
+                      </Button>
+                    }
+                  />
+                }
+              />
+            </div>
           </Panel>
         </div>
         <Modal
@@ -182,6 +233,8 @@ export function RulesScreen({
           open={dialog === "detail" && selected !== null}
           onClose={() => onOpen(null)}
           title={selected?.name ?? "Split rule"}
+          mobilePage
+          mobileTitle="Details"
           actions={
             selected ? (
               <Button onClick={() => onToggle(selected.id, selected.status === "paused")}>

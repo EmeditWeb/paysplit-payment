@@ -1,0 +1,193 @@
+"use client";
+
+import { Avatar, MobileNavigation } from "@paysplit/ui";
+import Image from "next/image";
+import Link from "next/link";
+import { type ReactNode, useRef, useState } from "react";
+
+const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
+const iconTarget = `grid size-11 shrink-0 place-items-center rounded-full ${focus}`;
+const sections = {
+  "/dashboard": "dashboard",
+  "/transactions": "transactions",
+  "/destinations": "destinations",
+  "/split-rules": "splitRules",
+} as const;
+export type MobileFrameOptions = {
+  title?: string;
+  back?: string | (() => void);
+  hideNavigation?: boolean;
+  actions?: ReactNode;
+  home?: { name: string; date: string };
+};
+
+export function MobileBack({ back }: { back: string | (() => void) }) {
+  const arrow = <Image src="/app-design/back.svg" width={44} height={44} alt="" unoptimized />;
+  return typeof back === "string" ? (
+    <Link href={back} aria-label="Back" className={iconTarget}>
+      {arrow}
+    </Link>
+  ) : (
+    <button type="button" onClick={back} aria-label="Back" className={iconTarget}>
+      {arrow}
+    </button>
+  );
+}
+
+const dateFormat = new Intl.DateTimeFormat("en-NG", {
+  timeZone: "Africa/Lagos",
+  weekday: "long",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+export function MobileAppHeader({
+  title,
+  mobile,
+  actions,
+  onProfile,
+  onNotifications,
+  member,
+}: {
+  title: string;
+  mobile?: MobileFrameOptions | undefined;
+  actions?: ReactNode;
+  onProfile?: (() => void) | undefined;
+  onNotifications?: (() => void) | undefined;
+  member: { name: string; avatarUrl: string | null };
+}) {
+  const home = mobile?.home;
+  if (home) {
+    const profile = (
+      <>
+        <Avatar src={member.avatarUrl} name={home.name} size={44} />
+        <span className="min-w-0">
+          <span className="break-words text-base leading-tight font-semibold block">Hello, {home.name}!</span>
+          <time dateTime={home.date} className="mt-1 block text-xs leading-tight">
+            {dateFormat.format(new Date(home.date))}
+          </time>
+        </span>
+      </>
+    );
+    const profileStyle = `flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-sm text-left ${focus}`;
+    return (
+      <header className="paysplit-mobile-home flex min-h-[115px] items-start justify-between gap-3 px-4 pt-5 pb-9 text-white md:hidden">
+        <h1 className="sr-only">Home</h1>
+        {onProfile ? (
+          <button
+            type="button"
+            onClick={onProfile}
+            className={profileStyle}
+            aria-label={`Profile for ${home.name}`}
+          >
+            {profile}
+          </button>
+        ) : (
+          <Link href="/settings" aria-label={`Profile for ${home.name}`} className={profileStyle}>
+            {profile}
+          </Link>
+        )}
+        {onNotifications ? (
+          <button
+            type="button"
+            onClick={onNotifications}
+            className={`${iconTarget} border border-white/20 bg-white/10`}
+            aria-label="Notifications"
+          >
+            <Image src="/foundations/mobile-bell.svg" alt="" width={24} height={24} unoptimized />
+          </button>
+        ) : null}
+      </header>
+    );
+  }
+
+  const tools = mobile?.actions ?? actions;
+  const back = mobile?.back;
+  return (
+    <header className="border-b border-border bg-surface px-4 py-3 md:hidden">
+      <div
+        className={
+          back
+            ? "flex min-h-11 items-center gap-3"
+            : "grid min-h-11 grid-cols-[1fr_auto_1fr] items-center gap-2"
+        }
+      >
+        {back ? <MobileBack back={back} /> : <span />}
+        <h1 className={`min-w-0 text-lg leading-tight font-semibold ${back ? "" : "text-center"}`}>
+          {mobile?.title ?? title}
+        </h1>
+        {back ? null : (
+          <Link
+            href="/settings"
+            className={`${iconTarget} justify-self-end`}
+            aria-label="Profile and settings"
+          >
+            <Avatar src={member.avatarUrl} name={member.name} size={32} />
+          </Link>
+        )}
+      </div>
+      {tools ? <div className="mt-2 flex flex-wrap items-center justify-end gap-2">{tools}</div> : null}
+    </header>
+  );
+}
+
+export function MobileAppNavigation({ active }: { active?: string | undefined }) {
+  const section = active && active in sections ? sections[active as keyof typeof sections] : undefined;
+  return <MobileNavigation {...(section ? { active: section } : {})} />;
+}
+
+export function MobilePager({
+  slides,
+  label,
+}: {
+  slides: readonly { key: string; label: string; content: ReactNode }[];
+  label: string;
+}) {
+  const [selected, setSelected] = useState(0);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const index = Math.min(selected, slides.length - 1);
+  const slide = slides[index];
+  if (!slide) return null;
+  return (
+    <section aria-label={label} className="min-w-0 md:hidden">
+      <div
+        className="touch-pan-y"
+        onTouchStart={(event) => {
+          const touch = event.touches[0];
+          if (touch) swipe.current = { x: touch.clientX, y: touch.clientY };
+        }}
+        onTouchEnd={(event) => {
+          const start = swipe.current;
+          const touch = event.changedTouches[0];
+          swipe.current = null;
+          if (!start || !touch) return;
+          const dx = touch.clientX - start.x;
+          if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(touch.clientY - start.y)) return;
+          setSelected(Math.max(0, Math.min(slides.length - 1, index + (dx < 0 ? 1 : -1))));
+        }}
+      >
+        {slide.content}
+      </div>
+      {slides.length > 1 ? (
+        <fieldset className="flex flex-wrap items-center justify-center" aria-label={`${label} pages`}>
+          {slides.map((item, page) => (
+            <button
+              key={item.key}
+              type="button"
+              aria-label={`Show ${item.label}`}
+              aria-pressed={index === page}
+              onClick={() => setSelected(page)}
+              className={`grid size-11 place-items-center rounded-full ${focus}`}
+            >
+              <span
+                aria-hidden="true"
+                className={`h-1 rounded-full ${index === page ? "w-7 bg-primary-600" : "w-2 bg-gray-300"}`}
+              />
+            </button>
+          ))}
+        </fieldset>
+      ) : null}
+    </section>
+  );
+}

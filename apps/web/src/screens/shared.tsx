@@ -15,7 +15,8 @@ import {
 } from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
-import { createContext, type FormEvent, type ReactNode, useContext, useId } from "react";
+import { createContext, type FormEvent, Fragment, type ReactNode, useContext, useId } from "react";
+import { MobileAppHeader, MobileAppNavigation, type MobileFrameOptions } from "./mobile-app-frame";
 import { ScreenLoading } from "./screen-loading";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -114,6 +115,7 @@ export function WebFrame({
   onProfile,
   onNotifications,
   onSearch,
+  mobile,
 }: {
   active?: string;
   title: string;
@@ -124,12 +126,13 @@ export function WebFrame({
   onProfile?: () => void;
   onNotifications?: () => void;
   onSearch?: () => void;
+  mobile?: MobileFrameOptions;
 }) {
   const member = useMember();
   const utility = `grid size-11 shrink-0 place-items-center rounded-sm border border-border bg-surface hover:bg-gray-50 ${focus}`;
   return (
-    <div className="min-h-dvh bg-canvas text-charcoal">
-      <header className="border-b border-border bg-surface">
+    <div className="paysplit-app-frame min-h-dvh bg-canvas text-charcoal">
+      <header className="hidden border-b border-border bg-surface md:block">
         <div className="mx-auto grid max-w-[1600px] grid-cols-[1fr_auto] items-center px-4 md:grid-cols-[1fr_auto_minmax(150px,1fr)] xl:px-9">
           <Link
             href="/"
@@ -181,12 +184,22 @@ export function WebFrame({
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-[1600px] px-4 pb-12 xl:px-9">
+      <MobileAppHeader
+        member={member}
+        title={title}
+        mobile={mobile}
+        actions={actions}
+        onProfile={onProfile}
+        onNotifications={onNotifications}
+      />
+      <main
+        className={`mx-auto max-w-[1600px] px-4 pt-4 md:pt-0 md:pb-12 xl:px-9 ${mobile?.hideNavigation ? "pb-6" : "paysplit-app-main"}`}
+      >
         <div
           className={
             hero
-              ? "relative isolate -mx-4 mb-5 flex min-h-56 flex-wrap content-end items-end justify-between gap-4 overflow-hidden bg-black px-4 py-5 text-white md:min-h-[341px] xl:-mx-9 xl:px-9"
-              : "flex min-h-[100px] flex-wrap items-center justify-between gap-4 py-5"
+              ? "relative isolate -mx-4 mb-5 hidden min-h-56 md:flex flex-wrap content-end items-end justify-between gap-4 overflow-hidden bg-black px-4 py-5 text-white md:min-h-[341px] xl:-mx-9 xl:px-9"
+              : "hidden min-h-[100px] flex-wrap items-center justify-between gap-4 py-5 md:flex"
           }
         >
           {hero}
@@ -222,6 +235,7 @@ export function WebFrame({
         </div>
         {children}
       </main>
+      {mobile?.hideNavigation ? null : <MobileAppNavigation active={active} />}
     </div>
   );
 }
@@ -255,8 +269,9 @@ export function ScreenContent({
   message,
   onRetry,
   emptyTitle = "Nothing here yet",
+  mobileSuccess,
   children,
-}: ScreenState & { emptyTitle?: string; children: ReactNode }) {
+}: ScreenState & { emptyTitle?: string; children: ReactNode; mobileSuccess?: ReactNode }) {
   if (status === "loading") return <ScreenLoading />;
   if (status === "error")
     return (
@@ -272,11 +287,12 @@ export function ScreenContent({
   return (
     <>
       {status === "success" ? (
-        <div className="mb-4">
+        <div className={`mb-4 ${mobileSuccess ? "hidden md:block" : ""}`}>
           <Toast tone="success" title={message ?? "Changes saved"} />
         </div>
       ) : null}
       {children}
+      {status === "success" ? mobileSuccess : null}
     </>
   );
 }
@@ -333,13 +349,17 @@ export function decimalMinor(value: string): number {
 export function FormFields({
   fields,
   errors,
+  renderField,
 }: {
   fields: readonly Field[];
   errors?: Record<string, string> | undefined;
+  renderField?: ((field: Field) => ReactNode) | undefined;
 }) {
   return (
     <>
       {fields.map((field) => {
+        const custom = renderField?.(field);
+        if (custom != null) return <Fragment key={field.name}>{custom}</Fragment>;
         const error = errors?.[field.name];
         const common = {
           name: field.name,
@@ -403,6 +423,7 @@ export function ScreenForm({
   secondary,
   formId,
   twoColumns,
+  renderField,
 }: FormContract & {
   fields: readonly Field[];
   label?: string;
@@ -410,6 +431,7 @@ export function ScreenForm({
   secondary?: ReactNode;
   formId?: string;
   twoColumns?: boolean;
+  renderField?: (field: Field) => ReactNode;
 }) {
   const id = useId();
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -437,7 +459,7 @@ export function ScreenForm({
       onSubmit={submit}
       aria-busy={submitting}
     >
-      <FormFields fields={fields} errors={errors} />
+      <FormFields fields={fields} errors={errors} renderField={renderField} />
       {children}
       {label ? (
         <div className={twoColumns ? "mt-2 flex flex-wrap gap-2 sm:col-span-2" : "mt-2 flex flex-wrap gap-2"}>

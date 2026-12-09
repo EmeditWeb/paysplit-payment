@@ -2,6 +2,7 @@
 
 import { Button } from "@paysplit/ui";
 import { useState } from "react";
+import { RuleDestination } from "./mobile-rule-destination";
 import { type Field, type FormContract, ScreenForm } from "./shared";
 
 const categories = [
@@ -115,18 +116,15 @@ export function RuleForm({
   ...form
 }: FormContract & RuleOptions & { label?: string }) {
   const [destinationType, setDestinationType] = useState<"wallet" | "beneficiary">("wallet");
+  const [destinationId, setDestinationId] = useState("");
+  const [destinationError, setDestinationError] = useState("");
   const [allocation, setAllocation] = useState<"money" | "basisPoints">("money");
   const [condition, setCondition] = useState("Every eligible inflow");
   const [mode, setMode] = useState("As money arrives");
   const options = destinationType === "wallet" ? wallets : beneficiaries;
   const fields: Field[] = [
     { name: "name", label: "Rule name", placeholder: "e.g. Monthly rent" },
-    {
-      name: "destinationId",
-      label: destinationType === "wallet" ? "Select wallet" : "Select beneficiary",
-      options: options.map((item) => item.name),
-      placeholder: "Choose a destination",
-    },
+    { name: "destinationId", label: "Destination" },
     {
       name: allocation,
       label: allocation === "money" ? "Fixed amount (₦)" : "Percentage (%)",
@@ -154,10 +152,24 @@ export function RuleForm({
       fields={fields}
       {...form}
       onSubmit={(values) => {
-        const destinationId = options.find((option) => option.name === values.destinationId)?.id;
-        if (destinationId) form.onSubmit({ ...values, destinationId, destinationType, condition, mode });
+        if (values.destinationId) form.onSubmit({ ...values, destinationType, condition, mode });
+        else setDestinationError(destinationType === "wallet" ? "Select a wallet." : "Select a beneficiary.");
       }}
       label={label}
+      renderField={(field) =>
+        field.name === "destinationId" ? (
+          <RuleDestination
+            type={destinationType}
+            options={options}
+            selected={destinationId}
+            error={destinationError || form.errors?.destinationId}
+            onSelect={(id) => {
+              setDestinationId(id);
+              setDestinationError("");
+            }}
+          />
+        ) : null
+      }
     >
       <fieldset className="grid gap-2">
         <legend className="mb-2 text-sm font-medium">Destination Type</legend>
@@ -166,7 +178,13 @@ export function RuleForm({
             type="button"
             className={toggle}
             aria-pressed={destinationType === "wallet"}
-            onClick={() => setDestinationType("wallet")}
+            onClick={() => {
+              if (destinationType !== "wallet") {
+                setDestinationType("wallet");
+                setDestinationId("");
+                setDestinationError("");
+              }
+            }}
           >
             Move to Wallet
           </button>
@@ -174,7 +192,13 @@ export function RuleForm({
             type="button"
             className={toggle}
             aria-pressed={destinationType === "beneficiary"}
-            onClick={() => setDestinationType("beneficiary")}
+            onClick={() => {
+              if (destinationType !== "beneficiary") {
+                setDestinationType("beneficiary");
+                setDestinationId("");
+                setDestinationError("");
+              }
+            }}
           >
             Send to Beneficiary
           </button>

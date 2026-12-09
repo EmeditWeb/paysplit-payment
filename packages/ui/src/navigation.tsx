@@ -154,7 +154,7 @@ export function TopNavigation({
   );
 }
 
-export function MobileNavigation({ active, fixed = true }: { active: NavigationSection; fixed?: boolean }) {
+export function MobileNavigation({ active, fixed = true }: { active?: NavigationSection; fixed?: boolean }) {
   return (
     <nav
       aria-label="Main navigation"
