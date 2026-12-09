@@ -181,12 +181,15 @@ export function AuthScreen({
         {...(flow === "forgot-password" ? { mobileTitle: "Forgot Password" } : {})}
         mobileAction={
           isEntryForm ? (
-            <Link
-              className={`inline-flex min-h-11 items-center text-primary-700 ${focus}`}
-              href={flow === "sign-up" ? "/sign-in" : "/sign-up"}
-            >
-              {flow === "sign-up" ? "Already have an account? Log in" : "Don’t have an account? Sign up"}
-            </Link>
+            <p className="text-right text-charcoal">
+              {flow === "sign-up" ? "Already have an account?" : "Don’t have an account?"}{" "}
+              <Link
+                className={`inline-flex min-h-12 items-center font-medium text-primary-700 ${focus}`}
+                href={flow === "sign-up" ? "/sign-in" : "/sign-up"}
+              >
+                {flow === "sign-up" ? "Log in" : "Sign up"}
+              </Link>
+            </p>
           ) : null
         }
         onClose={onClose}
@@ -299,10 +302,10 @@ export function AuthScreen({
                 <p className="mt-5 hidden border-t border-border pt-3 text-center text-sm text-gray-700 md:block">
                   {flow === "sign-in" ? "Don’t have an account?" : "Already have an account?"}{" "}
                   <Link
-                    className={`inline-flex min-h-11 items-center font-medium text-primary-700 ${focus}`}
+                    className={`inline-flex min-h-12 items-center font-medium text-primary-700 ${focus}`}
                     href={flow === "sign-in" ? "/sign-up" : "/sign-in"}
                   >
-                    {flow === "sign-in" ? "Create One" : "Sign in"}
+                    {flow === "sign-in" ? "Sign up" : "Sign in"}
                   </Link>
                 </p>
               ) : null}
