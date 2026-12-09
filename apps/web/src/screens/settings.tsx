@@ -154,53 +154,57 @@ export function SettingsScreen({
             <div>
               <Tabs items={tabs} value={tab} onChange={onTabChange} label="Settings sections" />
             </div>
-            <Panel title={tabs.find((item) => item.key === tab)?.label ?? "Settings"}>
-              {tab === "profile" ? (
-                <ScreenForm {...form} fields={profileFields} label="Save changes" />
-              ) : null}
-              {tab === "salary" ? (
-                <ScreenForm {...form} fields={salaryFields} label="Save salary details" />
-              ) : null}
-              {tab === "security" ? <ScreenForm {...form} fields={security} label="Update password" /> : null}
-              {tab === "notifications" ? (
-                <div className="grid gap-2">
-                  {[
-                    { key: "salary", label: "Salary and split updates" },
-                    { key: "security", label: "Security alerts" },
-                    { key: "email", label: "Email notifications" },
-                  ].map(({ key, label }) => (
-                    <Checkbox
-                      key={key}
-                      label={label}
-                      checked={preferences[key] ?? false}
-                      onChange={(event) => onPreferenceChange(key, event.currentTarget.checked)}
-                    />
-                  ))}
-                </div>
-              ) : null}
-              {tab === "devices" ? (
-                <ul className="divide-y divide-border">
-                  {devices.data.map((device) => (
-                    <li key={device.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                      <div>
-                        <p className="font-medium">
-                          {device.name}{" "}
-                          {device.current ? <StatusBadge tone="info">Current device</StatusBadge> : null}
-                        </p>
-                        <p className="text-sm text-gray-700">
-                          {device.location} · {formatDate(device.createdAt)}
-                        </p>
-                      </div>
-                      {!device.current ? (
-                        <Button variant="outline" onClick={() => onRevoke(device.id)}>
-                          Revoke access
-                        </Button>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </Panel>
+            <div key={tab} className="paysplit-swap min-w-0">
+              <Panel title={tabs.find((item) => item.key === tab)?.label ?? "Settings"}>
+                {tab === "profile" ? (
+                  <ScreenForm {...form} fields={profileFields} label="Save changes" />
+                ) : null}
+                {tab === "salary" ? (
+                  <ScreenForm {...form} fields={salaryFields} label="Save salary details" />
+                ) : null}
+                {tab === "security" ? (
+                  <ScreenForm {...form} fields={security} label="Update password" />
+                ) : null}
+                {tab === "notifications" ? (
+                  <div className="grid gap-2">
+                    {[
+                      { key: "salary", label: "Salary and split updates" },
+                      { key: "security", label: "Security alerts" },
+                      { key: "email", label: "Email notifications" },
+                    ].map(({ key, label }) => (
+                      <Checkbox
+                        key={key}
+                        label={label}
+                        checked={preferences[key] ?? false}
+                        onChange={(event) => onPreferenceChange(key, event.currentTarget.checked)}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+                {tab === "devices" ? (
+                  <ul className="divide-y divide-border">
+                    {devices.data.map((device) => (
+                      <li key={device.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                        <div>
+                          <p className="font-medium">
+                            {device.name}{" "}
+                            {device.current ? <StatusBadge tone="info">Current device</StatusBadge> : null}
+                          </p>
+                          <p className="text-sm text-gray-700">
+                            {device.location} · {formatDate(device.createdAt)}
+                          </p>
+                        </div>
+                        {!device.current ? (
+                          <Button variant="outline" onClick={() => onRevoke(device.id)}>
+                            Revoke access
+                          </Button>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </Panel>
+            </div>
           </div>
         </div>
         {wallets.data.length ? (

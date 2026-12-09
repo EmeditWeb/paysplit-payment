@@ -5,7 +5,7 @@ type Size = "lg" | "sm";
 
 // Figma "Component 1": Primary, Hover/Pressed, Inactive, Outline, Text link. Large 56px, small 48px.
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-sm font-medium text-base transition-colors " +
+  "paysplit-press inline-flex items-center justify-center gap-2 rounded-sm font-medium text-base transition-colors " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 " +
   "disabled:cursor-not-allowed";
 

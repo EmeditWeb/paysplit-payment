@@ -176,7 +176,10 @@ export function WebFrame({
           }
         >
           {hero}
-          <div className={hero ? "relative z-10 min-w-0" : "min-w-0"}>
+          <div
+            key={title}
+            className={hero ? "paysplit-page-enter relative z-10 min-w-0" : "paysplit-page-enter min-w-0"}
+          >
             <h1
               className={
                 hero ? "text-2xl font-semibold break-words lg:text-4xl" : "text-2xl font-semibold break-words"
@@ -197,7 +200,11 @@ export function WebFrame({
               </p>
             )}
           </div>
-          {actions ? <div className="relative z-10 flex flex-wrap items-center gap-2">{actions}</div> : null}
+          {actions ? (
+            <div className="paysplit-page-enter relative z-10 flex flex-wrap items-center gap-2">
+              {actions}
+            </div>
+          ) : null}
         </div>
         {children}
       </main>
@@ -291,7 +298,7 @@ export function Tabs<T extends string>({
           type="button"
           aria-pressed={item.key === value}
           onClick={() => onChange(item.key)}
-          className={`min-h-11 min-w-11 rounded-lg px-3 text-sm transition-colors ${focus} ${item.key === value ? "bg-white font-medium text-primary-800 shadow-xs" : "text-gray-700 hover:bg-white"}`}
+          className={`paysplit-press min-h-11 min-w-11 rounded-lg px-3 text-sm transition-colors ${focus} ${item.key === value ? "bg-white font-medium text-primary-800 shadow-xs" : "text-gray-700 hover:bg-white"}`}
         >
           {item.label}
         </button>
@@ -421,7 +428,7 @@ export function ScreenForm({
   return (
     <form
       id={formId ?? id}
-      className={twoColumns ? "grid gap-4 sm:grid-cols-2" : "grid gap-4"}
+      className={twoColumns ? "paysplit-swap grid gap-4 sm:grid-cols-2" : "paysplit-swap grid gap-4"}
       onSubmit={submit}
       aria-busy={submitting}
     >
