@@ -106,10 +106,16 @@ built into the logger config.
 - **fast-check:** property-based tests for the money engine (thousands of random salaries and rule sets).
 - **Playwright:** end-to-end user journeys in a real browser.
 
-## Hosting and CI: Vercel + GitHub Actions 🟡
+## Hosting and CI: Vercel + GitHub Actions ✅
 
 Vercel's free tier hosts all three apps with preview deployments per pull request. GitHub Actions runs lint, type
-checks, tests and builds on every push.
+checks, tests and builds on every push. Vercel's monorepo setting skips rebuilding a project when a push doesn't touch
+its folder or the packages it uses.
+
+**esbuild for shared server packages.** Vercel's Hono preset compiles only the API's own files, and Node.js won't run
+TypeScript from `node_modules`. So `contracts` and `db` are compiled to one JavaScript file each with esbuild (already
+in the toolchain through tsx and Vitest). **Considered:** bundling the whole API into one file (would mean leaving the
+Hono preset and writing Vercel build output by hand) and `tsc` builds (needs a separate output config per package).
 
 ## Secrets: dotenvx ✅
 

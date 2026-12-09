@@ -7,21 +7,21 @@ Status: ✅ installed and in use · 🟡 chosen, arrives in a later milestone
 
 ## External services (free tiers)
 
-| Service               | Used for                                                    | Status                 |
-| --------------------- | ----------------------------------------------------------- | ---------------------- |
-| GitHub + Actions      | Repo and CI (lint, typecheck, tests, build)                 | ✅                     |
-| Figma (MCP connector) | Design source of truth                                      | ✅                     |
-| Neon                  | Postgres                                                    | 🟡 waiting for key     |
-| Clerk                 | Auth (users and admins)                                     | 🟡 waiting for key     |
-| Paystack (test mode)  | Virtual accounts, pay-ins, bank lookup, transfers, webhooks | 🟡 waiting for key     |
-| Dojah (sandbox)       | BVN/NIN lookup and liveness                                 | 🟡 waiting for key     |
-| Vercel                | Hosting web, admin, API                                     | 🟡 waiting for account |
-| Inngest               | Background jobs, cron, durable retries                      | 🟡 M4                  |
-| Ably                  | Realtime push to clients (no polling)                       | 🟡 M4                  |
-| Resend                | Transactional email                                         | 🟡 M2                  |
-| Upstash Redis         | Rate limiting                                               | 🟡 M2                  |
-| Sentry                | Error tracking                                              | 🟡 M7                  |
-| Grafana k6            | Load testing                                                | 🟡 M7                  |
+| Service               | Used for                                                    | Status             |
+| --------------------- | ----------------------------------------------------------- | ------------------ |
+| GitHub + Actions      | Repo and CI (lint, typecheck, tests, build)                 | ✅                 |
+| Figma (MCP connector) | Design source of truth                                      | ✅                 |
+| Neon                  | Postgres                                                    | 🟡 waiting for key |
+| Clerk                 | Auth (users and admins)                                     | 🟡 waiting for key |
+| Paystack (test mode)  | Virtual accounts, pay-ins, bank lookup, transfers, webhooks | 🟡 waiting for key |
+| Dojah (sandbox)       | BVN/NIN lookup and liveness                                 | 🟡 waiting for key |
+| Vercel                | Hosting web, admin, API                                     | ✅                 |
+| Inngest               | Background jobs, cron, durable retries                      | 🟡 M4              |
+| Ably                  | Realtime push to clients (no polling)                       | 🟡 M4              |
+| Resend                | Transactional email                                         | 🟡 M2              |
+| Upstash Redis         | Rate limiting                                               | 🟡 M2              |
+| Sentry                | Error tracking                                              | 🟡 M7              |
+| Grafana k6            | Load testing                                                | 🟡 M7              |
 
 ## Packages
 
@@ -40,6 +40,7 @@ Status: ✅ installed and in use · 🟡 chosen, arrives in a later milestone
 | drizzle-orm, @neondatabase/serverless | db              | Typed SQL, Neon driver with transactions      | ✅                  |
 | next, react, react-dom                | web, admin, ui  | App framework                                 | ✅                  |
 | tailwindcss, @tailwindcss/postcss     | web, admin      | Styling with Figma tokens                     | ✅                  |
+| esbuild                               | contracts, db   | Compiles shared server packages for Vercel    | ✅                  |
 | drizzle-kit                           | db              | Migrations                                    | 🟡 M1               |
 | fast-check                            | domain          | Property tests for the money engine           | 🟡 M1               |
 | @clerk/nextjs, @clerk/backend         | web, admin, api | Auth                                          | 🟡 when keys arrive |

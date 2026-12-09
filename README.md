@@ -8,13 +8,13 @@ they support. Every naira is accounted for in a double-entry ledger.
 > ₦200,000 to Savings. On payday PaySplit receives the salary, runs the rules in priority order, sends ₦150,000 to
 > two bank accounts, puts ₦260,000 into wallets, and leaves ₦190,000 in her salary account, with a receipt for every movement.
 
-|                        |                                                                                            |
-| ---------------------- | ------------------------------------------------------------------------------------------ |
-| **Status**             | 🟡 Milestone 0: foundations built and tested locally; deployment waits on sandbox accounts |
-| **Live app**           | _after the M0 deploy_                                                                      |
-| **Admin dashboard**    | _shell in place; features in M6_                                                           |
-| **API docs (OpenAPI)** | `/docs` on the API (locally: <http://localhost:4000/docs>)                                 |
-| **Demo video**         | _coming at the end_                                                                        |
+|                        |                                                                                                       |
+| ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Status**             | 🟡 Milestone 0: deployed; screens built with sample data; waiting on database, auth and provider keys |
+| **Live app**           | <https://paysplit-web-one.vercel.app>                                                                 |
+| **Admin dashboard**    | <https://paysplit-admin.vercel.app>                                                                   |
+| **API docs (OpenAPI)** | <https://paysplit-api.vercel.app/docs>                                                                |
+| **Demo video**         | _coming at the end_                                                                                   |
 
 ---
 
@@ -68,17 +68,17 @@ they support. Every naira is accounted for in a double-entry ledger.
 
 Each milestone ends with tests passing, a code audit, fixes, and an update to this README.
 
-| #   | Milestone                                                                                     | Status                                |
-| --- | --------------------------------------------------------------------------------------------- | ------------------------------------- |
-| M0  | Foundations: monorepo, CI, database, auth, API skeleton, deploys, provider spikes             | 🟡 code done; keys and deploy pending |
-| M1  | Money core: allocation engine, double-entry ledger, state machines                            | ⬜                                    |
-| M2  | Onboarding and KYC: profile, BVN/NIN + liveness, eligibility guard, salary account            | ⬜                                    |
-| M3  | Destinations and rules: setup checklist, wallets, beneficiaries, split rules                  | ⬜                                    |
-| M4  | Pay-in to payout: webhooks, auto split, Run Now, transfers, retries, reconciliation, realtime | ⬜                                    |
-| M5  | Visibility: dashboard, analytics, history, receipts, statements, notifications, devices       | ⬜                                    |
-| M6  | Admin dashboard                                                                               | ⬜                                    |
-| M7  | Hardening: security review, accessibility, error states, end-to-end tests, docs               | ⬜                                    |
-| M8  | Mobile app (Flutter) on the same API                                                          | ⬜ later                              |
+| #   | Milestone                                                                                     | Status                    |
+| --- | --------------------------------------------------------------------------------------------- | ------------------------- |
+| M0  | Foundations: monorepo, CI, database, auth, API skeleton, deploys, provider spikes             | 🟡 deployed; keys pending |
+| M1  | Money core: allocation engine, double-entry ledger, state machines                            | ⬜                        |
+| M2  | Onboarding and KYC: profile, BVN/NIN + liveness, eligibility guard, salary account            | ⬜                        |
+| M3  | Destinations and rules: setup checklist, wallets, beneficiaries, split rules                  | ⬜                        |
+| M4  | Pay-in to payout: webhooks, auto split, Run Now, transfers, retries, reconciliation, realtime | ⬜                        |
+| M5  | Visibility: dashboard, analytics, history, receipts, statements, notifications, devices       | ⬜                        |
+| M6  | Admin dashboard                                                                               | ⬜                        |
+| M7  | Hardening: security review, accessibility, error states, end-to-end tests, docs               | ⬜                        |
+| M8  | Mobile app (Flutter) on the same API                                                          | ⬜ later                  |
 
 Full plan: [docs/PLAN.md](docs/PLAN.md).
 
@@ -200,7 +200,7 @@ apps/
 packages/
   contracts/  Zod schemas shared by API and apps, the error catalogue
   db/         Neon connection (Drizzle); schema arrives in M1
-  ui/         Figma design tokens, logo, Button, full-page status screens
+  ui/         Figma design tokens and the shared component library
   domain/     (M1) allocation engine and ledger rules, pure functions, no I/O
 scripts/      secrets:set and secrets:check (encrypted .env handling)
 docs/         plan, Figma map, key guide, tool choices
@@ -264,8 +264,23 @@ Layers that grow with each milestone:
 
 ## 11. Deployment
 
-Hosted on **Vercel** as three projects (web, admin, api) from this monorepo, with preview deployments for every pull
-request. Database on **Neon**, with a separate branch for previews. Details added in M0.
+Hosted on **Vercel** as three projects from this monorepo. Each one builds from its own folder, and a push only
+rebuilds the projects whose code (or shared packages) changed. Every pull request gets its own preview links.
+
+| Project          | Folder       | Production URL                        | Notes                                  |
+| ---------------- | ------------ | ------------------------------------- | -------------------------------------- |
+| `paysplit-web`   | `apps/web`   | <https://paysplit-web-one.vercel.app> | Next.js                                |
+| `paysplit-admin` | `apps/admin` | <https://paysplit-admin.vercel.app>   | Next.js, not indexed by search engines |
+| `paysplit-api`   | `apps/api`   | <https://paysplit-api.vercel.app>     | Hono, Frankfurt region (next to Neon)  |
+
+The API runs plain Node.js ES modules on Vercel, so two rules apply to server code:
+
+- Shared server packages (`contracts`, `db`) are compiled to `dist/` with esbuild as part of the build. Locally,
+  the `development` export condition points tools at the TypeScript source, so no build step is needed while coding.
+- Relative imports in the API and shared packages end in `.js` (TypeScript `NodeNext` resolution enforces this).
+
+The API reads `WEB_URL` and `ADMIN_URL` from the Vercel project to build its CORS allow-list. Database on **Neon**,
+with a separate branch for previews (arrives with the database key).
 
 ---
 
