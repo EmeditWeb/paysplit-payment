@@ -43,7 +43,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 export default async function Page({ searchParams }: PageProps) {
   const alternate = (await searchParams).variant === "cards";
   return (
-    <div className="contents" data-paysplit-marketing>
+    <div className="contents" data-paysplit-fixed-theme>
       {alternate ? (
         <LandingAlternate />
       ) : (
