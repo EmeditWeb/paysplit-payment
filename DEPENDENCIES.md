@@ -7,22 +7,22 @@ Status: ✅ installed and in use · 🟡 chosen, arrives in a later milestone
 
 ## External services (free tiers)
 
-| Service               | Used for                                                    | Status             |
-| --------------------- | ----------------------------------------------------------- | ------------------ |
-| GitHub + Actions      | Repo and CI (lint, typecheck, tests, build)                 | ✅                 |
-| Figma (MCP connector) | Design source of truth                                      | ✅                 |
-| Neon                  | Postgres                                                    | ✅                 |
-| Clerk                 | Auth (users and admins)                                     | ✅                 |
-| Paystack (test mode)  | Virtual accounts, pay-ins, bank lookup, transfers, webhooks | 🟡 waiting for key |
-| Dojah (sandbox)       | BVN/NIN lookup and liveness                                 | 🟡 waiting for key |
-| Vercel                | Hosting web, admin, API                                     | ✅                 |
-| Vercel Blob           | Profile photo storage (store `paysplit-avatars`, fra1)      | ✅                 |
-| Inngest               | Background jobs, cron, durable retries                      | 🟡 M4              |
-| Ably                  | Realtime push to clients (no polling)                       | 🟡 M4              |
-| Resend                | Transactional email                                         | 🟡 M2              |
-| Upstash Redis         | Rate limiting                                               | 🟡 M2              |
-| Sentry                | Error tracking                                              | 🟡 M7              |
-| Grafana k6            | Load testing                                                | 🟡 M7              |
+| Service               | Used for                                                   | Status             |
+| --------------------- | ---------------------------------------------------------- | ------------------ |
+| GitHub + Actions      | Repo and CI (lint, typecheck, tests, build)                | ✅                 |
+| Figma (MCP connector) | Design source of truth                                     | ✅                 |
+| Neon                  | Postgres                                                   | ✅                 |
+| Clerk                 | Auth (users and admins)                                    | ✅                 |
+| Flutterwave (test)    | Salary accounts, pay-ins, bank lookup, transfers, webhooks | 🟡 transfers off   |
+| Dojah (sandbox)       | BVN/NIN lookup and liveness                                | 🟡 waiting for key |
+| Vercel                | Hosting web, admin, API                                    | ✅                 |
+| Vercel Blob           | Profile photo storage (store `paysplit-avatars`, fra1)     | ✅                 |
+| Inngest               | Background jobs, cron, durable retries                     | 🟡 M4              |
+| Ably                  | Realtime push to clients (no polling)                      | 🟡 M4              |
+| Resend                | Transactional email                                        | 🟡 M2              |
+| Upstash Redis         | Rate limiting                                              | 🟡 M2              |
+| Sentry                | Error tracking                                             | 🟡 M7              |
+| Grafana k6            | Load testing                                               | 🟡 M7              |
 
 ## Packages
 

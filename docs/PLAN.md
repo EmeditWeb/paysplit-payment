@@ -61,7 +61,7 @@ admin run history · audit log.
           (Drizzle)     (jobs/cron/ (realtime   (email)
                          retries)   events)
                    │
-        Ports/adapters: PaymentProvider → Paystack · VerificationProvider → Dojah
+        Ports/adapters: PaymentProvider → Flutterwave · VerificationProvider → Dojah
         Region router picks the adapter.  Core never imports a vendor SDK.
 ```
 
@@ -99,7 +99,7 @@ contract is required by the scope, and it keeps the domain/backend reviewable on
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Duplicate webhook          | `provider_events` table, UNIQUE(provider, event_id); processing in the same tx as the ledger write                                        |
 | Double split of one salary | `split_executions` UNIQUE(salary_payment_id, kind='auto'); Run Now takes a row lock on the salary account and only sees unallocated funds |
-| Double payout on retry     | Every transfer has an idempotency reference = `execution_id:rule_id`; sent to Paystack as `reference`; retries reuse it                   |
+| Double payout on retry     | Every transfer has an idempotency reference = `execution_id:rule_id`; sent to Flutterwave as `reference`; retries reuse it                |
 | Provider timeout           | Transfer goes to `in_flight` (funds held in `payout_in_flight`); reconcile via verify-transfer before any retry                           |
 | Failed transfer            | Reversal entry moves funds back to salary account; status `failed`, notify                                                                |
 | Concurrency                | `SELECT … FOR UPDATE` on the user's salary ledger account for every allocation tx                                                         |
@@ -127,7 +127,7 @@ and invalidate the matching TanStack Query keys. No `refetchInterval` anywhere. 
 | Jobs / cron / retries | **Inngest**                                                                                           | durable steps for split + transfer retries + daily reconciliation                                                     |
 | Realtime              | **Ably** (alt: Pusher)                                                                                | see above                                                                                                             |
 | KYC                   | **Dojah** sandbox (BVN/NIN lookup + liveness)                                                         | adapter behind `VerificationProvider`                                                                                 |
-| Payments              | **Paystack** test mode (DVA, transfer recipients, transfers, bank resolve, webhooks)                  | adapter behind `PaymentProvider`                                                                                      |
+| Payments              | **Flutterwave** test mode (permanent virtual accounts, transfers, bank resolve, webhooks)             | adapter behind `PaymentProvider`                                                                                      |
 | Email                 | **Resend** + React Email                                                                              |                                                                                                                       |
 | PDFs                  | `@react-pdf/renderer` (receipts, statements)                                                          | CSV is plain                                                                                                          |
 | Rate limiting         | **Upstash Redis** + `@upstash/ratelimit`                                                              | auth + sensitive endpoints                                                                                            |
@@ -144,17 +144,17 @@ and invalidate the matching TanStack Query keys. No `refetchInterval` anywhere. 
 components with fixtures, per [CODEX-HANDOFF.md](CODEX-HANDOFF.md). Claude builds the backend and wires real data into
 those screens as each milestone lands. "Figma screens" in the milestones below means wiring Codex's screens.
 
-| #   | Milestone                   | Day   | Exit criteria                                                                                                                                                                                                                                                   |
-| --- | --------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M0  | **Foundations & spikes**    | 1     | Monorepo, CLAUDE.md, DEPENDENCIES.md, CI, Neon + Drizzle baseline, Clerk wired in web/admin/api, API skeleton with OpenAPI at `/docs`, Vercel deploys of all three. **Spikes:** Paystack test DVA + simulated credit webhook; Dojah sandbox BVN/NIN + liveness. |
-| M1  | **Money core**              | 2     | `packages/domain` allocation engine + ledger posting rules + state machines, property tests (sum never exceeds salary, deterministic order, skip rules), DB ledger with zero-sum enforcement.                                                                   |
-| M2  | **Onboarding & KYC**        | 2–3   | Profile, KYC flow (Dojah), status mapping, backend eligibility guard on every restricted route, DVA provisioning on approval, emails.                                                                                                                           |
-| M3  | **Destinations & rules**    | 3     | Setup checklist (employer, expected salary, payday), Wallets, Beneficiaries (bank list + account resolve), rules CRUD/priority/activate/pause, "Save & create rule", Figma screens.                                                                             |
-| M4  | **Pay-in → split → payout** | 4     | Webhook ingest, auto split, Run Now with preview, Paystack transfers, retries, reversals, reconciliation cron, Ably realtime.                                                                                                                                   |
-| M5  | **Visibility**              | 5     | Dashboard (cash-flow chart, partition donut), Analytics page, device management, split history, transactions (filters/search/pagination), detail, receipts, CSV/PDF statements, in-app notification centre, all email templates.                                |
-| M6  | **Admin**                   | 6     | Admin app: KPIs, users, salary txns, test pay-in flow with live breakdown, run history, audit log, settings.                                                                                                                                                    |
-| M7  | **Hardening & delivery**    | 7     | Security review, rate limits, a11y pass (WCAG 2.2 AA), empty/loading/error states, data export, Playwright E2E of the full journey, README, TOOL-CHOICES.md, demo video script.                                                                                 |
-| M8  | **Mobile (later)**          | later | Flutter app on the same OpenAPI contract + Ably.                                                                                                                                                                                                                |
+| #   | Milestone                   | Day   | Exit criteria                                                                                                                                                                                                                                                                             |
+| --- | --------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M0  | **Foundations & spikes**    | 1     | Monorepo, CLAUDE.md, DEPENDENCIES.md, CI, Neon + Drizzle baseline, Clerk wired in web/admin/api, API skeleton with OpenAPI at `/docs`, Vercel deploys of all three. **Spikes:** salary virtual account (Paystack refused, Flutterwave works) + payouts; Dojah sandbox BVN/NIN + liveness. |
+| M1  | **Money core**              | 2     | `packages/domain` allocation engine + ledger posting rules + state machines, property tests (sum never exceeds salary, deterministic order, skip rules), DB ledger with zero-sum enforcement.                                                                                             |
+| M2  | **Onboarding & KYC**        | 2–3   | Profile, KYC flow (Dojah), status mapping, backend eligibility guard on every restricted route, DVA provisioning on approval, emails.                                                                                                                                                     |
+| M3  | **Destinations & rules**    | 3     | Setup checklist (employer, expected salary, payday), Wallets, Beneficiaries (bank list + account resolve), rules CRUD/priority/activate/pause, "Save & create rule", Figma screens.                                                                                                       |
+| M4  | **Pay-in → split → payout** | 4     | Webhook ingest, auto split, Run Now with preview, Flutterwave transfers (fixed egress IP), retries, reversals, reconciliation cron, Ably realtime.                                                                                                                                        |
+| M5  | **Visibility**              | 5     | Dashboard (cash-flow chart, partition donut), Analytics page, device management, split history, transactions (filters/search/pagination), detail, receipts, CSV/PDF statements, in-app notification centre, all email templates.                                                          |
+| M6  | **Admin**                   | 6     | Admin app: KPIs, users, salary txns, test pay-in flow with live breakdown, run history, audit log, settings.                                                                                                                                                                              |
+| M7  | **Hardening & delivery**    | 7     | Security review, rate limits, a11y pass (WCAG 2.2 AA), empty/loading/error states, data export, Playwright E2E of the full journey, README, TOOL-CHOICES.md, demo video script.                                                                                                           |
+| M8  | **Mobile (later)**          | later | Flutter app on the same OpenAPI contract + Ably.                                                                                                                                                                                                                                          |
 
 Audit at the end of every milestone: `/ponytail-audit` (or `/code-review`) on the milestone diff, fix findings, then push.
 
@@ -162,26 +162,27 @@ Audit at the end of every milestone: `/ponytail-audit` (or `/code-review`) on th
 
 ## 5. Risks to retire in M0
 
-1. **Paystack DVA in test mode**: must confirm we can (a) create a DVA for a test customer and (b) simulate an inbound credit
-   that fires the real `charge.success` webhook. If not → switch the pay-in adapter to Flutterwave test virtual accounts. Port design makes this a one-adapter swap.
+1. **Salary virtual account in test mode**: (a) ✅ Flutterwave creates permanent virtual accounts (Paystack refused, so the
+   plan switched to Flutterwave on 2026-12-09). (b) Still open for M4: simulate an inbound credit that fires the real
+   webhook. (c) Payouts need transfers enabled on the account and a whitelisted, fixed outgoing IP.
 2. **Dojah liveness in sandbox**: confirm the widget/selfie endpoint returns test results; otherwise pair Dojah lookup with Smile ID sandbox liveness.
 3. **Vercel functions + long work**: all multi-step money work runs in Inngest steps, not in the request.
 4. **Neon serverless transactions**: use the Neon `Pool` (WebSocket) driver for interactive transactions + row locks.
 
 ### Spike results (2026-12-09, scripts in `scripts/spikes/`)
 
-| Check                                             | Result                                                                                      |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Neon connection                                   | ✅ PostgreSQL 18 over the pooled connection                                                 |
-| Paystack bank list                                | ✅ 300 Nigerian banks                                                                       |
-| Paystack dedicated virtual account (risk 1)       | ❌ "Dedicated NUBAN is not available for your business" (feature not enabled on account)    |
-| Paystack account-name lookup and transfer         | ⚠️ not proven: the test account number did not resolve, so no transfer was attempted        |
-| Flutterwave bank list and account-name lookup     | ✅ 598 banks; test account resolves to a name                                               |
-| Flutterwave permanent virtual account (risk 1)    | ✅ created with a BVN, no expiry: this is the salary account. Paystack's gap is closed      |
-| Flutterwave temporary virtual account             | ✅ created with an amount and expiry                                                        |
-| Flutterwave transfer (payout)                     | ⚠️ blocked: "Please enable IP Whitelisting". Needs the caller's IP whitelisted in the dashboard |
-| Dojah BVN and NIN lookup                          | ✅ names, date of birth, phone and photo returned for the sandbox test numbers              |
-| Dojah selfie match against the BVN photo (risk 2) | ✅ endpoint works in sandbox (`match`, `confidence_value`); active liveness uses the widget |
+| Check                                             | Result                                                                                         |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Neon connection                                   | ✅ PostgreSQL 18 over the pooled connection                                                    |
+| Paystack bank list                                | ✅ 300 Nigerian banks                                                                          |
+| Paystack dedicated virtual account (risk 1)       | ❌ "Dedicated NUBAN is not available for your business" (feature not enabled on account)       |
+| Paystack account-name lookup and transfer         | ⚠️ not proven: the test account number did not resolve, so no transfer was attempted           |
+| Flutterwave bank list and account-name lookup     | ✅ 598 banks; test account resolves to a name                                                  |
+| Flutterwave permanent virtual account (risk 1)    | ✅ created with a BVN, no expiry: this is the salary account. Paystack's gap is closed         |
+| Flutterwave temporary virtual account             | ✅ created with an amount and expiry                                                           |
+| Flutterwave transfer (payout)                     | ⚠️ IP whitelisted; now "merchant is not enabled to make transfers": Flutterwave must enable it |
+| Dojah BVN and NIN lookup                          | ✅ names, date of birth, phone and photo returned for the sandbox test numbers                 |
+| Dojah selfie match against the BVN photo (risk 2) | ✅ endpoint works in sandbox (`match`, `confidence_value`); active liveness uses the widget    |
 
 ---
 

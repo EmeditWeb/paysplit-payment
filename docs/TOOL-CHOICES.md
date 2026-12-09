@@ -78,13 +78,20 @@ Nigerian provider covering **BVN and NIN lookup plus liveness** in one sandbox, 
 Sits behind a `VerificationProvider` interface with a region router, so an international provider can be added as one adapter.
 **Alternatives:** Smile ID, Prembly (Nigeria); Didit, Persona, Stripe Identity (international).
 
-## Payments: Paystack (test mode) 🟡
+## Payments: Flutterwave (test mode) 🟡
 
-Covers every money feature we need in one Nigerian sandbox: **dedicated virtual accounts** (the salary account),
-pay-in webhooks, bank list and **account-name lookup**, transfer recipients, **transfers with our own reference**
-(for idempotency), transfer webhooks, and transfer verification (for reconciliation).
-Sits behind a `PaymentProvider` interface. **Fallback:** Flutterwave test mode, if Paystack test mode can't simulate
-a virtual-account credit (verified in the M0 spike).
+Covers every money feature we need in one Nigerian sandbox: **permanent virtual accounts** (the salary account),
+pay-in webhooks, bank list and **account-name lookup**, **transfers with our own reference** (for idempotency),
+transfer webhooks, and transfer lookup (for reconciliation). Sits behind a `PaymentProvider` interface.
+
+**Why not Paystack**, the original pick: the M0 spike showed Paystack test mode won't issue dedicated virtual accounts
+to this business ("Dedicated NUBAN is not available"), and the salary account is the product. Flutterwave created
+both permanent and temporary virtual accounts in test mode. One provider for pay-ins and payouts also means one set of
+webhooks and one reconciliation.
+
+**Known constraint:** Flutterwave only accepts transfer calls from whitelisted IP addresses. Vercel functions have no
+fixed outgoing IP, so payouts from production need fixed egress IPs (Vercel's static IP option) or a small relay with
+a fixed IP. This is decided in M4; nothing before M4 sends transfers.
 
 ## Background jobs and scheduling: Inngest 🟡
 

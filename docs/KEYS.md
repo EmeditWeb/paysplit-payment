@@ -54,21 +54,10 @@ Production keys for the live site go into Vercel separately (covered in the depl
 6. Copy the **Publishable key** (`pk_test_...`) and run `pnpm secrets:set NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`.
 7. Copy the **Secret key** (`sk_test_...`) and run `pnpm secrets:set CLERK_SECRET_KEY`.
 
-### 3. Paystack (payments, test mode) → `PAYSTACK_SECRET_KEY`
+### 3. Flutterwave (payments, test mode) → `FLUTTERWAVE_SECRET_KEY`
 
-1. Go to <https://dashboard.paystack.com/#/signup> and create an account. Choose **Nigeria** as the country.
-   You don't need to submit business documents: test mode works straight away.
-2. Make sure the toggle at the top of the dashboard says **Test Mode**.
-3. Open **Settings → API Keys & Webhooks**.
-4. Copy the **Test Secret Key** (`sk_test_...`) and run `pnpm secrets:set PAYSTACK_SECRET_KEY`.
-5. Leave the webhook URL empty for now. We set it in Milestone 4, once the API is deployed.
-6. While you're in Settings, open **Preferences** and, under **Transfers**, turn **off** "Confirm transfers before sending"
-   (OTP) for test mode if the option is shown. Automatic splits can't wait for an OTP.
-
-### 3b. Flutterwave (salary accounts, test mode) → `FLUTTERWAVE_SECRET_KEY`
-
-Paystack test mode won't issue dedicated virtual accounts to this business, so the salary account comes from
-Flutterwave's test mode instead.
+One provider for every money feature: salary accounts (permanent virtual accounts), pay-ins, bank lookup and
+payouts. Paystack was dropped in M0 because its test mode would not issue dedicated virtual accounts.
 
 1. Go to <https://app.flutterwave.com/register> and create an account. Choose **Nigeria** as the country.
    You don't need to submit business documents: test mode works straight away.
@@ -78,7 +67,11 @@ Flutterwave's test mode instead.
    with a right-click.
 5. If the page shows a **Client ID** and **Client Secret** instead of a secret key, stop and tell me: that's
    Flutterwave's newer API and needs different key names.
-6. Leave webhooks empty for now. We set them in Milestone 4.
+6. **Payouts need two more things.** Flutterwave only sends transfers for API calls from whitelisted IP addresses:
+   under **Settings**, turn on **IP Whitelisting** and add the public IPv4 address of the machine calling the API.
+   Transfers must also be enabled on the account; if the API answers "merchant is not enabled to make transfers",
+   ask Flutterwave support to enable transfers for test mode.
+7. Leave webhooks empty for now. We set them in Milestone 4.
 
 ### 4. Dojah (KYC sandbox) → `DOJAH_APP_ID`, `DOJAH_SECRET_KEY`
 

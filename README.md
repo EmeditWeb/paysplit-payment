@@ -68,17 +68,20 @@ they support. Every naira is accounted for in a double-entry ledger.
 
 Each milestone ends with tests passing, a code audit, fixes, and an update to this README.
 
-| #   | Milestone                                                                                     | Status                    |
-| --- | --------------------------------------------------------------------------------------------- | ------------------------- |
-| M0  | Foundations: monorepo, CI, database, auth, API skeleton, deploys, provider spikes             | 🟡 Flutterwave spike left |
-| M1  | Money core: allocation engine, double-entry ledger, state machines                            | ⬜                        |
-| M2  | Onboarding and KYC: profile, BVN/NIN + liveness, eligibility guard, salary account            | ⬜                        |
-| M3  | Destinations and rules: setup checklist, wallets, beneficiaries, split rules                  | ⬜                        |
-| M4  | Pay-in to payout: webhooks, auto split, Run Now, transfers, retries, reconciliation, realtime | ⬜                        |
-| M5  | Visibility: dashboard, analytics, history, receipts, statements, notifications, devices       | ⬜                        |
-| M6  | Admin dashboard                                                                               | ⬜                        |
-| M7  | Hardening: security review, accessibility, error states, end-to-end tests, docs               | ⬜                        |
-| M8  | Mobile app (Flutter) on the same API                                                          | ⬜ later                  |
+| #   | Milestone                                                                                     | Status               |
+| --- | --------------------------------------------------------------------------------------------- | -------------------- |
+| M0  | Foundations: monorepo, CI, database, auth, API skeleton, deploys, provider spikes             | ✅ (see payout note) |
+| M1  | Money core: allocation engine, double-entry ledger, state machines                            | ⬜                   |
+| M2  | Onboarding and KYC: profile, BVN/NIN + liveness, eligibility guard, salary account            | ⬜                   |
+| M3  | Destinations and rules: setup checklist, wallets, beneficiaries, split rules                  | ⬜                   |
+| M4  | Pay-in to payout: webhooks, auto split, Run Now, transfers, retries, reconciliation, realtime | ⬜                   |
+| M5  | Visibility: dashboard, analytics, history, receipts, statements, notifications, devices       | ⬜                   |
+| M6  | Admin dashboard                                                                               | ⬜                   |
+| M7  | Hardening: security review, accessibility, error states, end-to-end tests, docs               | ⬜                   |
+| M8  | Mobile app (Flutter) on the same API                                                          | ⬜ later             |
+
+Payout note: Flutterwave transfers are not yet enabled on the test account, so payouts cannot be proven until
+Flutterwave switches them on. Nothing before M4 sends transfers. Spike results are in [docs/PLAN.md](docs/PLAN.md).
 
 Full plan: [docs/PLAN.md](docs/PLAN.md).
 
@@ -101,7 +104,7 @@ flowchart LR
   RT[Ably<br/>realtime events]
   subgraph Providers
     CL[Clerk<br/>auth]
-    PS[Paystack test mode<br/>accounts, pay-ins, transfers]
+    PS[Flutterwave test mode<br/>accounts, pay-ins, transfers]
     DJ[Dojah sandbox<br/>BVN/NIN + liveness]
     RS[Resend<br/>email]
   end
@@ -123,7 +126,7 @@ flowchart LR
 
 - **One API for every client.** Web, admin and the future mobile app all use the same versioned REST API, described by OpenAPI.
 - **Providers sit behind interfaces.** The core (split engine, ledger, scheduler) never imports a vendor SDK.
-  `PaymentProvider` and `VerificationProvider` interfaces have Paystack and Dojah adapters; a region router picks the adapter.
+  `PaymentProvider` and `VerificationProvider` interfaces have Flutterwave and Dojah adapters; a region router picks the adapter.
   Swapping a provider means writing one adapter.
 - **No polling.** Clients never re-fetch on a timer. When data changes, the backend pushes an event and the client refreshes just that data.
 - **Long work runs in the background.** Splits, transfers, retries and reconciliation run as Inngest steps, not inside web requests.
@@ -183,7 +186,7 @@ Full reference at [/docs](https://paysplit-api.vercel.app/docs).
 | Background jobs | Inngest                                                                                                     |
 | Realtime        | Ably                                                                                                        |
 | KYC             | Dojah (sandbox)                                                                                             |
-| Payments        | Paystack (test mode)                                                                                        |
+| Payments        | Flutterwave (test mode)                                                                                     |
 | Email           | Resend + React Email                                                                                        |
 | Monitoring      | Sentry, pino structured logs                                                                                |
 | Rate limiting   | Upstash Redis                                                                                               |
