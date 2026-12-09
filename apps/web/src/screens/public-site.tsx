@@ -67,12 +67,12 @@ export function PublicFooter({ landing = false }: { landing?: boolean }) {
         <Link href="/" aria-label="PaySplit home" className={`inline-flex min-h-11 items-center ${focus}`}>
           <Brand label="PaySplit" tone={landing ? "light" : "dark"} />
         </Link>
-        <nav aria-label="Footer navigation" className="flex flex-wrap gap-x-5">
+        <nav aria-label="Footer navigation" className="flex flex-wrap gap-x-2">
           {[...publicNavLinks, ...legalLinks].map(({ href, label }) => (
             <Link
               key={href}
               href={href}
-              className={`inline-flex min-h-11 items-center text-sm hover:underline ${focus}`}
+              className={`inline-flex min-h-12 min-w-12 items-center justify-center px-2.5 text-sm hover:underline ${focus}`}
             >
               {label}
             </Link>

@@ -56,8 +56,8 @@ export default async function Page({ searchParams }: PageProps) {
             <LandingScreen />
           </>
         )}
+        <PublicFooter landing />
       </div>
-      <PublicFooter landing />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@paysplit/ui";
+import { Button, Select } from "@paysplit/ui";
 import { useState } from "react";
 import { RuleDestination } from "./mobile-rule-destination";
 import { type Field, type FormContract, ScreenForm } from "./shared";
@@ -226,29 +226,25 @@ export function RuleForm({
         </div>
       </fieldset>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-1 text-sm">
-          Qualifying inflow
-          <select
-            className="h-11 rounded-sm border border-border bg-surface px-2"
-            value={condition}
-            onChange={(event) => setCondition(event.currentTarget.value)}
-          >
-            <option>Every eligible inflow</option>
-            <option>Inflow above a minimum amount</option>
-            <option>Inflow from a specific sender</option>
-          </select>
-        </label>
-        <label className="grid gap-1 text-sm">
-          Execution mode
-          <select
-            className="h-11 rounded-sm border border-border bg-surface px-2"
-            value={mode}
-            onChange={(event) => setMode(event.currentTarget.value)}
-          >
-            <option>As money arrives</option>
-            <option>Monthly target</option>
-          </select>
-        </label>
+        <Select
+          label="Qualifying inflow"
+          value={condition}
+          options={[
+            { value: "Every eligible inflow", label: "Every eligible inflow" },
+            { value: "Inflow above a minimum amount", label: "Inflow above a minimum amount" },
+            { value: "Inflow from a specific sender", label: "Inflow from a specific sender" },
+          ]}
+          onChange={(event) => setCondition(event.currentTarget.value)}
+        />
+        <Select
+          label="Execution mode"
+          value={mode}
+          options={[
+            { value: "As money arrives", label: "As money arrives" },
+            { value: "Monthly target", label: "Monthly target" },
+          ]}
+          onChange={(event) => setMode(event.currentTarget.value)}
+        />
       </div>
     </ScreenForm>
   );

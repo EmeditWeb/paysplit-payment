@@ -217,7 +217,7 @@ export function LiveKyc({ initial, loadError }: { initial: KycState | null; load
             ? (state?.reason ?? "A person is reviewing your verification.")
             : prompt
               ? `${prompt.text} (${frames.current.length + 1} of ${challenge?.prompts.length})`
-              : "Position your face inside the oval, in good light"
+              : "Keep your face within the frame, in good light, and follow the instructions."
         }
         captureLabel={inReview ? "Back to dashboard" : challenge ? "Take shot" : "Start face check"}
         onCapture={() => (inReview ? router.push("/dashboard") : void capture())}

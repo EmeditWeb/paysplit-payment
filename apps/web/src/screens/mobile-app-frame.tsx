@@ -4,6 +4,7 @@ import { Avatar, MobileNavigation } from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
 import { type ReactNode, useRef, useState } from "react";
+import { PaySplitCardArtwork } from "./paysplit-card-art";
 
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
 const iconTarget = `grid size-11 shrink-0 place-items-center rounded-full ${focus}`;
@@ -18,7 +19,8 @@ export type MobileFrameOptions = {
   back?: string | (() => void);
   hideNavigation?: boolean;
   actions?: ReactNode;
-  home?: { name: string; date: string };
+  home?: { name: string; date: string; activity?: string };
+  toolbar?: ReactNode;
 };
 
 export function MobileBack({ back }: { back: string | (() => void) }) {
@@ -72,38 +74,63 @@ export function MobileAppHeader({
     );
     const profileStyle = `flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-sm text-left ${focus}`;
     return (
-      <header className="paysplit-mobile-home flex min-h-[115px] items-start justify-between gap-3 px-4 pt-5 pb-9 text-white md:hidden">
-        <h1 className="sr-only">Home</h1>
-        {onProfile ? (
-          <button
-            type="button"
-            onClick={onProfile}
-            className={profileStyle}
-            aria-label={`Profile for ${home.name}`}
-          >
-            {profile}
-          </button>
-        ) : (
-          <Link href="/settings" aria-label={`Profile for ${home.name}`} className={profileStyle}>
-            {profile}
-          </Link>
-        )}
-        {onNotifications ? (
+      <header className="paysplit-mobile-home relative isolate flex min-h-64 flex-col justify-between gap-3 overflow-hidden px-4 pt-5 pb-9 text-white md:hidden">
+        <PaySplitCardArtwork placement="dashboard" cardholderName={home.name} />
+        <div className="relative flex items-start justify-between gap-3">
+          <h1 className="sr-only">Home</h1>
+          {onProfile ? (
+            <button
+              type="button"
+              onClick={onProfile}
+              className={profileStyle}
+              aria-label={`Profile for ${home.name}`}
+            >
+              {profile}
+            </button>
+          ) : (
+            <Link href="/settings" aria-label={`Profile for ${home.name}`} className={profileStyle}>
+              {profile}
+            </Link>
+          )}
+          {onNotifications ? (
+            <button
+              type="button"
+              onClick={onNotifications}
+              className={`${iconTarget} border border-white/20 bg-white/10`}
+              aria-label="Notifications"
+            >
+              <Image src="/foundations/mobile-bell.svg" alt="" width={24} height={24} unoptimized />
+            </button>
+          ) : null}
+        </div>
+        {home.activity && onNotifications ? (
           <button
             type="button"
             onClick={onNotifications}
-            className={`${iconTarget} border border-white/20 bg-white/10`}
-            aria-label="Notifications"
+            className={`relative grid min-h-12 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-white/20 bg-[#0b192a]/95 px-3 py-2 text-left ${focus}`}
           >
-            <Image src="/foundations/mobile-bell.svg" alt="" width={24} height={24} unoptimized />
+            <span className="min-w-0 break-words text-sm">{home.activity}</span>
+            <span className="text-sm font-medium text-[#9bd6ff]">View</span>
           </button>
-        ) : null}
+        ) : (
+          <span />
+        )}
       </header>
     );
   }
 
-  const tools = mobile?.actions ?? actions;
+  if (mobile?.toolbar) {
+    return (
+      <header className="border-b border-border bg-surface px-4 py-3 md:hidden">
+        <h1 className="sr-only">{mobile.title ?? title}</h1>
+        {mobile.toolbar}
+      </header>
+    );
+  }
+
+  const tools = mobile?.actions === undefined ? actions : mobile.actions;
   const back = mobile?.back;
+  const headerTools = !back && mobile?.hideNavigation;
   return (
     <header className="border-b border-border bg-surface px-4 py-3 md:hidden">
       <div
@@ -117,7 +144,8 @@ export function MobileAppHeader({
         <h1 className={`min-w-0 text-lg leading-tight font-semibold ${back ? "" : "text-center"}`}>
           {mobile?.title ?? title}
         </h1>
-        {back ? null : (
+        {headerTools ? <div className="justify-self-end">{tools}</div> : null}
+        {back || headerTools ? null : (
           <Link
             href="/settings"
             className={`${iconTarget} justify-self-end`}
@@ -127,7 +155,9 @@ export function MobileAppHeader({
           </Link>
         )}
       </div>
-      {tools ? <div className="mt-2 flex flex-wrap items-center justify-end gap-2">{tools}</div> : null}
+      {tools && !headerTools ? (
+        <div className="mt-2 flex flex-wrap items-center justify-end gap-2">{tools}</div>
+      ) : null}
     </header>
   );
 }

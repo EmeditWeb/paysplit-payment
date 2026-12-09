@@ -59,11 +59,13 @@ function Stepper({
         className={`m-0 flex list-none p-0 ${collapsed ? "flex-row items-center gap-1" : "flex-col gap-6"} ${compact ? "" : "md:flex-row md:items-start md:justify-center md:gap-0"}`}
       >
         {steps.map(({ label, detail, icon }, index) => {
-          const started = index <= currentStep;
+          const complete = index < currentStep;
+          const current = index === currentStep;
+          const started = complete || current;
           return (
             <li
               key={label}
-              aria-current={index === currentStep ? "step" : undefined}
+              aria-current={current ? "step" : undefined}
               className={`relative flex min-w-0 items-start gap-1.5 ${compact ? "" : "md:w-32 md:flex-col md:items-center md:text-center"}`}
             >
               {icon ? (
@@ -76,22 +78,29 @@ function Stepper({
                     style={{ mask: `url("/foundations/${icon}.svg") center / contain no-repeat` }}
                   />
                 </span>
-              ) : (
+              ) : complete ? (
                 <Image
-                  src={`/foundations/${started ? "step-complete" : index === steps.length - 1 ? "step-last" : "step-pending"}.svg`}
+                  src="/foundations/step-complete.svg"
                   alt=""
                   width={32}
                   height={32}
                   className="shrink-0"
                   unoptimized
                 />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className={`grid size-8 shrink-0 place-items-center rounded-full border text-sm font-semibold ${current ? "border-primary-600 bg-primary-100 text-primary-700" : "border-gray-300 text-gray-700"}`}
+                >
+                  {index + 1}
+                </span>
               )}
               <span
                 className={`${collapsed ? (compact ? "sr-only" : "sr-only md:not-sr-only") : "pt-1"} min-w-0 break-words ${started ? "text-primary-700" : "text-charcoal"}`}
               >
                 <span className="block text-sm font-medium">{label}</span>
                 {detail ? <span className="block text-xs text-gray-700">{detail}</span> : null}
-                {index < currentStep ? <span className="sr-only">, completed</span> : null}
+                {complete ? <span className="sr-only">, completed</span> : null}
               </span>
               {index < steps.length - 1 ? (
                 <span

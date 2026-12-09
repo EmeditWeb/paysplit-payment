@@ -70,7 +70,7 @@ type KycProps = FormContract &
     onResend: () => void;
     onCapture: () => void;
     onClose: () => void;
-    /** The live camera view for the oval; the example photo shows when absent. */
+    /** The live camera view, filling the oval. */
     camera?: ReactNode;
     /** The instruction to follow now, shown under the oval. */
     livenessPrompt?: string;
@@ -88,7 +88,7 @@ export function KycScreen({
   onCapture,
   onClose,
   camera,
-  livenessPrompt = "Position your face inside the oval",
+  livenessPrompt = "Keep your face within the frame and follow the instructions.",
   captureLabel = "Take shot",
   onSubmit,
   errors,
@@ -195,33 +195,24 @@ export function KycScreen({
                 </>
               ) : null}
               {liveness ? (
-                <>
-                  <p className="text-gray-700">
-                    Ensure you are in good lighting. Look directly into the camera frame.
-                  </p>
-                  <div className="relative mx-auto grid aspect-[4/3] w-full max-w-[390px] place-items-center overflow-hidden rounded-[20px] bg-gray-850 max-md:aspect-[272/380] max-md:max-w-[272px] max-md:rounded-[48%]">
-                    {camera ?? (
-                      <Image
-                        src="/screens/selfie.jpg"
-                        alt="Example face position for liveness verification"
-                        fill
-                        sizes="(width < 768px) 90vw, 450px"
-                        className="object-cover"
-                        unoptimized
-                      />
-                    )}
-                    <div
+                <div className="grid gap-4">
+                  <div className="relative mx-auto grid aspect-[272/380] w-full max-w-[272px] place-items-center overflow-hidden rounded-[48%] border border-primary-150 bg-primary-50">
+                    {camera}
+                    <span
                       aria-hidden="true"
-                      className="relative h-4/5 w-1/2 rounded-[50%] border-2 border-white"
+                      className="relative h-3/4 w-3/4 rounded-[50%] border-2 border-dashed border-primary-600"
                     />
                   </div>
-                  <p className="text-center text-sm" aria-live="polite">
-                    {livenessPrompt}
-                  </p>
-                  <Button disabled={submitting} onClick={onCapture}>
+                  <div className="text-center">
+                    <p className="text-lg font-semibold">Checking your face</p>
+                    <p className="mx-auto mt-1 max-w-[17rem] text-sm text-gray-700" aria-live="polite">
+                      {livenessPrompt}
+                    </p>
+                  </div>
+                  <Button className="h-12" disabled={submitting} onClick={onCapture}>
                     {submitting ? "Verifying…" : captureLabel}
                   </Button>
-                </>
+                </div>
               ) : null}
             </div>
           </Panel>
@@ -305,7 +296,9 @@ export function SetupScreen({
           </div>
           <ScreenContent {...state}>
             <h3 className="mb-4 text-lg font-semibold">{setupTitles[stage]}</h3>
-            {stage === "income" ? <ScreenForm {...form} fields={incomeFields} label="Continue" /> : null}
+            {stage === "income" ? (
+              <ScreenForm {...form} fields={incomeFields} label="Continue" mobileLabel="Next" />
+            ) : null}
             {payment ? (
               <div className="grid gap-4">
                 <Tabs items={paymentChoices} value={stage} onChange={onStageChange} label="Payment method" />

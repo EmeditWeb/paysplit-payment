@@ -54,7 +54,7 @@
     text-align: center;
   }
 
-  .progress li > [aria-hidden="true"] {
+  .progress li > [aria-hidden="true"]:not(:first-child) {
     display: none;
   }
 }

@@ -53,25 +53,29 @@ export function WalletCards({ wallets }: { wallets: readonly Wallet[] }) {
         className={`min-w-0 rounded-[20px] border border-border p-5 sm:p-7 ${tones[wallet.tone]}`}
       >
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <h3 className="break-words text-lg font-semibold">{wallet.name}</h3>
+          <h3 className="text-lg font-semibold [overflow-wrap:anywhere]">{wallet.name}</h3>
           <StatusBadge tone="neutral">{wallet.category}</StatusBadge>
         </div>
         <p className="mt-5 break-words text-2xl font-semibold sm:text-3xl">{formatMoney(wallet.balance)}</p>
         <div className="mt-1 flex flex-wrap justify-between gap-2 text-sm text-gray-700">
-          <span>Target: {formatMoney(wallet.target)}</span>
-          <span>{formatPercent(wallet.basisPoints)}</span>
+          <span>
+            {wallet.target.amountMinor > 0 ? `Target: ${formatMoney(wallet.target)}` : "No target set"}
+          </span>
+          {wallet.target.amountMinor > 0 ? <span>{formatPercent(wallet.basisPoints)}</span> : null}
         </div>
-        <progress
-          className="my-3 h-2 w-full accent-primary-600"
-          aria-label={`${wallet.name} goal progress`}
-          max={10000}
-          value={Math.max(0, Math.min(wallet.basisPoints, 10000))}
-        />
+        {wallet.target.amountMinor > 0 ? (
+          <progress
+            className="my-3 h-2 w-full accent-primary-600"
+            aria-label={`${wallet.name} goal progress`}
+            max={10000}
+            value={Math.max(0, Math.min(wallet.basisPoints, 10000))}
+          />
+        ) : null}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <ActionLink outline href={`/destinations/wallets/${wallet.id}`}>
             View wallet
           </ActionLink>
-          <p className="text-xs text-gray-700">Created: {formatDate(wallet.createdAt)}</p>
+          <p className="text-xs text-gray-700 max-md:order-first">Created: {formatDate(wallet.createdAt)}</p>
         </div>
       </article>
     ),
@@ -152,14 +156,7 @@ export function DestinationsScreen({
     <WebFrame
       active="/destinations"
       title="Destinations"
-      mobile={{
-        title: "Destination",
-        actions: (
-          <Button size="sm" onClick={() => onOpen(tab === "wallets" ? "wallet" : "beneficiary")} {...gate}>
-            {tab === "wallets" ? "Create Wallet" : "Add Beneficiary"}
-          </Button>
-        ),
-      }}
+      mobile={{ title: "Destination", actions: null }}
       actions={
         <Button onClick={() => onOpen(tab === "wallets" ? "wallet" : "beneficiary")} {...gate}>
           {tab === "wallets" ? "Create Wallet" : "Add beneficiary"}
@@ -169,17 +166,22 @@ export function DestinationsScreen({
       <div className="mb-5 hidden md:block">
         <Tabs items={tabs} value={tab} onChange={onTabChange} label="Destinations" />
       </div>
-      <div className="mb-4 flex justify-center md:hidden">
-        <Tabs
-          items={[
-            { key: "wallets", label: "Wallet" },
-            { key: "beneficiaries", label: "Beneficiary" },
-          ]}
-          value={tab}
-          onChange={onTabChange}
-          label="Destinations"
-        />
-      </div>
+      <fieldset
+        className="mx-auto mb-5 grid w-full max-w-[252px] grid-cols-[1fr_1.22fr] gap-1 rounded-full border border-border bg-surface p-1 md:hidden"
+        aria-label="Destinations"
+      >
+        {tabs.map(({ key }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => onTabChange(key)}
+            aria-pressed={tab === key}
+            className={`min-h-12 rounded-full px-2 text-sm font-medium aria-pressed:bg-primary-500 aria-pressed:text-on-primary ${focus}`}
+          >
+            {key === "wallets" ? "Wallet" : "Beneficiary"}
+          </button>
+        ))}
+      </fieldset>
       <ScreenContent
         {...state}
         mobileSuccess={
@@ -195,7 +197,12 @@ export function DestinationsScreen({
           {tab === "wallets" ? (
             <div className="grid gap-5">
               {wallets.data.length ? (
-                <WalletCards wallets={wallets.data} />
+                <>
+                  <WalletCards wallets={wallets.data} />
+                  <Button className="md:hidden" onClick={() => onOpen("wallet")} {...gate}>
+                    Create Wallet
+                  </Button>
+                </>
               ) : (
                 <Panel title="Wallets">
                   <EmptyState
@@ -209,7 +216,7 @@ export function DestinationsScreen({
                   />
                 </Panel>
               )}
-              <Ledger transactions={transactions} title="All Wallet Activity" />
+              <Ledger transactions={transactions} title="Recent Activity" />
             </div>
           ) : (
             <Panel title="All Beneficiaries">
@@ -224,7 +231,9 @@ export function DestinationsScreen({
                         >
                           <div className="min-w-0">
                             <p className="break-words font-semibold">{beneficiary.name}</p>
-                            <p className="text-sm text-gray-700">{beneficiary.bankName}</p>
+                            <p className="text-sm text-gray-700 [overflow-wrap:anywhere]">
+                              {beneficiary.bankName}
+                            </p>
                           </div>
                           <StatusBadge tone={beneficiary.active ? "success" : "neutral"}>
                             {beneficiary.active ? "Active" : "Paused"}
@@ -241,6 +250,9 @@ export function DestinationsScreen({
                     Load more
                   </Button>
                 ) : null}
+                <Button className="mt-3 w-full" onClick={() => onOpen("beneficiary")} {...gate}>
+                  Add Beneficiary
+                </Button>
               </div>
               <div className="hidden md:block">
                 <DataTable

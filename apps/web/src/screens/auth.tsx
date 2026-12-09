@@ -1,8 +1,9 @@
 "use client";
 
-import { Button, Modal } from "@paysplit/ui";
+import { Button, Input, Modal } from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 import LandingScreen from "./landing";
 import {
   ActionLink,
@@ -58,17 +59,17 @@ const screens: Record<
 > = {
   "sign-in": {
     title: "Welcome back!",
-    description: "Please enter your details, to log in to your account",
+    description: "Enter your details, to log in to your account",
     fields: [email, password, { name: "remember", label: "Remember for 30 days", type: "checkbox" }],
     label: "Confirm",
   },
   "sign-up": {
     title: "Create an account",
-    description: "Enter your email to create account",
+    description: "Enter your details, to create your account",
     fields: [
-      email,
       { name: "firstName", label: "First Name", placeholder: "Enter first name", autoComplete: "given-name" },
       { name: "lastName", label: "Last Name", placeholder: "Enter last name", autoComplete: "family-name" },
+      { ...email, label: "Email Address" },
       { ...newPassword, label: "Password", placeholder: "Create a password" },
     ],
     label: "Confirm",
@@ -109,6 +110,44 @@ const screens: Record<
   },
 };
 
+function AuthCodeField({ error }: { error: string | undefined }) {
+  const [code, setCode] = useState("");
+  return (
+    <div className="paysplit-auth-code relative">
+      <div aria-hidden="true" className="grid grid-cols-6 gap-2 md:hidden">
+        {["first", "second", "third", "fourth", "fifth", "sixth"].map((position, index) => (
+          <span
+            key={position}
+            className={`grid h-14 min-w-0 place-items-center rounded-sm border bg-surface text-xl font-semibold ${error ? "border-danger" : "border-field-border"}`}
+          >
+            {code[index]}
+          </span>
+        ))}
+      </div>
+      <Input
+        name="code"
+        label="Verification code"
+        required
+        autoComplete="one-time-code"
+        inputMode="numeric"
+        pattern="[0-9]{6}"
+        maxLength={6}
+        value={code}
+        placeholder="000000"
+        onChange={(event) => setCode(event.currentTarget.value.replace(/\D/g, ""))}
+        {...(error ? { error } : {})}
+      />
+    </div>
+  );
+}
+
+const mobileLabels: Partial<Record<AuthFlow, string>> = {
+  "sign-in": "Login",
+  "sign-up": "Sign Up",
+  "forgot-password": "Continue",
+  "reset-password": "Continue",
+};
+
 type AuthScreenProps = FormContract &
   ScreenState & { flow: AuthFlow; email?: string; name?: string; onClose: () => void; onResend: () => void };
 export function AuthScreen({
@@ -125,7 +164,11 @@ export function AuthScreen({
   const screen = screens[flow];
   const isEntryForm = flow === "sign-in" || flow === "sign-up";
   return (
-    <div className="contents" data-paysplit-fixed-theme={isEntryForm || undefined}>
+    <div
+      className="paysplit-auth contents"
+      data-auth-flow={flow}
+      data-paysplit-fixed-theme={isEntryForm || undefined}
+    >
       <div className="hidden md:contents">
         <LandingScreen />
       </div>
@@ -135,22 +178,49 @@ export function AuthScreen({
         mobileIcon={flow === "welcome"}
         {...(flow === "verify-email" ? { mobileTitle: "Check Your Email" } : {})}
         {...(flow === "sign-up" ? { mobileTitle: "Create Account" } : {})}
+        {...(flow === "forgot-password" ? { mobileTitle: "Forgot Password" } : {})}
         mobileAction={
           isEntryForm ? (
-            <Link
-              className={`inline-flex min-h-11 items-center text-primary-700 ${focus}`}
-              href={flow === "sign-up" ? "/sign-in" : "/sign-up"}
-            >
-              {flow === "sign-up" ? "Already have an account? Log in" : "Don’t have an account? Sign up"}
-            </Link>
+            <p className="text-right text-charcoal">
+              {flow === "sign-up" ? "Already have an account?" : "Don’t have an account?"}{" "}
+              <Link
+                className={`inline-flex min-h-12 items-center font-medium text-primary-700 ${focus}`}
+                href={flow === "sign-up" ? "/sign-in" : "/sign-up"}
+              >
+                {flow === "sign-up" ? "Log in" : "Sign up"}
+              </Link>
+            </p>
           ) : null
         }
         onClose={onClose}
         title={flow === "welcome" && name ? `${screen.title}, ${name}` : screen.title}
         description={
-          flow === "verify-email" && address ? `We've sent a code to ${address}` : screen.description
+          flow === "verify-email" && address
+            ? `We have sent a 6-digit code to ${address}.`
+            : screen.description
         }
-        icon={<Image src="/screens/mark.svg" alt="" width={48} height={48} unoptimized />}
+        icon={
+          <>
+            <Image
+              src="/screens/mark.svg"
+              alt=""
+              width={48}
+              height={48}
+              className={flow === "welcome" ? "hidden md:block" : ""}
+              unoptimized
+            />
+            {flow === "welcome" ? (
+              <Image
+                src="/app-design/onboarding-badge.svg"
+                alt=""
+                width={118}
+                height={118}
+                className="md:hidden"
+                unoptimized
+              />
+            ) : null}
+          </>
+        }
         width={flow === "welcome" ? 803 : 540}
       >
         <ScreenContent
@@ -158,20 +228,24 @@ export function AuthScreen({
           status={isEntryForm && state.status === "loading" ? "default" : (state.status ?? "default")}
         >
           {flow === "welcome" ? (
-            <div className="grid gap-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-sm border border-border p-5">
-                  <p className="text-sm text-primary-700">Step 1</p>
+            <div className="paysplit-auth-completion grid gap-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-sm border border-border p-5 max-md:bg-surface">
+                  <p className="mb-2 w-fit rounded-lg bg-primary-100 px-2 py-0.5 text-xs font-medium text-primary-700">
+                    Step 1
+                  </p>
                   <strong className="block">Profile &amp; Identity Verification</strong>
                   <p className="text-sm text-gray-700">Biometric liveness</p>
                 </div>
-                <div className="rounded-sm border border-border p-5">
-                  <p className="text-sm text-primary-700">Step 2</p>
+                <div className="rounded-sm border border-border p-5 max-md:bg-surface">
+                  <p className="mb-2 w-fit rounded-lg bg-primary-100 px-2 py-0.5 text-xs font-medium text-primary-700">
+                    Step 2
+                  </p>
                   <strong className="block">Setup Checklist</strong>
                   <p className="text-sm text-gray-700">Income, wallets and rules</p>
                 </div>
               </div>
-              <div className="flex flex-wrap justify-end gap-2">
+              <div className="paysplit-auth-completion-actions flex flex-wrap justify-end gap-2">
                 <ActionLink outline href="/dashboard">
                   Go to Dashboard
                 </ActionLink>
@@ -187,6 +261,10 @@ export function AuthScreen({
                 submitting={submitting}
                 {...(errors ? { errors } : {})}
                 label={screen.label}
+                mobileLabel={mobileLabels[flow]}
+                renderField={(field) =>
+                  field.name === "code" ? <AuthCodeField error={errors?.code} /> : null
+                }
               >
                 {flow === "sign-in" ? (
                   <Link
@@ -195,6 +273,13 @@ export function AuthScreen({
                   >
                     Forgot password
                   </Link>
+                ) : null}
+                {flow === "verify-email" ? (
+                  <div className="text-center md:order-last">
+                    <Button variant="text" className="min-h-11" onClick={onResend}>
+                      Didn’t get a code? Click to resend.
+                    </Button>
+                  </div>
                 ) : null}
               </ScreenForm>
               {flow === "sign-up" ? (
@@ -213,21 +298,14 @@ export function AuthScreen({
                   </Link>
                 </nav>
               ) : null}
-              {flow === "verify-email" ? (
-                <div className="text-center">
-                  <Button variant="text" className="min-h-11" onClick={onResend}>
-                    Didn’t get a code? Click to resend.
-                  </Button>
-                </div>
-              ) : null}
               {flow === "sign-in" || flow === "sign-up" ? (
                 <p className="mt-5 hidden border-t border-border pt-3 text-center text-sm text-gray-700 md:block">
                   {flow === "sign-in" ? "Don’t have an account?" : "Already have an account?"}{" "}
                   <Link
-                    className={`inline-flex min-h-11 items-center font-medium text-primary-700 ${focus}`}
+                    className={`inline-flex min-h-12 items-center font-medium text-primary-700 ${focus}`}
                     href={flow === "sign-in" ? "/sign-up" : "/sign-in"}
                   >
-                    {flow === "sign-in" ? "Create One" : "Sign in"}
+                    {flow === "sign-in" ? "Sign up" : "Sign in"}
                   </Link>
                 </p>
               ) : null}

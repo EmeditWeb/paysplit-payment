@@ -45,7 +45,7 @@ export function RuleDestination({
           aria-haspopup="dialog"
           aria-label={selectedOption ? `${label}: ${selectedOption.name}` : label}
           aria-describedby={error ? descriptionId : undefined}
-          className={`flex min-h-[52px] w-full items-center justify-between gap-2 rounded-sm border bg-surface px-3 text-left ${error ? "border-danger" : "border-field-border"} ${focus}`}
+          className={`flex min-h-[60px] w-full items-center justify-between gap-2 rounded-sm border bg-surface px-3.5 text-left text-base ${error ? "border-danger" : "border-field-border"} ${focus}`}
         >
           <span className="min-w-0 break-words">{selectedOption?.name ?? "Select"}</span>
           <Image src="/foundations/chevron.svg" alt="" width={24} height={24} unoptimized />

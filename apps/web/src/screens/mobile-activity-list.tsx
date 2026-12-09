@@ -22,22 +22,24 @@ export function MobileActivityList({
           return (
             <li key={row.id}>
               {newMonth ? (
-                <p className="bg-gray-50 px-3 py-2 text-sm font-medium">
+                <p className="bg-canvas px-3 py-2 text-sm font-semibold">
                   {month.format(new Date(row.createdAt))}
                 </p>
               ) : null}
               <Link
                 href={`/transactions/${row.id}`}
-                className={`grid min-h-[64px] grid-cols-[minmax(0,1fr)_minmax(0,auto)] items-center gap-2 border-b border-border px-3 py-2 ${focus}`}
+                className={`grid min-h-[64px] grid-cols-[minmax(0,1fr)_minmax(0,42%)] items-center gap-3 border-b border-border bg-surface px-3 py-2.5 ${focus}`}
               >
                 <div className="min-w-0">
-                  <p className="break-words text-sm font-semibold">{row.destination}</p>
+                  <p className="text-sm font-semibold [overflow-wrap:anywhere]">{row.destination}</p>
                   <time dateTime={row.createdAt} className="text-xs text-gray-700">
                     {formatDate(row.createdAt)}
                   </time>
                 </div>
                 <div className="min-w-0 text-right">
-                  <p className="text-sm font-semibold break-words tabular-nums">{formatMoney(row.money)}</p>
+                  <p className="text-sm font-semibold tabular-nums [overflow-wrap:anywhere]">
+                    {formatMoney(row.money)}
+                  </p>
                   <StatusBadge tone={transactionTones[row.status]}>
                     <span className="capitalize">{row.status}</span>
                   </StatusBadge>

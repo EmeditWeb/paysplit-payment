@@ -424,9 +424,11 @@ export function ScreenForm({
   formId,
   twoColumns,
   renderField,
+  mobileLabel,
 }: FormContract & {
   fields: readonly Field[];
   label?: string;
+  mobileLabel?: string | undefined;
   children?: ReactNode;
   secondary?: ReactNode;
   formId?: string;
@@ -465,7 +467,16 @@ export function ScreenForm({
         <div className={twoColumns ? "mt-2 flex flex-wrap gap-2 sm:col-span-2" : "mt-2 flex flex-wrap gap-2"}>
           {secondary}
           <Button disabled={submitting} type="submit" className={secondary ? "grow" : "h-[60px] w-full"}>
-            {submitting ? "Submitting…" : label}
+            {submitting ? (
+              "Submitting…"
+            ) : mobileLabel ? (
+              <>
+                <span className="md:hidden">{mobileLabel}</span>
+                <span className="hidden md:inline">{label}</span>
+              </>
+            ) : (
+              label
+            )}
           </Button>
         </div>
       ) : (

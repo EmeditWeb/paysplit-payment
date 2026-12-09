@@ -8,19 +8,19 @@ const sections = [
   {
     title: "Main",
     items: [
-      { label: "Profile Details", tab: "profile" },
-      { label: "Salary income source", tab: "salary" },
-      { label: "Notification Preference", tab: "notifications" },
+      { label: "Profile Details", tab: "profile", icon: "details" },
+      { label: "Salary income source", tab: "salary", icon: "account" },
+      { label: "Notification Preference", tab: "notifications", icon: "notifications" },
     ],
   },
   {
     title: "Security",
     items: [
-      { label: "Change Password", tab: "security" },
-      { label: "Device Management", tab: "devices" },
+      { label: "Change Password", tab: "security", icon: "security" },
+      { label: "Device Management", tab: "devices", icon: "devices" },
     ],
   },
-] satisfies readonly { title: string; items: readonly { label: string; tab: SettingsTab }[] }[];
+] satisfies readonly { title: string; items: readonly { label: string; tab: SettingsTab; icon: string }[] }[];
 
 export function MobileSettingsMenu({
   profile,
@@ -46,18 +46,20 @@ export function MobileSettingsMenu({
         <Avatar src={avatarUrl} name={name} size={48} />
         <div className="min-w-0">
           <p className="break-words font-semibold">{name || "Your profile"}</p>
-          <p className="break-all text-sm text-field-hint">{profile.email}</p>
-          <StatusBadge tone="info">{tier}</StatusBadge>
-          <Button
-            type="button"
-            size="sm"
-            variant="text"
-            className="min-h-11"
-            disabled={photoUploading}
-            onClick={onChoosePhoto}
-          >
-            {photoUploading ? "Uploading photo..." : avatarUrl ? "Change photo" : "Add photo"}
-          </Button>
+          <p className="text-sm text-field-hint [overflow-wrap:anywhere]">{profile.email}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3">
+            <StatusBadge tone="info">{tier}</StatusBadge>
+            <Button
+              type="button"
+              size="sm"
+              variant="text"
+              className="min-h-11"
+              disabled={photoUploading}
+              onClick={onChoosePhoto}
+            >
+              {photoUploading ? "Uploading photo..." : avatarUrl ? "Change photo" : "Add photo"}
+            </Button>
+          </div>
         </div>
       </div>
       {sections.map(({ title, items }) => (
@@ -71,7 +73,17 @@ export function MobileSettingsMenu({
                   onClick={onAccountDetails}
                   className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-sm px-4 text-left text-sm font-medium ${focus}`}
                 >
-                  Account Details
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Image
+                      src="/app-design/profile-account.svg"
+                      width={24}
+                      height={24}
+                      alt=""
+                      className="shrink-0"
+                      unoptimized
+                    />
+                    Account Details
+                  </span>
                   <Image
                     src="/foundations/chevron.svg"
                     alt=""
@@ -83,14 +95,24 @@ export function MobileSettingsMenu({
                 </button>
               </li>
             ) : null}
-            {items.map(({ label, tab }) => (
+            {items.map(({ label, tab, icon }) => (
               <li key={tab}>
                 <button
                   type="button"
                   onClick={() => onSelect(tab)}
                   className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-sm px-4 text-left text-sm font-medium ${focus}`}
                 >
-                  {label}
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Image
+                      src={`/app-design/profile-${icon}.svg`}
+                      width={24}
+                      height={24}
+                      alt=""
+                      className="shrink-0"
+                      unoptimized
+                    />
+                    {label}
+                  </span>
                   <Image
                     src="/foundations/chevron.svg"
                     alt=""

@@ -81,6 +81,29 @@ export type LedgerProps = {
   onFilterChange?: (filter: LedgerFilter) => void;
   onLoadMore?: () => void;
 };
+function LedgerSearch({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <label className="relative block min-w-0 max-md:w-full">
+      <span className="sr-only">Search transactions</span>
+      <Image
+        className="pointer-events-none absolute top-3.5 left-3"
+        src="/foundations/search.svg"
+        alt=""
+        width={20}
+        height={20}
+        unoptimized
+      />
+      <input
+        type="search"
+        value={value}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        placeholder="Search"
+        className={`h-12 max-w-full rounded-sm max-md:w-full border border-border bg-surface pl-10 pr-3 text-sm ${focus}`}
+      />
+    </label>
+  );
+}
+
 export function Ledger({
   transactions,
   title = "Transaction & Splits History",
@@ -89,37 +112,24 @@ export function Ledger({
   onSearchChange,
   onFilterChange,
   onLoadMore,
-}: LedgerProps) {
+  mobileToolbar = false,
+}: LedgerProps & { mobileToolbar?: boolean }) {
   const [selected, setSelected] = useState<string[]>([]);
   return (
     <Panel
       title={title}
+      className={mobileToolbar ? "paysplit-mobile-ledger" : ""}
       actions={
-        <>
-          {onSearchChange ? (
-            <label className="relative min-w-0 max-md:w-full">
-              <span className="sr-only">Search transactions</span>
-              <Image
-                className="pointer-events-none absolute top-3 left-3"
-                src="/foundations/search.svg"
-                alt=""
-                width={20}
-                height={20}
-                unoptimized
-              />
-              <input
-                type="search"
-                value={search}
-                onChange={(event) => onSearchChange(event.currentTarget.value)}
-                placeholder="Search"
-                className={`h-11 max-w-full rounded-sm max-md:w-full border border-border bg-surface pl-10 pr-3 text-sm ${focus}`}
-              />
-            </label>
-          ) : null}
+        <div
+          className={
+            mobileToolbar ? "hidden items-center gap-3 md:flex" : "flex flex-wrap items-center gap-3"
+          }
+        >
+          {onSearchChange ? <LedgerSearch value={search} onChange={onSearchChange} /> : null}
           {onFilterChange ? (
             <Tabs items={types} value={filter} onChange={onFilterChange} label="Transaction type" />
           ) : null}
-        </>
+        </div>
       }
     >
       <div className="md:hidden">
@@ -157,10 +167,25 @@ export function TransactionsScreen({
       title="Transactions"
       mobile={{
         title: "History",
-        actions: (
-          <Button size="sm" onClick={onExport} {...gate}>
-            Export
-          </Button>
+        toolbar: (
+          <div className="grid gap-2">
+            {props.onSearchChange ? (
+              <LedgerSearch value={props.search ?? ""} onChange={props.onSearchChange} />
+            ) : null}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {props.onFilterChange ? (
+                <Tabs
+                  items={types}
+                  value={props.filter ?? "all"}
+                  onChange={props.onFilterChange}
+                  label="Transaction type"
+                />
+              ) : null}
+              <Button size="sm" onClick={onExport} {...gate}>
+                Export
+              </Button>
+            </div>
+          </div>
         ),
       }}
       actions={
@@ -175,7 +200,7 @@ export function TransactionsScreen({
         {...(onRetry ? { onRetry } : {})}
         emptyTitle="No transactions yet"
       >
-        <Ledger {...props} />
+        <Ledger {...props} mobileToolbar />
       </ScreenContent>
     </WebFrame>
   );
@@ -214,6 +239,7 @@ export function ReceiptScreen({
           title="Transaction receipt"
           mobilePage
           mobileTitle="Details"
+          mobileToolbar
           width={480}
           actions={
             <Button className="w-full" onClick={onExport} {...gate}>
