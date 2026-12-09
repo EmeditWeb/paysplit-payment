@@ -30,7 +30,7 @@ import { SettingsScreen, type SettingsTab } from "./settings";
 import type { FormValues, ScreenStatus } from "./shared";
 
 export const dashboardData: DashboardData = {
-  name: "Paul",
+  name: profile.firstName,
   createdAt: date,
   salaryAccount,
   balance: asMoney(85000000),

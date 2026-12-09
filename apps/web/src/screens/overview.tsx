@@ -16,6 +16,7 @@ import Image from "next/image";
 import { useState } from "react";
 import type { Account, CashPeriod, Transaction, Wallet } from "./fixtures";
 import { Ledger } from "./ledger";
+import { PaySplitCardArtwork } from "./paysplit-card-art";
 import {
   ActionLink,
   avatarSrc,
@@ -201,7 +202,7 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
       active="/dashboard"
       title={`Good Afternoon, ${data.name}!`}
       subtitle={formatDate(data.createdAt)}
-      hero
+      hero={<PaySplitCardArtwork placement="dashboard" cardholderName={data.name} />}
       actions={
         <>
           <ActionLink outline href="/analytics">

@@ -15,7 +15,6 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useId } from "react";
-import { PaySplitCardArtwork } from "./paysplit-card-art";
 import { ScreenLoading } from "./screen-loading";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -96,7 +95,7 @@ export function WebFrame({
   subtitle?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
-  hero?: boolean;
+  hero?: ReactNode;
   onProfile?: () => void;
   onNotifications?: () => void;
   onSearch?: () => void;
@@ -178,7 +177,7 @@ export function WebFrame({
               : "flex min-h-[100px] flex-wrap items-center justify-between gap-4 py-5"
           }
         >
-          {hero ? <PaySplitCardArtwork placement="dashboard" /> : null}
+          {hero}
           <div
             key={title}
             className={hero ? "paysplit-page-enter relative z-10 min-w-0" : "paysplit-page-enter min-w-0"}

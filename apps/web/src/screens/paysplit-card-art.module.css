@@ -85,7 +85,7 @@
 
 .wordmark,
 .chip,
-.mask,
+.details,
 .mastercard {
   position: absolute;
 }
@@ -109,11 +109,28 @@
     linear-gradient(135deg, #e8efff, #a5b6dc 50%, #f1f4ff);
 }
 
+.details {
+  inset: auto 29% 12% 8%;
+  display: grid;
+  gap: 1.6cqi;
+  line-height: 1.1;
+}
+
 .mask {
-  inset: auto auto 13% 8%;
   font-size: 4.25cqi;
   letter-spacing: 0.07em;
   color: #edf2ff;
+  white-space: nowrap;
+}
+
+.cardholder {
+  overflow: hidden;
+  font-size: 4.4cqi;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .mastercard {
