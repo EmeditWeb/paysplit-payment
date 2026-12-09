@@ -7,3 +7,10 @@
   --font-arimo: var(--font-arimo-face), Arial, sans-serif;
   --font-poppins: var(--font-poppins-face), ui-sans-serif, sans-serif;
 }
+
+/* A landscape phone can be wider than the tablet breakpoint. */
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 500px) {
+  .paysplit-landing-artwork {
+    display: none;
+  }
+}

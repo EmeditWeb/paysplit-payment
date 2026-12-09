@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { formatMoney, formatPercent, type Money } from "./format";
+import { ScrollReveal } from "./scroll-reveal";
 
 export function Card({
   title,
@@ -12,13 +13,13 @@ export function Card({
   actions?: ReactNode;
 }) {
   return (
-    <section className="min-w-0 rounded-[20px] border border-border bg-surface p-5">
+    <ScrollReveal className="min-w-0 rounded-[20px] border border-border bg-surface p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="min-w-0 text-base font-semibold break-words text-charcoal">{title}</h2>
         {actions}
       </div>
       {children}
-    </section>
+    </ScrollReveal>
   );
 }
 
@@ -32,7 +33,10 @@ export type MetricCardProps = {
 
 export function MetricCard({ label, money, detail, basisPoints, onView }: MetricCardProps) {
   return (
-    <article className="relative flex min-h-[168px] min-w-0 flex-col justify-between gap-2 rounded-[20px] bg-linear-to-br from-gray-50 to-primary-50 p-5">
+    <ScrollReveal
+      as="article"
+      className="relative flex min-h-[168px] min-w-0 flex-col justify-between gap-2 rounded-[20px] bg-linear-to-br from-gray-50 to-primary-50 p-5"
+    >
       <h3 className={`text-base break-words ${onView ? "pr-10" : ""}`}>{label}</h3>
       {onView ? (
         <button
@@ -51,7 +55,7 @@ export function MetricCard({ label, money, detail, basisPoints, onView }: Metric
           {basisPoints !== undefined ? <span>{formatPercent(basisPoints)}</span> : null}
         </div>
       ) : null}
-    </article>
+    </ScrollReveal>
   );
 }
 
