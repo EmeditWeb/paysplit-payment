@@ -229,7 +229,7 @@ export function TransactionsScreen({
       }}
       actions={
         <Button onClick={onExport} {...gate}>
-          Export Statement CSV
+          Export Statement
         </Button>
       }
     >
@@ -266,7 +266,7 @@ export function ReceiptScreen({
       title="Transactions"
       actions={
         <Button onClick={onExport} {...gate}>
-          Export Statement CSV
+          Export Statement
         </Button>
       }
     >

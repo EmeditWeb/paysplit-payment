@@ -1,4 +1,4 @@
-import { type Db, eq, inArray, members } from "@paysplit/db";
+import { type Db, eq, inArray, members, sql } from "@paysplit/db";
 import { postgresError } from "./kyc-store.js";
 import type { AccountStore } from "./services.js";
 
@@ -30,6 +30,19 @@ export function createAccountStore(db: Db): AccountStore {
         if (postgresError(err) === "23505") return false;
         throw err;
       }
+    },
+
+    async setNotificationPreferences(memberId, patch) {
+      // Merged by the database, so two switches flipped at once are both kept.
+      const [row] = await db
+        .update(members)
+        .set({
+          notificationPreferences: sql`${members.notificationPreferences} || ${JSON.stringify(patch)}::jsonb`,
+          updatedAt: new Date(),
+        })
+        .where(eq(members.id, memberId))
+        .returning({ preferences: members.notificationPreferences });
+      return row?.preferences;
     },
 
     async takenUsernames(usernames) {

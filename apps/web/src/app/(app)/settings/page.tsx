@@ -1,4 +1,4 @@
-import { tierFor } from "@paysplit/contracts";
+import { notificationPreferencesFrom, tierFor } from "@paysplit/contracts";
 import type { Metadata } from "next";
 import {
   loadKyc,
@@ -36,6 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
       <LiveSettings
         member={member}
         username={me?.username ?? ""}
+        notifications={notificationPreferencesFrom(me?.notifications)}
         account={salaryAccountFor(member, kyc)}
         salarySource={split?.setup.salarySource ?? null}
         wallets={split?.wallets.map(toWallet) ?? []}

@@ -7,7 +7,6 @@ type ProfileIdentity = {
   username?: string | undefined;
   usernameSuggestions?: string[];
   onSignOut?: () => void | Promise<void>;
-  onManageSecurity?: () => void;
 };
 
 const ProfileIdentityContext = createContext<ProfileIdentity>({});

@@ -7,10 +7,20 @@ import {
 import type { Notification } from "@paysplit/db";
 import type { PayIn } from "@paysplit/domain";
 import type { Logger } from "./logger.js";
-import { NotEnoughMoney, type Services, type SplitPartRow, type TransactionRow } from "./services.js";
+import {
+  type ClerkMember,
+  NotEnoughMoney,
+  type Services,
+  type SplitPartRow,
+  type TransactionRow,
+} from "./services.js";
 
 const ngn = (kobo: bigint) => ({ amountMinor: Number(kobo), currency: "NGN" as const });
 const pageSize = 20;
+/** Keeps one statement to a size that is quick to make. */
+const statementLimit = 2_000;
+/** Midnight in Nigeria, which keeps one time all year. `plus` counts days on from it. */
+const lagosDay = (day: string, plus = 0) => new Date(Date.parse(`${day}T00:00:00+01:00`) + plus * 86_400_000);
 /** Enough to try everything out, and it keeps one person from filling the provider's test account. */
 export const testSalariesPerDay = 10;
 
@@ -28,18 +38,21 @@ const part = (p: SplitPartRow, ofKobo: bigint) => ({
 });
 const total = (parts: SplitPartRow[]) => parts.reduce((sum, p) => sum + p.amountKobo, 0n);
 
+const describe = (t: TransactionRow) => ({
+  reference: `PS-${t.id.slice(0, 8).toUpperCase()}`,
+  reason:
+    t.status === "failed"
+      ? "The bank transfer didn't go through. The money is back in your salary account."
+      : null,
+});
 const transactionView = (t: TransactionRow): TransactionView => ({
   id: t.id,
-  reference: `PS-${t.id.slice(0, 8).toUpperCase()}`,
+  ...describe(t),
   type: t.type,
   title: t.title,
   category: t.category,
   money: ngn(t.amountKobo),
   status: t.status,
-  reason:
-    t.status === "failed"
-      ? "The bank transfer didn't go through. The money is back in your salary account."
-      : null,
   createdAt: t.createdAt.toISOString(),
 });
 const notificationView = (n: Notification): NotificationView => ({
@@ -127,6 +140,19 @@ export function createMoney(
       }
     }
     return open.length;
+  }
+
+  async function owner(member: ClerkMember) {
+    const [{ accountId }, { account }] = await Promise.all([
+      s.accounts.ensure(member),
+      s.kyc.state(member.id),
+    ]);
+    return {
+      name: `${member.firstName} ${member.lastName}`.trim(),
+      accountId,
+      account,
+      testMode: s.testAccount !== null,
+    };
   }
 
   return {
@@ -239,6 +265,8 @@ export function createMoney(
         type?: TransactionRow["type"] | undefined;
         destinationId?: string | undefined;
         search?: string | undefined;
+        from?: string | undefined;
+        to?: string | undefined;
         cursor?: string | undefined;
       },
     ) {
@@ -261,6 +289,8 @@ export function createMoney(
         ...(q.type ? { type: q.type } : {}),
         ...(q.destinationId ? { destinationId: q.destinationId } : {}),
         ...(q.search ? { search: q.search } : {}),
+        ...(q.from ? { since: lagosDay(q.from) } : {}),
+        ...(q.to ? { before: lagosDay(q.to, 1) } : {}),
       });
       return {
         data: rows.map(transactionView),
@@ -272,6 +302,33 @@ export function createMoney(
       const { rows } = await s.money.transactions(memberId, { id, limit: 1, cursor: null });
       if (!rows[0]) throw new AppError("NOT_FOUND");
       return transactionView(rows[0]);
+    },
+
+    async receipt(member: ClerkMember, id: string) {
+      const { rows } = await s.money.transactions(member.id, { id, limit: 1, cursor: null });
+      if (!rows[0]) throw new AppError("NOT_FOUND");
+      // Loaded when needed: no other request has to wait for the PDF library.
+      const { receiptPdf } = await import("./pdf/documents.js");
+      return receiptPdf(await owner(member), { ...rows[0], ...describe(rows[0]) });
+    },
+
+    async statement(member: ClerkMember, { from, to }: { from: string; to: string }) {
+      const { openingKobo, rows } = await s.money.statement(member.id, {
+        since: lagosDay(from),
+        before: lagosDay(to, 1),
+        limit: statementLimit + 1,
+      });
+      if (rows.length > statementLimit)
+        throw new AppError("VALIDATION_FAILED", {
+          details: [{ field: "from", message: "Too much happened in that time. Choose fewer days." }],
+        });
+      const { statementPdf } = await import("./pdf/documents.js");
+      return statementPdf(await owner(member), {
+        from: lagosDay(from),
+        to: lagosDay(to),
+        openingKobo,
+        movements: rows.map((row) => ({ ...row, ...describe(row) })),
+      });
     },
 
     notifications: async (memberId: string) => (await s.money.notifications(memberId)).map(notificationView),

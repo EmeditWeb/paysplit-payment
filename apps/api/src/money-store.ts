@@ -1,3 +1,4 @@
+import { notificationPreferencesFrom } from "@paysplit/contracts";
 import {
   and,
   asc,
@@ -55,11 +56,20 @@ async function lockBalance(tx: Tx, key: string): Promise<bigint> {
   return row ? displayBalance(key, row.netDebitKobo) : 0n;
 }
 
-const notify = (
+async function notify(
   tx: Tx | Db,
   memberId: string,
   n: { kind: "salary" | "transfer" | "failed" | "account"; title: string; body: string },
-) => tx.insert(notifications).values({ memberId, ...n });
+) {
+  if (n.kind === "salary" || n.kind === "transfer") {
+    const [member] = await tx
+      .select({ preferences: members.notificationPreferences })
+      .from(members)
+      .where(eq(members.id, memberId));
+    if (!notificationPreferencesFrom(member?.preferences).salary) return;
+  }
+  await tx.insert(notifications).values({ memberId, ...n });
+}
 
 const latestPayment = async (tx: Tx | Db, memberId: string) => {
   const [row] = await tx
@@ -193,6 +203,48 @@ const splitMessage = (p: SplitPlan) => {
     skipped ? ` ${skipped} skipped because there wasn't enough.` : ""
   }`;
 };
+
+/** Everything that came into or left a member's salary account, one row each, as the member sees it. */
+const movements = (memberId: string) => sql`
+  select p.id, 'salary' as type, coalesce(p.sender_name, 'Salary') as title, 'Salary' as category,
+    p.amount_kobo as amount, 'successful' as status, p.created_at, 0 as seq,
+    null::uuid as destination_id
+  from salary_payments p where p.member_id = ${memberId}
+  union all
+  select i.id, case when i.wallet_id is null then 'beneficiary' else 'wallet' end,
+    coalesce(w.name, b.name), coalesce(w.category, b.category), -i.amount_kobo, i.status,
+    i.created_at, 1, coalesce(i.wallet_id, i.beneficiary_id)
+  from split_items i join split_runs r on r.id = i.run_id
+    left join wallets w on w.id = i.wallet_id left join beneficiaries b on b.id = i.beneficiary_id
+  where r.member_id = ${memberId} and i.status <> 'skipped'
+  union all
+  select e.id, 'wallet', 'From ' || w.name, w.category, l.amount_kobo, 'successful', e.created_at, 2, w.id
+  from journal_entries e join postings l on l.entry_id = e.id and l.amount_kobo > 0
+    join wallets w on l.account_key = 'wallet:' || w.id
+  where e.member_id = ${memberId} and e.kind = 'wallet_to_salary'`;
+type MovementRow = {
+  id: string;
+  type: TransactionRow["type"];
+  title: string;
+  category: string;
+  amount: string;
+  status: string;
+  at: string;
+  seq: number;
+};
+const toTransactionRow = (r: MovementRow): TransactionRow => ({
+  id: r.id,
+  type: r.type,
+  title: r.title,
+  category: r.category,
+  amountKobo: BigInt(r.amount),
+  status: ["queued", "in_flight"].includes(r.status)
+    ? "pending"
+    : ["failed", "reversed"].includes(r.status)
+      ? "failed"
+      : "successful",
+  createdAt: new Date(r.at),
+});
 
 /** The salary ledger. Each method is one transaction: either all of a movement is written, or none of it. */
 export function createMoneyStore(db: Db): MoneyStore {
@@ -465,33 +517,9 @@ export function createMoneyStore(db: Db): MoneyStore {
 
     async transactions(memberId, q) {
       const [at, seq, id] = q.cursor ?? [];
-      const { rows } = await db.execute<{
-        id: string;
-        type: TransactionRow["type"];
-        title: string;
-        category: string;
-        amount: string;
-        status: string;
-        at: string;
-        seq: number;
-      }>(sql`
+      const { rows } = await db.execute<MovementRow>(sql`
         select id, type, title, category, amount::text, status, created_at::text as at, seq from (
-          select p.id, 'salary' as type, coalesce(p.sender_name, 'Salary') as title, 'Salary' as category,
-            p.amount_kobo as amount, 'successful' as status, p.created_at, 0 as seq,
-            null::uuid as destination_id
-          from salary_payments p where p.member_id = ${memberId}
-          union all
-          select i.id, case when i.wallet_id is null then 'beneficiary' else 'wallet' end,
-            coalesce(w.name, b.name), coalesce(w.category, b.category), -i.amount_kobo, i.status,
-            i.created_at, 1, coalesce(i.wallet_id, i.beneficiary_id)
-          from split_items i join split_runs r on r.id = i.run_id
-            left join wallets w on w.id = i.wallet_id left join beneficiaries b on b.id = i.beneficiary_id
-          where r.member_id = ${memberId} and i.status <> 'skipped'
-          union all
-          select e.id, 'wallet', 'From ' || w.name, w.category, l.amount_kobo, 'successful', e.created_at, 2, w.id
-          from journal_entries e join postings l on l.entry_id = e.id and l.amount_kobo > 0
-            join wallets w on l.account_key = 'wallet:' || w.id
-          where e.member_id = ${memberId} and e.kind = 'wallet_to_salary'
+          ${movements(memberId)}
         ) t
         where ${q.id ? sql`id = ${q.id}` : sql`true`}
           and ${q.type ? sql`type = ${q.type}` : sql`true`}
@@ -501,26 +529,32 @@ export function createMoneyStore(db: Db): MoneyStore {
               ? sql`strpos(lower(title || ' ' || category || ' ps-' || left(id::text, 8)), lower(${q.search})) > 0`
               : sql`true`
           }
+          and ${q.since ? sql`created_at >= ${q.since.toISOString()}::timestamptz` : sql`true`}
+          and ${q.before ? sql`created_at < ${q.before.toISOString()}::timestamptz` : sql`true`}
           and ${at ? sql`(created_at, seq, id) < (${at}::timestamptz, ${seq}::int, ${id}::uuid)` : sql`true`}
         order by created_at desc, seq desc, id desc limit ${q.limit + 1}`);
       const page = rows.slice(0, q.limit);
       const last = page.at(-1);
       return {
-        rows: page.map((r) => ({
-          id: r.id,
-          type: r.type,
-          title: r.title,
-          category: r.category,
-          amountKobo: BigInt(r.amount),
-          status: ["queued", "in_flight"].includes(r.status)
-            ? "pending"
-            : ["failed", "reversed"].includes(r.status)
-              ? "failed"
-              : "successful",
-          createdAt: new Date(r.at),
-        })),
+        rows: page.map(toTransactionRow),
         next: rows.length > q.limit && last ? [last.at, String(last.seq), last.id] : null,
       };
+    },
+
+    async statement(memberId, { since, before, limit }) {
+      const start = sql`${since.toISOString()}::timestamptz`;
+      const [opening, { rows }] = await Promise.all([
+        // A payout leaves the account as soon as it is queued, and comes back if it fails.
+        db.execute<{ kobo: string }>(sql`
+          select coalesce(sum(amount) filter (where status not in ('failed', 'reversed')), 0)::text as kobo
+          from (${movements(memberId)}) t where created_at < ${start}`),
+        db.execute<MovementRow>(sql`
+          select id, type, title, category, amount::text, status, created_at::text as at, seq
+          from (${movements(memberId)}) t
+          where created_at >= ${start} and created_at < ${before.toISOString()}::timestamptz
+          order by created_at, seq, id limit ${limit}`),
+      ]);
+      return { openingKobo: BigInt(opening.rows[0]?.kobo ?? 0), rows: rows.map(toTransactionRow) };
     },
 
     async notify(memberId, n) {

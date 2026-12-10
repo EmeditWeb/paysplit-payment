@@ -15,7 +15,7 @@ export function ProfileSession({
   suggestions: string[];
   children: ReactNode;
 }) {
-  const { signOut, openUserProfile } = useClerk();
+  const { signOut } = useClerk();
   return (
     <ProfileIdentityProvider
       value={{
@@ -23,7 +23,6 @@ export function ProfileSession({
         username,
         usernameSuggestions: suggestions,
         onSignOut: () => signOut({ redirectUrl: "/sign-in" }),
-        onManageSecurity: () => openUserProfile(),
       }}
     >
       {children}

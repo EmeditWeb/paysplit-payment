@@ -7,6 +7,9 @@ import {
   ErrorBody,
   Me,
   MemberSummary,
+  NotificationPreferences,
+  NotificationPreferencesPatch,
+  notificationPreferencesFrom,
   onboardingFrom,
   roleFrom,
   UsernameInput,
@@ -58,6 +61,25 @@ const putUsername = createRoute({
       401: "Missing or invalid session token",
       409: "Someone else has that username",
     }),
+  },
+});
+
+const patchPreferences = createRoute({
+  method: "patch",
+  path: "/me/notification-preferences",
+  tags: ["Me"],
+  summary: "Choose which notifications to get",
+  description: "Send only the switches to change. A failed transfer is always shown.",
+  security,
+  request: {
+    body: { required: true, content: { "application/json": { schema: NotificationPreferencesPatch } } },
+  },
+  responses: {
+    200: {
+      description: "Every switch",
+      content: { "application/json": { schema: NotificationPreferences } },
+    },
+    ...errors({ 400: "Unknown switch", 401: "Missing or invalid session token" }),
   },
 });
 
@@ -166,7 +188,7 @@ export function meRoutes(services: Services | undefined) {
       const userId = c.get("userId");
       const [member, avatar] = await Promise.all([s.getMember(userId), s.avatars.find(userId)]);
       if (!member) throw new AppError("UNAUTHENTICATED");
-      const { accountId, username } = await s.accounts.ensure(member);
+      const { accountId, username, notificationPreferences } = await s.accounts.ensure(member);
       return c.json(
         {
           id: member.id,
@@ -178,6 +200,7 @@ export function meRoutes(services: Services | undefined) {
           role: roleFrom(member.publicMetadata),
           onboarding: onboardingFrom(member.publicMetadata),
           avatar: avatar ? toAvatar(avatar) : null,
+          notifications: notificationPreferencesFrom(notificationPreferences),
         },
         200,
       );
@@ -193,6 +216,14 @@ export function meRoutes(services: Services | undefined) {
         throw new AppError("CONFLICT", { message, details: [{ field: "username", message }] });
       }
       return c.json({ username }, 200);
+    })
+    .openapi(patchPreferences, async (c) => {
+      const s = services as Services;
+      const member = await s.getMember(c.get("userId"));
+      if (!member) throw new AppError("UNAUTHENTICATED");
+      await s.accounts.ensure(member);
+      const saved = await s.accounts.setNotificationPreferences(member.id, c.req.valid("json"));
+      return c.json(notificationPreferencesFrom(saved), 200);
     })
     .openapi(getUsernameSuggestions, async (c) => {
       const s = services as Services;

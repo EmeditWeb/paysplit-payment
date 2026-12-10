@@ -129,7 +129,7 @@ and reload the page's data. Messages carry no data. No `refetchInterval` anywher
 | KYC                   | **Dojah** sandbox (BVN/NIN lookup + liveness)                                                         | adapter behind `VerificationProvider`                                                                                 |
 | Payments              | **Flutterwave** test mode (permanent virtual accounts, transfers, bank resolve, webhooks)             | adapter behind `PaymentProvider`                                                                                      |
 | Email                 | **Resend** + React Email                                                                              |                                                                                                                       |
-| PDFs                  | `@react-pdf/renderer` (receipts, statements)                                                          | CSV is plain                                                                                                          |
+| PDFs                  | `pdfkit` (receipts, statements)                                                                       | CSV is plain                                                                                                          |
 | Rate limiting         | **Upstash Redis** + `@upstash/ratelimit`                                                              | auth + sensitive endpoints                                                                                            |
 | Errors / logs         | **Sentry** free, `pino` structured logs (PII redaction)                                               | `/health` + `/ready`                                                                                                  |
 | Tests                 | Vitest (+ fast-check property tests), Supertest-style API tests on a Neon test branch, Playwright E2E |                                                                                                                       |
@@ -171,6 +171,15 @@ those screens as each milestone lands. "Figma screens" in the milestones below m
   had a test pay-in only in the admin app.
 - Brought forward from M5: the bell, the transaction list with search and paging, receipts on screen, and the dashboard
   figures. Without them there was no way to see that money had moved. PDF and email receipts stay in M5.
+- M5, done: PDF receipts, PDF and CSV statements for a chosen period, and notification choices that stay saved. PDFs use
+  pdfkit instead of `@react-pdf/renderer`: it is smaller and does not bring React into the API. Emails wait for the Resend key.
+- M5, saved but not acted on yet: the email, push, SMS and security switches. Only salary and split updates change what the
+  member sees today. Failed transfers are always shown.
+- Signing out a device or changing a password asks the member to confirm it's them, in our own window. Clerk requires this
+  ten minutes after the last check.
+- Planned (asked for on 2026-12-10): 2FA with an authenticator app, and signing in with a fingerprint or face (passkeys). Clerk does the checking, our own
+  screens replace its window. Until those screens are ready the two menu items say "coming soon". Clerk's free plan allows
+  both only with development keys; real users would need its paid plan.
 - Added: a 9-digit account ID for every member and a username they choose (asked for on 2026-12-10). Staff can look a member
   up by account ID through the API (`GET /v1/members/{accountId}`); the admin screen for it comes in M6.
   New members are offered free usernames. Wanted later: finding another member, and sending them money, by username.

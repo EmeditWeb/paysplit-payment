@@ -1,4 +1,4 @@
-import type { OnboardingStage } from "@paysplit/contracts";
+import type { NotificationPreferencesPatch, OnboardingStage } from "@paysplit/contracts";
 import type {
   Beneficiary,
   FileRecord,
@@ -93,6 +93,8 @@ export type AccountStore = {
   ensure(member: ClerkMember): Promise<Member>;
   /** false when someone else has the name. */
   setUsername(memberId: string, username: string): Promise<boolean>;
+  /** Changes only the switches given, and returns them all as stored. */
+  setNotificationPreferences(memberId: string, patch: NotificationPreferencesPatch): Promise<unknown>;
   /** Which of these usernames someone already has. */
   takenUsernames(usernames: string[]): Promise<string[]>;
   findByAccountId(accountId: string): Promise<Member | null>;
@@ -261,8 +263,15 @@ export type MoneyStore = {
       type?: TransactionRow["type"];
       destinationId?: string;
       search?: string;
+      since?: Date;
+      before?: Date;
     },
   ): Promise<{ rows: TransactionRow[]; next: [string, string, string] | null }>;
+  /** Money in and out of the salary account between two times, oldest first, and its balance before them. */
+  statement(
+    memberId: string,
+    period: { since: Date; before: Date; limit: number },
+  ): Promise<{ openingKobo: bigint; rows: TransactionRow[] }>;
   notify(memberId: string, n: Pick<Notification, "kind" | "title" | "body">): Promise<void>;
   notifications(memberId: string): Promise<Notification[]>;
   markRead(memberId: string, id: string): Promise<void>;

@@ -45,6 +45,27 @@ export const UsernameInput = z.object({
     .refine((name) => !reservedNames.includes(name), "That username isn't available."),
 });
 
+const notificationSwitches = {
+  /** Salary and split updates. A failed transfer is always shown, whatever this says. */
+  salary: z.boolean(),
+  security: z.boolean(),
+  email: z.boolean(),
+  push: z.boolean(),
+  sms: z.boolean(),
+};
+export const NotificationPreferences = z.object(notificationSwitches);
+export type NotificationPreferences = z.infer<typeof NotificationPreferences>;
+/** Only the switches being changed. */
+export const NotificationPreferencesPatch = z.strictObject(notificationSwitches).partial();
+export type NotificationPreferencesPatch = z.infer<typeof NotificationPreferencesPatch>;
+
+/** What is stored, with defaults for anything the member never touched. */
+export function notificationPreferencesFrom(stored: unknown): NotificationPreferences {
+  const defaults = { salary: true, security: true, email: false, push: true, sms: false };
+  const saved = NotificationPreferences.partial().safeParse(stored);
+  return { ...defaults, ...(saved.success ? saved.data : {}) };
+}
+
 /** Usernames nobody has, built from the member's name. */
 export const UsernameSuggestions = z.object({ data: z.array(z.string()) });
 
@@ -59,6 +80,7 @@ export const Me = z.object({
   role: z.enum(roles),
   onboarding: z.enum(onboardingStages),
   avatar: Avatar.nullable(),
+  notifications: NotificationPreferences,
 });
 export type Me = z.infer<typeof Me>;
 

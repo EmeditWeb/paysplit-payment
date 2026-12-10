@@ -28,7 +28,7 @@ function ProfileMenuRows({
           <button
             type="button"
             onClick={action}
-            className={`flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left text-[15px] font-medium hover:bg-gray-50 ${danger ? "text-danger" : "text-charcoal"} ${focus}`}
+            className={`flex min-h-[clamp(3rem,6.6dvh,4.25rem)] w-full items-center gap-3 px-3 py-2 text-left text-[15px] font-medium hover:bg-gray-50 ${danger ? "text-danger" : "text-charcoal"} ${focus}`}
           >
             <ProfileMenuIcon name={icon} danger={danger} />
             {label}
@@ -70,7 +70,7 @@ export function MobileSettingsMenu({
   const { accountId, username } = useProfileIdentity();
   const [copied, setCopied] = useState(false);
   return (
-    <div className="grid gap-4 md:hidden">
+    <div className="grid gap-[clamp(1rem,2.4dvh,1.75rem)] md:hidden">
       <div className="grid rounded-[20px] border border-border bg-surface px-3 py-1.5">
         <button
           type="button"

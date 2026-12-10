@@ -46,6 +46,7 @@ describe("GET /v1/me", () => {
       role: "customer",
       onboarding: "setup",
       avatar: null,
+      notifications: { salary: true, security: true, email: false, push: true, sms: false },
     });
   });
 
@@ -98,6 +99,26 @@ describe("account IDs and usernames", () => {
     const next = await suggestions();
     expect(next).toHaveLength(4);
     expect(next).not.toContain("adaokafor");
+  });
+
+  it("keeps notification choices, changing only the ones sent", async () => {
+    const choosePrefs = (body: unknown) =>
+      app.request("/v1/me/notification-preferences", {
+        method: "PATCH",
+        headers: { ...auth, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    expect((await choosePrefs({ email: true })).status).toBe(200);
+    await choosePrefs({ salary: false });
+    expect((await me()).notifications).toEqual({
+      salary: false,
+      security: true,
+      email: true,
+      push: true,
+      sms: false,
+    });
+    for (const bad of [{ whatsapp: true }, { email: "yes" }, []])
+      expect((await choosePrefs(bad)).status).toBe(400);
   });
 
   it("lets staff find a member by account ID, and nobody else", async () => {

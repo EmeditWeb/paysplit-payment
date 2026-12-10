@@ -54,6 +54,6 @@ Status: ✅ installed and in use · 🟡 chosen, arrives in a later milestone
 | iconsax-react                         | ui                    | The Figma icon set                            | 🟡 not used yet |
 | ably                                  | api, web, admin       | Realtime                                      | 🟡 M4           |
 | resend, @react-email/components       | api                   | Email                                         | 🟡 M5           |
-| @react-pdf/renderer                   | api                   | Receipts and statements                       | 🟡 M5           |
+| pdfkit                                | api                   | PDF receipts and statements                   | ✅              |
 | @sentry/nextjs, @sentry/node          | all                   | Errors                                        | 🟡 M7           |
 | @playwright/test                      | e2e                   | End-to-end tests                              | 🟡 M7           |

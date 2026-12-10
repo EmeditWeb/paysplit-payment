@@ -55,6 +55,8 @@ describe("who gets in", () => {
     ["GET", "/money/summary"],
     ["GET", "/transactions"],
     ["GET", `/transactions/${crypto.randomUUID()}`],
+    ["GET", `/transactions/${crypto.randomUUID()}/receipt`],
+    ["GET", "/statements?from=2026-12-01&to=2026-12-10"],
     ["POST", "/split-runs"],
     ["POST", "/wallet-moves"],
     ["POST", "/test-salaries"],
@@ -238,6 +240,40 @@ describe("the member's own actions", () => {
   it("refuses a page cursor it didn't make", async () => {
     const bad = Buffer.from("2026-01-01'; drop table x|0|1").toString("base64url");
     expect((await call("GET", `/transactions?cursor=${bad}`)).status).toBe(400);
+  });
+
+  it("makes a receipt and a statement as PDFs that nothing may cache", async () => {
+    const id = crypto.randomUUID();
+    const row = { id, type: "salary" as const, title: "Talent Nation", category: "Salary" };
+    fake.money.rows.push({ ...row, amountKobo: 100n, status: "successful", createdAt: new Date() });
+    for (const path of [`/transactions/${id}/receipt`, "/statements?from=2026-12-01&to=2026-12-10"]) {
+      const res = await call("GET", path);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Content-Type")).toBe("application/pdf");
+      expect(res.headers.get("Cache-Control")).toContain("no-store");
+      expect(
+        Buffer.from(await res.arrayBuffer())
+          .subarray(0, 5)
+          .toString(),
+      ).toBe("%PDF-");
+    }
+    expect((await call("GET", `/transactions/${crypto.randomUUID()}/receipt`)).status).toBe(404);
+    // Whole days in Nigeria, the last one included.
+    expect(fake.money.periods[0]).toMatchObject({
+      since: new Date("2026-11-30T23:00:00Z"),
+      before: new Date("2026-12-10T23:00:00Z"),
+    });
+  });
+
+  it.each([
+    "",
+    "?from=2026-12-01",
+    "?from=2026-12-10&to=2026-12-01",
+    "?from=2024-01-01&to=2026-01-01",
+    "?from=2026-02-30&to=2026-03-01",
+    "?from=yesterday&to=today",
+  ])("refuses a statement for %j", async (query) => {
+    expect((await call("GET", `/statements${query}`)).status).toBe(400);
   });
 
   it("setup changes show in the bell and can be read", async () => {

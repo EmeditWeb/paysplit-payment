@@ -1,8 +1,9 @@
 "use client";
 
 import { useAuth, useClerk, useSession, useUser } from "@clerk/nextjs";
+import { isClerkAPIResponseError } from "@clerk/nextjs/errors";
 import type { SessionWithActivitiesResource } from "@clerk/nextjs/types";
-import type { KycState, SetupState } from "@paysplit/contracts";
+import type { KycState, NotificationPreferences, SetupState } from "@paysplit/contracts";
 import type { CursorPage, Money } from "@paysplit/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,41 +18,16 @@ import type { FormValues } from "@/screens/shared";
 import type { Member } from "./account";
 import { ApiError } from "./api";
 import { type CameraHandle, LiveCamera } from "./camera";
+import { useConfirmIdentity } from "./confirm-identity";
 import { kycApi, type LivenessChallenge } from "./kyc-api";
-import { exportAll, TestSalary } from "./money-actions";
+import { TestSalary } from "./money-actions";
 import { useNotice } from "./notice";
 import { uploadPhoto } from "./photo";
-import { moneyApi, saveUsername, splitApi } from "./split-api";
+import { moneyApi, savePreferences, saveUsername, splitApi } from "./split-api";
 import { toTransaction } from "./split-data";
+import { useStatement } from "./statement";
 
 const zero = { amountMinor: 0, currency: "NGN" } as const;
-
-/** A name starting with = + - or @ would run as a formula when the file is opened in a spreadsheet. */
-const asText = (value: string) => (/^[=+\-@\t\r]/.test(value) ? `'${value}` : value);
-
-function exportCsv(rows: readonly Transaction[]) {
-  const cells = [
-    ["Reference", "Destination", "Category", "Date", "Status", "Amount minor", "Currency"],
-    ...rows.map((row) => [
-      row.reference,
-      asText(row.destination),
-      row.category,
-      row.createdAt,
-      row.status,
-      String(row.money.amountMinor),
-      row.money.currency,
-    ]),
-  ];
-  const csv = cells
-    .map((row) => row.map((value) => `"${value.replaceAll('"', '""')}"`).join(","))
-    .join("\r\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "paysplit-transactions.csv";
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 export function LiveDashboard({
   data,
@@ -63,23 +39,33 @@ export function LiveDashboard({
 }) {
   const { signOut } = useClerk();
   const { getToken } = useAuth();
+  const [statement, exportStatement] = useStatement();
   return (
-    <DashboardScreen
-      data={data}
-      accountAction={testSalary ? <TestSalary suggested={testSalary} /> : null}
-      onReadNotification={(id) =>
-        void getToken()
-          .then((token) => moneyApi.readNotification(token, id))
-          .catch(() => undefined)
-      }
-      onExport={() => exportCsv(data.transactions.data)}
-      onSignOut={() => signOut({ redirectUrl: "/sign-in" })}
-    />
+    <>
+      <DashboardScreen
+        data={data}
+        accountAction={testSalary ? <TestSalary suggested={testSalary} /> : null}
+        onReadNotification={(id) =>
+          void getToken()
+            .then((token) => moneyApi.readNotification(token, id))
+            .catch(() => undefined)
+        }
+        onExport={exportStatement}
+        onSignOut={() => signOut({ redirectUrl: "/sign-in" })}
+      />
+      {statement}
+    </>
   );
 }
 
 export function LiveAnalytics({ data }: { data: DashboardData }) {
-  return <AnalyticsScreen data={data} onExport={() => exportCsv(data.transactions.data)} />;
+  const [statement, exportStatement] = useStatement();
+  return (
+    <>
+      <AnalyticsScreen data={data} onExport={exportStatement} />
+      {statement}
+    </>
+  );
 }
 
 type Rows = CursorPage<Transaction>;
@@ -87,6 +73,7 @@ type Rows = CursorPage<Transaction>;
 export function LiveTransactions({ initial }: { initial: Rows }) {
   const { getToken } = useAuth();
   const [notice, show] = useNotice();
+  const [statement, exportStatement] = useStatement();
   const [filter, setFilter] = useState<LedgerFilter>("all");
   const [search, setSearch] = useState("");
   // null shows the first page the server sent, which is also what a refresh updates.
@@ -130,7 +117,7 @@ export function LiveTransactions({ initial }: { initial: Rows }) {
     <>
       <TransactionsScreen
         transactions={rows}
-        onExport={() => void exportAll(rows, fetchPage).then(exportCsv).catch(failed)}
+        onExport={exportStatement}
         filter={filter}
         search={search}
         onFilterChange={setFilter}
@@ -141,6 +128,7 @@ export function LiveTransactions({ initial }: { initial: Rows }) {
             .catch(failed)
         }
       />
+      {statement}
       {notice}
     </>
   );
@@ -148,14 +136,29 @@ export function LiveTransactions({ initial }: { initial: Rows }) {
 
 export function LiveReceipt({ transaction, transactions }: { transaction: Transaction; transactions: Rows }) {
   const router = useRouter();
+  const { getToken } = useAuth();
+  const [notice, show] = useNotice();
   return (
-    <ReceiptScreen
-      transactions={transactions}
-      transaction={transaction}
-      open
-      onClose={() => router.push("/transactions")}
-      onExport={() => exportCsv([transaction])}
-    />
+    <>
+      <ReceiptScreen
+        transactions={transactions}
+        transaction={transaction}
+        open
+        onClose={() => router.push("/transactions")}
+        onExport={() =>
+          void getToken()
+            .then((token) => moneyApi.receipt(token, transaction))
+            .then(() => show({ tone: "success", title: "Receipt downloaded" }))
+            .catch((error) =>
+              show({
+                tone: "danger",
+                title: error instanceof Error ? error.message : "Something went wrong.",
+              }),
+            )
+        }
+      />
+      {notice}
+    </>
   );
 }
 
@@ -315,6 +318,7 @@ function toDevice(session: SessionWithActivitiesResource, currentId: string | un
 export function LiveSettings({
   member,
   username,
+  notifications,
   account,
   salarySource,
   wallets,
@@ -323,6 +327,7 @@ export function LiveSettings({
 }: {
   member: Member;
   username: string;
+  notifications: NotificationPreferences;
   account: Account;
   salarySource: SetupState["salarySource"];
   wallets: Wallet[];
@@ -336,15 +341,12 @@ export function LiveSettings({
   const { session } = useSession();
   const [tab, setTab] = useState(initial);
   const [openAccount, setOpenAccount] = useState(false);
-  const [preferences, setPreferences] = useState<Record<string, boolean>>({
-    salary: true,
-    security: true,
-    email: false,
-  });
+  const [preferences, setPreferences] = useState(notifications);
   const [sessions, setSessions] = useState<SessionWithActivitiesResource[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>();
   const [submitting, setSubmitting] = useState(false);
   const [notice, show] = useNotice();
+  const [confirmIdentity, guard] = useConfirmIdentity();
 
   const loadSessions = useCallback(async () => {
     if (user) setSessions(await user.getSessions());
@@ -359,6 +361,17 @@ export function LiveSettings({
     payday: salarySource?.payday ?? null,
     monthlySalary: salarySource?.monthlySalary ?? zero,
   };
+
+  /** Shows the change at once, and puts the switch back if it couldn't be saved. */
+  async function choose(key: string, checked: boolean) {
+    setPreferences((now) => ({ ...now, [key]: checked }));
+    try {
+      await savePreferences(await getToken(), { [key]: checked });
+    } catch (error) {
+      setPreferences((now) => ({ ...now, [key]: !checked }));
+      show({ tone: "danger", title: error instanceof Error ? error.message : "Something went wrong." });
+    }
+  }
 
   async function save(values: FormValues) {
     if (!user) return;
@@ -378,10 +391,12 @@ export function LiveSettings({
         show({ tone: "success", title: "Salary details saved" });
         router.refresh();
       } else if (tab === "security") {
-        await user.updatePassword({
-          currentPassword: text(values, "currentPassword"),
-          newPassword: text(values, "newPassword"),
-        });
+        await guard(() =>
+          user.updatePassword({
+            currentPassword: text(values, "currentPassword"),
+            newPassword: text(values, "newPassword"),
+          }),
+        );
         show({ tone: "success", title: "Password updated" });
       } else {
         const chosen = text(values, "username");
@@ -433,18 +448,29 @@ export function LiveSettings({
         tab={tab}
         onTabChange={setTab}
         onRevoke={async (id) => {
-          await sessions.find((item) => item.id === id)?.revoke();
+          const device = sessions.find((item) => item.id === id);
+          if (device)
+            await guard(() => device.revoke()).catch((error) => {
+              throw new Error(
+                isClerkAPIResponseError(error)
+                  ? describe(error).message
+                  : error instanceof Error
+                    ? error.message
+                    : "Something went wrong.",
+              );
+            });
           await loadSessions();
           show({ tone: "success", title: "Device signed out" });
         }}
         preferences={preferences}
-        onPreferenceChange={(key, checked) => setPreferences({ ...preferences, [key]: checked })}
+        onPreferenceChange={(key, checked) => void choose(key, checked)}
         openAccount={openAccount}
         onAccountChange={setOpenAccount}
         onSubmit={save}
         submitting={submitting}
         {...(errors ? { errors } : {})}
       />
+      {confirmIdentity}
       {notice}
     </>
   );

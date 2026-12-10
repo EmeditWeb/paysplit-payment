@@ -7,6 +7,7 @@ import {
   MoneySummary,
   NotificationView,
   RealtimeAccess,
+  StatementQuery,
   TestSalaryInput,
   TestSalaryResult,
   TransactionQuery,
@@ -24,6 +25,16 @@ const security = [{ bearer: [] }];
 const ok = <T extends z.ZodType>(description: string, schema: T) => ({
   description,
   content: { "application/json": { schema } },
+});
+const pdf = (description: string) => ({
+  description,
+  content: { "application/pdf": { schema: z.string().openapi({ format: "binary" }) } },
+});
+/** Holds a member's finances, so nothing on the way may keep a copy. */
+const pdfHeaders = (name: string) => ({
+  "Content-Type": "application/pdf",
+  "Content-Disposition": `attachment; filename="${name}.pdf"`,
+  "Cache-Control": "private, no-store",
 });
 const problem = (description: string) => ok(description, ErrorBody);
 const json = <T extends z.ZodType>(schema: T) => ({
@@ -64,6 +75,26 @@ const routes = {
       404: problem("No such transaction"),
       ...guarded,
     },
+  }),
+  receipt: createRoute({
+    method: "get",
+    path: "/transactions/{id}/receipt",
+    tags,
+    summary: "One transaction as a PDF",
+    security,
+    request: byId,
+    responses: { 200: pdf("The receipt"), 404: problem("No such transaction"), ...guarded },
+  }),
+  statement: createRoute({
+    method: "get",
+    path: "/statements",
+    tags,
+    summary: "A salary account statement as a PDF",
+    description:
+      "Covers whole days in Nigerian time, at most a year. Opening and closing balances include payouts still on their way.",
+    security,
+    request: { query: StatementQuery },
+    responses: { 200: pdf("The statement"), 400: problem("Invalid period"), ...guarded },
   }),
   runNow: createRoute({
     method: "post",
@@ -144,6 +175,7 @@ export function moneyRoutes(services: Services | undefined, logger: Logger) {
   for (const path of [
     "/money",
     "/transactions",
+    "/statements",
     "/split-runs",
     "/wallet-moves",
     "/test-salaries",
@@ -169,6 +201,21 @@ export function moneyRoutes(services: Services | undefined, logger: Logger) {
       .openapi(routes.transaction, async (c) =>
         c.json(await money().transaction(c.get("userId"), c.req.valid("param").id), 200),
       )
+      .openapi(routes.receipt, async (c) => {
+        const { id } = c.req.valid("param");
+        const file = await money().receipt(c.get("member"), id);
+        return c.body(new Uint8Array(file), 200, pdfHeaders(`paysplit-receipt-${id.slice(0, 8)}`));
+      })
+      .openapi(routes.statement, async (c) => {
+        const period = c.req.valid("query");
+        await money().reconcile(overdueMs, c.get("userId"));
+        const file = await money().statement(c.get("member"), period);
+        return c.body(
+          new Uint8Array(file),
+          200,
+          pdfHeaders(`paysplit-statement-${period.from}-to-${period.to}`),
+        );
+      })
       .openapi(routes.runNow, async (c) => {
         await money().runNow(c.get("userId"));
         return c.json(await money().summary(c.get("userId")), 200);

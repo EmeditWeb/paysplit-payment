@@ -1,6 +1,7 @@
 import { beneficiaries, createDb, type Db, eq, ledgerAccounts, members, sql } from "@paysplit/db";
 import { accounts, displayBalance } from "@paysplit/domain";
 import { describe, expect, it } from "vitest";
+import { createAccountStore } from "./account-store.js";
 import { createLogger } from "./logger.js";
 import { createMoney } from "./money.js";
 import { createMoneyStore } from "./money-store.js";
@@ -147,6 +148,25 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
       expect((await money.transactions(a, { search: "talent" })).data).toHaveLength(1);
       expect((await money.transactions(a, { search: "%" })).data).toHaveLength(0);
 
+      // A statement ends on the balance the ledger holds, whichever days it starts from.
+      const hour = 3_600_000;
+      const [since, before, later] = [-1, 1, 2].map((h) => new Date(Date.now() + h * hour)) as [
+        Date,
+        Date,
+        Date,
+      ];
+      const now = await store.statement(a, { since, before, limit: 10 });
+      expect(now.openingKobo).toBe(0n);
+      expect(now.rows.map((r) => r.title)[0]).toBe("Talent Nation");
+      expect(now.rows.reduce((sum, r) => sum + r.amountKobo, 0n)).toBe(naira(50_000));
+      expect(await store.statement(a, { since: before, before: later, limit: 10 })).toEqual({
+        openingKobo: naira(50_000),
+        rows: [],
+      });
+      expect(await store.statement(b, { since, before, limit: 10 })).toEqual({ openingKobo: 0n, rows: [] });
+      expect((await store.transactions(a, { limit: 10, cursor: null, since: before })).rows).toEqual([]);
+      expect((await store.transactions(a, { limit: 10, cursor: null, before })).rows).toHaveLength(3);
+
       // Another member sees none of it.
       expect((await money.transactions(b, {})).data).toEqual([]);
       await expect(money.transaction(b, ids[0] as string)).rejects.toMatchObject({ code: "NOT_FOUND" });
@@ -176,6 +196,24 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
       expect(await balance(accounts.wallet(wallet.id))).toBe(naira(20_000));
       await expect(money.runNow(a)).rejects.toMatchObject({ code: "CONFLICT" });
       expect(await balance(accounts.salary(a))).toBe(naira(50_000));
+    }, "0690000001");
+  });
+
+  it("leaves out salary and split news when the member turned it off, but never a failure", async () => {
+    await rolledBack(async ({ a, money }, tx) => {
+      const people = createAccountStore(tx);
+      await people.setNotificationPreferences(a, { salary: false });
+      await people.setNotificationPreferences(a, { email: true });
+      const [row] = await tx.select().from(members).where(eq(members.id, a));
+      expect(row?.notificationPreferences).toEqual({ salary: false, email: true });
+      await money.receive(pay(a));
+      expect((await money.notifications(a)).map((n) => n.kind)).toEqual(["failed"]);
+      // The failed payout is back, so a statement counts only the salary and the wallet.
+      const store = createMoneyStore(tx);
+      const hour = 3_600_000;
+      const after = new Date(Date.now() + hour);
+      const { openingKobo } = await store.statement(a, { since: after, before: after, limit: 1 });
+      expect(openingKobo).toBe((await store.summary(a)).balanceKobo);
     }, "0690000001");
   });
 

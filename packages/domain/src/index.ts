@@ -5,4 +5,5 @@ export * from "./ledger.js";
 export * from "./payday.js";
 export * from "./payments.js";
 export * from "./split.js";
+export * from "./statement.js";
 export * from "./status.js";

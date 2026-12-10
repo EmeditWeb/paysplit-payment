@@ -21,7 +21,21 @@ export const TransactionView = z.object({
 });
 export type TransactionView = z.infer<typeof TransactionView>;
 
+/** A calendar day in Nigeria, such as 2026-12-10. */
+const Day = z.iso.date("Choose a date.");
+
+/** The days a statement covers, both included. */
+export const StatementQuery = z
+  .object({ from: Day, to: Day })
+  .refine((q) => q.from <= q.to, { path: ["to"], message: "The end date is before the start date." })
+  .refine((q) => Date.parse(q.to) - Date.parse(q.from) <= 366 * 86_400_000, {
+    path: ["from"],
+    message: "Choose a year or less.",
+  });
+
 export const TransactionQuery = z.object({
+  from: Day.optional(),
+  to: Day.optional(),
   type: z.enum(transactionTypes).optional(),
   /** Only money to or from this wallet or beneficiary. */
   destinationId: z.uuid().optional(),

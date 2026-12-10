@@ -73,7 +73,7 @@ export type SettingsProps = FormContract &
     devices: CursorPage<Device>;
     tab: SettingsTab;
     onTabChange: (tab: SettingsTab) => void;
-    onRevoke: (id: string) => void;
+    onRevoke: (id: string) => void | Promise<void>;
     onPreferenceChange: (key: string, checked: boolean) => void;
     preferences: Record<string, boolean>;
     openAccount: boolean;
@@ -175,8 +175,10 @@ export function SettingsScreen({
       } else if (action === "logout") await identity.onSignOut?.();
       else if (action && typeof action === "object") await onRevoke(action.id);
       setAction(null);
-    } catch {
-      setActionError("The request could not be completed. Try again.");
+    } catch (error) {
+      setActionError(
+        (error instanceof Error && error.message) || "The request could not be completed. Try again.",
+      );
     } finally {
       setActionBusy(false);
     }
@@ -234,9 +236,7 @@ export function SettingsScreen({
               onSelect={selectMobile}
               onLogout={() => openAction("logout")}
               onDelete={() => openAction("delete")}
-              onSecurity={() =>
-                identity.onManageSecurity ? identity.onManageSecurity() : openAction("security")
-              }
+              onSecurity={() => openAction("security")}
             />
           ) : null}
           <div
@@ -463,7 +463,7 @@ export function SettingsScreen({
                             </p>
                           </div>
                           {!device.current ? (
-                            <Button variant="outline" onClick={() => onRevoke(device.id)}>
+                            <Button variant="outline" onClick={() => openAction(device)}>
                               Revoke access
                             </Button>
                           ) : null}
@@ -563,7 +563,7 @@ export function SettingsScreen({
                 : action === "logout-all"
                   ? "This signs you out on this device and removes all other active sessions."
                   : action === "security"
-                    ? "Sign in to manage security on this account."
+                    ? "2 Factor Authentication and Biometrics are coming soon."
                     : typeof action === "object" && action
                       ? `Sign out ${action.name}?`
                       : "Sign out of PaySplit on this device?"}

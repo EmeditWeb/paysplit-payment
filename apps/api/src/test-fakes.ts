@@ -22,6 +22,7 @@ import {
   type OpenPayout,
   RuleHasHistory,
   type Services,
+  type TransactionRow,
   type WalletWithBalance,
 } from "./services.js";
 
@@ -92,6 +93,8 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
     published: [] as string[],
     broken: [] as string[],
     walletKobo: 0n,
+    rows: [] as TransactionRow[],
+    periods: [] as { since: Date; before: Date }[],
   };
   const users: Record<string, { firstName: string; lastName: string }> = {
     user_1: { firstName: "Ada", lastName: "Okafor" },
@@ -117,6 +120,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
           id,
           accountId: String(100_000_001 + members.size),
           username: null,
+          notificationPreferences: {},
           email,
           firstName,
           lastName,
@@ -138,6 +142,12 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
         const row = members.get(memberId);
         if (row) members.set(memberId, { ...row, username });
         return true;
+      },
+      setNotificationPreferences: async (memberId, patch) => {
+        const row = members.get(memberId);
+        const saved = { ...(row?.notificationPreferences as object), ...patch };
+        if (row) members.set(memberId, { ...row, notificationPreferences: saved });
+        return saved;
       },
       takenUsernames: async (usernames) =>
         [...members.values()].flatMap((m) =>
@@ -255,7 +265,11 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
           runNow: [],
         };
       },
-      transactions: async () => ({ rows: [], next: null }),
+      transactions: async (_, q) => ({ rows: money.rows.filter((r) => !q.id || r.id === q.id), next: null }),
+      statement: async (_, period) => {
+        money.periods.push(period);
+        return { openingKobo: 0n, rows: money.rows };
+      },
       notify: async (memberId, n) => {
         money.notifications.push({
           ...n,

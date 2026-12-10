@@ -1,6 +1,8 @@
 import type {
   BeneficiaryView,
   MoneySummary,
+  NotificationPreferences,
+  NotificationPreferencesPatch,
   RealtimeAccess,
   ResolvedAccount,
   SetupState,
@@ -10,7 +12,7 @@ import type {
   WalletView,
 } from "@paysplit/contracts";
 import type { Money } from "@paysplit/ui";
-import { call, json } from "./api";
+import { call, download, json } from "./api";
 
 type Token = string | null;
 export type WalletDraft = { name: string; category: string; target: Money | null; accent: string };
@@ -34,7 +36,18 @@ const save = <T>(token: Token, path: string, body: unknown, id?: string) =>
 export const saveUsername = (token: Token, username: string) =>
   call<{ username: string }>(token, "/v1/me/username", json("PUT", { username }));
 
+export const savePreferences = (token: Token, patch: NotificationPreferencesPatch) =>
+  call<NotificationPreferences>(token, "/v1/me/notification-preferences", json("PATCH", patch));
+
 export const moneyApi = {
+  receipt: (token: Token, transaction: { id: string; reference: string }) =>
+    download(
+      token,
+      `/v1/transactions/${transaction.id}/receipt`,
+      `paysplit-receipt-${transaction.reference}.pdf`,
+    ),
+  statement: (token: Token, from: string, to: string) =>
+    download(token, `/v1/statements?from=${from}&to=${to}`, `paysplit-statement-${from}-to-${to}.pdf`),
   testSalary: (token: Token, money: Money) =>
     call<TestSalaryResult>(token, "/v1/test-salaries", json("POST", { money })),
   runNow: (token: Token) => call<MoneySummary>(token, "/v1/split-runs", { method: "POST" }),

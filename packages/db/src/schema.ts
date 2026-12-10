@@ -63,6 +63,8 @@ export const members = pgTable(
       .default(sql`(100000000 + floor(random() * 900000000))::bigint::text`),
     /** Chosen by the member, always lowercase. */
     username: text("username"),
+    /** Only the choices the member changed; the rest use the defaults in contracts. */
+    notificationPreferences: jsonb("notification_preferences").notNull().default({}),
     email: text("email").notNull(),
     firstName: text("first_name").notNull(),
     lastName: text("last_name").notNull(),
