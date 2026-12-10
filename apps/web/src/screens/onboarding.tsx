@@ -3,6 +3,7 @@
 import { Button, KycStepper, Modal, SetupStepper, StatusBadge } from "@paysplit/ui";
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { useCompletionSound } from "./completion-sound";
 import {
   bankFields,
   DestinationForm,
@@ -100,6 +101,7 @@ export function KycScreen({
   const form = { onSubmit, submitting, ...(errors ? { errors } : {}) };
   const region = stage === "nigeria" || stage === "international";
   const liveness = stage === "liveness" || stage === "approved";
+  useCompletionSound(stage === "approved");
   return (
     <WebFrame
       active="/dashboard"
@@ -279,6 +281,7 @@ export function SetupScreen({
     stage === "complete" ? 4 : stage === "rule" ? 3 : stage === "recipient" ? 2 : stage === "wallet" ? 1 : 0;
   const form = { onSubmit, submitting, ...(errors ? { errors } : {}) };
   const payment = stage === "bank" || stage === "card";
+  useCompletionSound(stage === "complete" || (payment && state.status === "success"));
   return (
     <>
       {background}

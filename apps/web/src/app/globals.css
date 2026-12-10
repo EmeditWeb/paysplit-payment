@@ -121,7 +121,7 @@
   }
 
   .paysplit-app-main {
-    padding-block-end: calc(7rem + env(safe-area-inset-bottom));
+    padding-block-end: calc(5.25rem + env(safe-area-inset-bottom));
   }
 
   .paysplit-mobile-home {
@@ -301,8 +301,9 @@
 @media (max-width: 47.999rem) {
   .paysplit-mobile-account-setup {
     inset: auto 0 0;
-    height: calc(100dvh - 2.875rem);
+    height: auto;
     max-height: calc(100dvh - 2.875rem);
+    border-radius: 1.5rem 1.5rem 0 0;
     background: var(--color-canvas);
   }
 
@@ -319,6 +320,18 @@
   .paysplit-mobile-account-setup > .paysplit-dialog-heading button {
     z-index: 1;
     top: 0;
+    right: .75rem;
+  }
+
+  .paysplit-mobile-account-setup > .paysplit-dialog-heading button img {
+    width: 20px;
+    height: 20px;
+  }
+
+  .paysplit-account-setup-flow > :is(a, button) {
+    min-height: 3rem;
+    height: auto;
+    font-size: .875rem;
   }
 
   .paysplit-account-setup-hero,
@@ -336,6 +349,27 @@
     pointer-events: none;
     content: "";
     background: url("/app-design/onboarding-rays.svg") center top -18.5rem / 56.875rem auto no-repeat;
+  }
+
+  .paysplit-account-setup-hero {
+    --setup-ring-size: clamp(4.75rem, 23vw, 6rem);
+    --setup-rays-size: calc(var(--setup-ring-size) * 7.71186);
+  }
+
+  .paysplit-setup-ring {
+    width: var(--setup-ring-size);
+    height: var(--setup-ring-size);
+  }
+
+  .paysplit-account-setup-hero::before {
+    background-size: var(--setup-rays-size) auto;
+    background-position: center calc((var(--setup-ring-size) - var(--setup-rays-size)) / 2);
+    mask-image: radial-gradient(ellipse 64% 88% at 50% calc(var(--setup-ring-size) / 2), black, transparent);
+    opacity: .5;
+  }
+
+  :root[data-paysplit-theme="dark"]:not(:has([data-paysplit-fixed-theme])) .paysplit-account-setup-hero::before {
+    opacity: .28;
   }
 
   .paysplit-success-sheet::before {
@@ -421,5 +455,53 @@
   @keyframes paysplit-celebration-badge {
     from { opacity: 0; scale: .72; }
     to { opacity: 1; scale: 1; }
+  }
+}
+
+@media (max-width: 47.999rem) and (max-height: 680px) {
+  .paysplit-mobile-account-setup {
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .paysplit-mobile-account-setup > .paysplit-dialog-heading {
+    min-height: 2.75rem;
+  }
+
+  .paysplit-mobile-account-setup > .paysplit-dialog-heading + div {
+    padding-block-end: .875rem;
+  }
+
+  .paysplit-account-setup-flow,
+  .paysplit-account-setup-flow ol {
+    gap: .5rem;
+  }
+
+  .paysplit-account-setup-hero {
+    --setup-ring-size: clamp(3.5rem, 12dvh, 4.5rem);
+    gap: .375rem;
+  }
+
+  .paysplit-account-setup-flow li {
+    grid-template-columns: 4.125rem minmax(0, 1fr);
+    align-items: center;
+    gap: .5rem;
+    padding-block: .4375rem;
+  }
+
+  .paysplit-account-setup-flow li > div:first-child {
+    display: grid;
+    justify-items: start;
+    gap: .125rem;
+  }
+}
+
+@media (max-width: 47.999rem) and (max-height: 440px) and (orientation: landscape) {
+  .paysplit-account-setup-flow {
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    align-items: center;
+  }
+
+  .paysplit-account-setup-flow > :is(a, button) {
+    grid-column: 1 / -1;
   }
 }

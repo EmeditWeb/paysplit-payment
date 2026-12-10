@@ -16,7 +16,7 @@ export function MobileSetupSteps({
   completed: 1 | 2 | 3;
 }) {
   return (
-    <ol className="grid list-none gap-3" aria-label="Account setup steps">
+    <ol className="grid list-none gap-2.5" aria-label="Account setup steps">
       {steps.slice(welcome ? 1 : 0).map(({ label, detail }, index) => {
         const step = welcome ? index + 1 : index;
         const done = !welcome && step < completed;
@@ -25,23 +25,23 @@ export function MobileSetupSteps({
           <li
             key={label}
             aria-current={current ? "step" : undefined}
-            className="grid min-h-[108px] gap-2 rounded-[20px] border border-border bg-surface p-3"
+            className="grid gap-1.5 rounded-2xl border border-border bg-surface px-3 py-2.5"
           >
             <div className="flex items-center justify-between gap-2">
               <span
-                className={`inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium ${current ? "bg-primary-500 text-on-primary" : "bg-gray-50 text-gray-700"}`}
+                className={`inline-flex min-h-6 items-center gap-1 rounded-full px-2 text-[11px] font-medium ${current ? "bg-primary-500 text-on-primary" : "bg-gray-50 text-gray-700"}`}
               >
                 <span aria-hidden="true">{done ? "✓" : "•"}</span> Step {index + 1}
               </span>
               {done ? (
-                <span className="rounded-full bg-success-bg px-2.5 py-1 text-xs font-medium text-success">
+                <span className="rounded-full bg-success-bg px-2 py-1 text-[11px] font-medium text-success">
                   Done
                 </span>
               ) : null}
             </div>
             <div>
-              <p className="font-semibold">{label}</p>
-              <p className="mt-1 text-sm text-field-hint">
+              <p className="text-sm leading-5 font-semibold">{label}</p>
+              <p className="mt-0.5 text-[13px] leading-[18px] text-field-hint">
                 {welcome ? (index === 0 ? "Biometric liveness" : "Income, wallets and rules") : detail}
               </p>
             </div>
@@ -67,9 +67,18 @@ export function MobileSetupFlow({
 }) {
   const state = progress[stage];
   return (
-    <section className="grid gap-5 md:hidden" aria-label="Account setup progress">
-      <div className="paysplit-account-setup-hero grid justify-items-center gap-4 text-center">
-        <svg viewBox="0 0 118 118" width="118" height="118" aria-hidden="true" className="overflow-visible">
+    <section
+      className="paysplit-account-setup-flow grid gap-3.5 md:hidden"
+      aria-label="Account setup progress"
+    >
+      <div className="paysplit-account-setup-hero grid justify-items-center gap-2.5 text-center">
+        <svg
+          viewBox="0 0 118 118"
+          width="118"
+          height="118"
+          aria-hidden="true"
+          className="paysplit-setup-ring"
+        >
           <circle
             cx="59"
             cy="59"
@@ -104,8 +113,8 @@ export function MobileSetupFlow({
         </svg>
         <span className="sr-only">{formatPercent(state.basisPoints)} complete</span>
         <div>
-          <h2 className="text-xl font-semibold">Complete Account Setup</h2>
-          <p className="mx-auto mt-1 max-w-[329px] text-sm text-field-hint">
+          <h2 className="text-lg leading-6 font-semibold">Complete Account Setup</h2>
+          <p className="mx-auto mt-1 max-w-[300px] text-[13px] leading-[18px] text-field-hint">
             {stage === "verified"
               ? "Your account setup is complete."
               : "Verify your account to unlock splitting and get a dedicated account number."}

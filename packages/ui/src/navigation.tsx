@@ -158,20 +158,20 @@ export function MobileNavigation({ active, fixed = true }: { active?: Navigation
   return (
     <nav
       aria-label="Main navigation"
-      className={`mx-auto grid max-w-[358px] grid-cols-4 gap-0.5 rounded-[40px] border border-border bg-gray-50 p-[7px] shadow-sm ${fixed ? "fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 w-[calc(100%-2rem)] md:hidden" : "w-[calc(100%-1rem)]"}`}
+      className={`mx-auto grid max-w-[358px] grid-cols-4 gap-0.5 rounded-[28px] border border-border bg-gray-50 p-1.5 shadow-sm ${fixed ? "fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 w-[calc(100%-2rem)] md:hidden" : "w-[calc(100%-1rem)]"}`}
     >
       {links.map(({ key, href, mobile, icon }) => (
         <Link
           key={key}
           href={href}
           aria-current={active === key ? "page" : undefined}
-          className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-2 px-0.5 rounded-[40px] text-center text-xs leading-4 ${focusClass} ${active === key ? "bg-surface font-semibold text-primary-700" : "text-gray-700 hover:bg-surface"}`}
+          className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-[22px] px-0.5 text-center text-[11px] leading-3.5 ${focusClass} ${active === key ? "bg-surface font-semibold text-primary-700" : "text-gray-700 hover:bg-surface"}`}
         >
           <Image
             src={`/foundations/${icon}${active === key ? "-active" : ""}.svg`}
             alt=""
-            width={24}
-            height={24}
+            width={20}
+            height={20}
             unoptimized
           />
           {mobile}

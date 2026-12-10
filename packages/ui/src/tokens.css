@@ -67,6 +67,15 @@ html {
   background: var(--color-canvas);
 }
 
+html:has(.paysplit-dialog:modal),
+body:has(.paysplit-dialog:modal) {
+  overflow: hidden;
+}
+
+.paysplit-dialog {
+  overscroll-behavior-y: contain;
+}
+
 /* Keep the page scrollable by touch, wheel, and keyboard. */
 html, .paysplit-dialog {
   scrollbar-width: none;

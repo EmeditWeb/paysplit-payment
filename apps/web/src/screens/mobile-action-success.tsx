@@ -4,10 +4,12 @@ import { Button } from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { useCompletionSound } from "./completion-sound";
 import { focus } from "./shared";
 
 export function MobileActionSuccess({ title, description }: { title: string; description: string }) {
   const [visible, setVisible] = useState(true);
+  useCompletionSound(visible);
   if (!visible) return null;
   return (
     <div className="fixed inset-0 z-50 grid items-end bg-black/50 md:hidden">

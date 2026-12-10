@@ -4,6 +4,7 @@ import { Button, Input, Modal } from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { useCompletionSound } from "./completion-sound";
 import LandingScreen from "./landing";
 import { MobileSetupSteps } from "./mobile-setup-flow";
 import {
@@ -163,6 +164,7 @@ export function AuthScreen({
   ...state
 }: AuthScreenProps) {
   const screen = screens[flow];
+  useCompletionSound(flow === "welcome" && state.status !== "error" && state.status !== "loading");
   const isEntryForm = flow === "sign-in" || flow === "sign-up";
   return (
     <div
