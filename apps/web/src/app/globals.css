@@ -505,3 +505,31 @@
     grid-column: 1 / -1;
   }
 }
+
+@media (max-width: 47.999rem) {
+  .paysplit-profile-screen .paysplit-app-frame > header:nth-child(2) {
+    background: transparent;
+    border-bottom: 0;
+  }
+
+  .paysplit-profile-screen .paysplit-app-frame > main {
+    padding-top: 1.5rem;
+  }
+
+  .paysplit-profile-account-dialog[open] > .paysplit-dialog-heading {
+    background: transparent;
+  }
+
+  .paysplit-profile-account-dialog[open] > .paysplit-dialog-heading + div {
+    padding-top: 1rem;
+  }
+
+  .paysplit-mobile-profile-form form input, .paysplit-mobile-profile-form form button[type="submit"] {
+    min-height: 3.125rem;
+    height: 3.125rem;
+  }
+
+  .paysplit-mobile-profile-form input[readonly] {
+    color: var(--color-field-label);
+  }
+}

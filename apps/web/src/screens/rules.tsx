@@ -77,31 +77,23 @@ export function RulesScreen({
       key: "name",
       label: "Rule Name",
       primary: true,
-      render: ({ name, destination }) => (
-        <>
-          <p>{name}</p>
-          <p className="text-xs font-normal text-gray-700">{destination}</p>
-        </>
+      render: ({ name, status }) => (
+        <div className="grid gap-1">
+          <span>{name}</span>
+          <StatusBadge tone={status === "active" ? "success" : "neutral"}>
+            {status === "active" ? "Active" : "Paused"}
+          </StatusBadge>
+        </div>
       ),
     },
-    { key: "condition", label: "Condition", render: ({ condition }) => condition },
+    { key: "destination", label: "Destination", render: ({ destination }) => destination },
     {
       key: "method",
       label: "Method",
       render: ({ allocation }) =>
         "money" in allocation ? formatMoney(allocation.money) : formatPercent(allocation.basisPoints),
     },
-    { key: "mode", label: "Mode", render: ({ mode }) => mode },
     { key: "allocated", label: "Allocated This Month", render: ({ allocated }) => formatMoney(allocated) },
-    {
-      key: "status",
-      label: "Status",
-      render: ({ status }) => (
-        <StatusBadge tone={status === "active" ? "success" : "neutral"}>
-          {status === "active" ? "Active" : "Paused"}
-        </StatusBadge>
-      ),
-    },
     {
       key: "action",
       label: "Action",
@@ -111,6 +103,7 @@ export function RulesScreen({
         </Button>
       ),
     },
+    { key: "createdAt", label: "Date Created", render: ({ createdAt }) => formatDate(createdAt) },
   ];
   return (
     <WebFrame

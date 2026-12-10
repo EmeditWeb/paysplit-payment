@@ -148,7 +148,21 @@ function ReviewScreen({
       ? { ...fixture, onboarding: "kyc" as const }
       : variant === "onboarding-setup"
         ? { ...fixture, onboarding: "setup" as const }
-        : fixture;
+        : variant === "before-deposit"
+          ? {
+              ...fixture,
+              balance: asMoney(0),
+              allocated: asMoney(0),
+              walletBalance: asMoney(0),
+              remaining: asMoney(0),
+              nextSplitAt: null,
+              cashFlow: [],
+              parts: [],
+              transactions: page([]),
+              wallets: page([]),
+              changeBasisPoints: 0,
+            }
+          : fixture;
 
   if (screen === "auth") {
     return (

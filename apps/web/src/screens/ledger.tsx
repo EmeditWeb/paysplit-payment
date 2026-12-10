@@ -33,19 +33,12 @@ const types = [
   { key: "beneficiary", label: "Beneficiary" },
 ] as const;
 export type LedgerFilter = (typeof types)[number]["key"];
+const transactionTime = new Intl.DateTimeFormat("en-NG", {
+  timeZone: "Africa/Lagos",
+  hour: "numeric",
+  minute: "2-digit",
+});
 const columns: TableColumn<Transaction>[] = [
-  {
-    key: "reference",
-    label: "Reference",
-    render: ({ id, reference }) => (
-      <Link
-        href={`/transactions/${id}`}
-        className={`inline-flex min-h-11 items-center text-primary-700 ${focus}`}
-      >
-        {reference}
-      </Link>
-    ),
-  },
   { key: "destination", label: "Destination", render: ({ destination }) => destination },
   {
     key: "category",
@@ -55,7 +48,12 @@ const columns: TableColumn<Transaction>[] = [
   {
     key: "createdAt",
     label: "Date",
-    render: ({ createdAt }) => <time dateTime={createdAt}>{formatDate(createdAt)}</time>,
+    render: ({ createdAt }) => (
+      <time dateTime={createdAt}>
+        <span className="block">{formatDate(createdAt)}</span>
+        <span className="block text-xs text-field-hint">{transactionTime.format(new Date(createdAt))}</span>
+      </time>
+    ),
   },
   {
     key: "status",
@@ -70,6 +68,18 @@ const columns: TableColumn<Transaction>[] = [
     key: "amount",
     label: "Amount",
     render: ({ money }) => <span className="font-medium tabular-nums">{formatMoney(money)}</span>,
+  },
+  {
+    key: "reference",
+    label: "Reference",
+    render: ({ id, reference }) => (
+      <Link
+        href={`/transactions/${id}`}
+        className={`inline-flex min-h-11 items-center text-primary-700 ${focus}`}
+      >
+        {reference}
+      </Link>
+    ),
   },
 ];
 export type LedgerProps = {
