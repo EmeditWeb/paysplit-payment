@@ -120,7 +120,7 @@ Each milestone ends with tests passing, a code audit, fixes, and an update to th
 | M2  | Onboarding and KYC: profile, BVN/NIN + liveness, eligibility guard, salary account            | ✅       |
 | M3  | Destinations and rules: setup checklist, wallets, beneficiaries, split rules, test card       | ✅       |
 | M4  | Pay-in to payout: webhooks, auto split, Run Now, transfers, retries, reconciliation, realtime | 🟡       |
-| M5  | Visibility: dashboard, analytics, history, receipts, statements, notifications, devices       | ⬜       |
+| M5  | Visibility: dashboard, analytics, history, receipts, statements, notifications, devices       | 🟡       |
 | M6  | Admin dashboard                                                                               | ⬜       |
 | M7  | Hardening: security review, accessibility, error states, end-to-end tests, docs               | ⬜       |
 | M8  | Mobile app (Flutter) on the same API                                                          | ⬜ later |

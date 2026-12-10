@@ -18,6 +18,7 @@ import Link from "next/link";
 import { createContext, type FormEvent, Fragment, type ReactNode, useContext, useId } from "react";
 import { DayField } from "./day-field";
 import { MobileAppHeader, MobileAppNavigation, type MobileFrameOptions } from "./mobile-app-frame";
+import { NotificationBell } from "./notification-bell";
 import { ScreenLoading } from "./screen-loading";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -115,6 +116,7 @@ export function WebFrame({
   hero,
   onProfile,
   onNotifications,
+  unread = 0,
   onSearch,
   mobile,
 }: {
@@ -126,6 +128,8 @@ export function WebFrame({
   hero?: ReactNode;
   onProfile?: () => void;
   onNotifications?: () => void;
+  /** Notifications waiting, shown on the bell. */
+  unread?: number;
   onSearch?: () => void;
   mobile?: MobileFrameOptions;
 }) {
@@ -170,9 +174,13 @@ export function WebFrame({
               </Link>
             )}
             {onNotifications ? (
-              <button className={utility} onClick={onNotifications} type="button" aria-label="Notifications">
-                <Image src="/foundations/bell.svg" alt="" width={20} height={20} unoptimized />
-              </button>
+              <NotificationBell
+                unread={unread}
+                icon="/foundations/bell.svg"
+                size={20}
+                className={utility}
+                onClick={onNotifications}
+              />
             ) : null}
             <ThemeToggle />
             {onProfile ? (
@@ -196,6 +204,7 @@ export function WebFrame({
         actions={actions}
         onProfile={onProfile}
         onNotifications={onNotifications}
+        unread={unread}
       />
       <main
         className={`mx-auto max-w-[1600px] px-4 pt-2.5 md:pt-0 md:pb-12 xl:px-9 ${mobile?.hideNavigation ? "pb-6" : "paysplit-app-main"}`}

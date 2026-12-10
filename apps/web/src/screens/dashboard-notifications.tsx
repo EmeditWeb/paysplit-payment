@@ -23,22 +23,21 @@ export function DashboardNotifications({
   notifications,
   referenceDate,
   onRead,
+  onReadAll,
 }: {
   notifications: readonly NotificationView[];
   referenceDate: string;
-  onRead?: ((id: string) => void) | undefined;
+  onRead: (id: string) => void;
+  onReadAll: () => void;
 }) {
   const today = new Date(referenceDate);
   const yesterday = new Date(today.getTime() - 86_400_000);
   const todayKey = dayKey.format(today);
   const yesterdayKey = dayKey.format(yesterday);
   const [filter, setFilter] = useState<(typeof filters)[number]["key"]>("all");
-  const [read, setRead] = useState<ReadonlySet<string>>(
-    () => new Set(notifications.filter((n) => n.read).map((n) => n.id)),
-  );
   const groups = new Map<string, NotificationView[]>();
   for (const item of notifications) {
-    if (filter !== "all" && read.has(item.id) !== (filter === "read")) continue;
+    if (filter !== "all" && item.read !== (filter === "read")) continue;
     const key = dayKey.format(new Date(item.createdAt));
     const date = key === todayKey ? "Today" : key === yesterdayKey ? "Yesterday" : formatDate(item.createdAt);
     const group = groups.get(date);
@@ -48,7 +47,7 @@ export function DashboardNotifications({
 
   return (
     <div className="grid content-start gap-4">
-      <div className="-mx-4 border-b border-border bg-surface px-4 pb-3 sm:-mx-6 sm:px-6 md:mx-0 md:border-0 md:px-0">
+      <div className="-mx-4 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface px-4 pb-3 sm:-mx-6 sm:px-6 md:mx-0 md:border-0 md:px-0">
         <fieldset aria-label="Notification filters" className="inline-flex rounded-xl bg-gray-100 p-0.5">
           {filters.map(({ key, label }) => (
             <button
@@ -62,6 +61,15 @@ export function DashboardNotifications({
             </button>
           ))}
         </fieldset>
+        {notifications.some((n) => !n.read) ? (
+          <button
+            type="button"
+            onClick={onReadAll}
+            className={`min-h-12 rounded-sm px-2 text-sm font-medium text-primary-700 ${focus}`}
+          >
+            Mark all as read
+          </button>
+        ) : null}
       </div>
       {groups.size ? (
         [...groups].map(([date, items]) => (
@@ -69,7 +77,6 @@ export function DashboardNotifications({
             <h3 className="mb-2 text-base font-semibold">{date}</h3>
             <ul className="grid gap-3">
               {items.map((item) => {
-                const unread = !read.has(item.id);
                 const icon = item.kind === "account" ? "transfer" : item.kind;
                 return (
                   <li key={item.id}>
@@ -77,9 +84,7 @@ export function DashboardNotifications({
                       type="button"
                       className={`grid min-h-[69px] w-full grid-cols-[1.875rem_minmax(0,1fr)_0.5rem] items-center gap-3 rounded-xl bg-surface px-3 py-3 text-left ${focus}`}
                       onClick={() => {
-                        if (read.has(item.id)) return;
-                        setRead(new Set([...read, item.id]));
-                        onRead?.(item.id);
+                        if (!item.read) onRead(item.id);
                       }}
                     >
                       <Image
@@ -95,7 +100,7 @@ export function DashboardNotifications({
                           {item.body}
                         </span>
                       </span>
-                      {unread ? (
+                      {!item.read ? (
                         <span className="mt-1 size-2 rounded-full bg-primary-600">
                           <span className="sr-only">Unread</span>
                         </span>

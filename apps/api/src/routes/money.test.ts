@@ -62,6 +62,7 @@ describe("who gets in", () => {
     ["POST", "/test-salaries"],
     ["GET", "/notifications"],
     ["POST", `/notifications/${crypto.randomUUID()}/read`],
+    ["POST", "/notifications/read"],
     ["GET", "/realtime"],
   ])("%s %s needs a signed-in, verified member", async (method, path) => {
     expect((await call(method, path, undefined, {})).status).toBe(401);
@@ -284,5 +285,17 @@ describe("the member's own actions", () => {
     expect(n).toMatchObject({ kind: "account", title: "Wallet created", read: false });
     expect((await call("POST", `/notifications/${n?.id}/read`)).status).toBe(204);
     expect((await list())[0]?.read).toBe(true);
+  });
+
+  it("marks everything up to the newest one seen as read", async () => {
+    for (const name of ["One", "Two", "Three"])
+      await call("POST", "/wallets", { name, category: "Vacation" });
+    const list = async () =>
+      ((await (await call("GET", "/notifications")).json()) as { data: NotificationView[] }).data;
+    const second = (await list())[1];
+    expect((await call("POST", "/notifications/read", { upTo: second?.id })).status).toBe(204);
+    // The third came in after the member looked.
+    expect((await list()).map((n) => n.read)).toEqual([true, true, false]);
+    expect((await call("POST", "/notifications/read", { upTo: "everything" })).status).toBe(400);
   });
 });

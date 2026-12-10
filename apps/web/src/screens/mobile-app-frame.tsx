@@ -4,6 +4,7 @@ import { Avatar, MobileNavigation } from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
 import { type ReactNode, useRef, useState } from "react";
+import { NotificationBell } from "./notification-bell";
 import { PaySplitCardArtwork } from "./paysplit-card-art";
 
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
@@ -51,6 +52,7 @@ export function MobileAppHeader({
   actions,
   onProfile,
   onNotifications,
+  unread = 0,
   member,
 }: {
   title: string;
@@ -58,6 +60,7 @@ export function MobileAppHeader({
   actions?: ReactNode;
   onProfile?: (() => void) | undefined;
   onNotifications?: (() => void) | undefined;
+  unread?: number | undefined;
   member: { name: string; avatarUrl: string | null };
 }) {
   const home = mobile?.home;
@@ -94,14 +97,13 @@ export function MobileAppHeader({
             </Link>
           )}
           {onNotifications ? (
-            <button
-              type="button"
-              onClick={onNotifications}
+            <NotificationBell
+              unread={unread}
+              icon="/foundations/mobile-bell.svg"
+              size={24}
               className={`${iconTarget} border border-white/20 bg-white/10`}
-              aria-label="Notifications"
-            >
-              <Image src="/foundations/mobile-bell.svg" alt="" width={24} height={24} unoptimized />
-            </button>
+              onClick={onNotifications}
+            />
           ) : null}
         </div>
       </header>

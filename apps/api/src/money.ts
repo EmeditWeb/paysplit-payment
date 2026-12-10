@@ -333,6 +333,7 @@ export function createMoney(
 
     notifications: async (memberId: string) => (await s.money.notifications(memberId)).map(notificationView),
     markRead: (memberId: string, id: string) => s.money.markRead(memberId, id),
+    markReadUpTo: (memberId: string, id: string) => s.money.markReadUpTo(memberId, id),
     realtime: (memberId: string) => s.realtime.access(memberId),
   };
 }

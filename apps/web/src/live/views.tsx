@@ -39,21 +39,31 @@ export function LiveDashboard({
 }) {
   const { signOut } = useClerk();
   const { getToken } = useAuth();
+  const router = useRouter();
+  const [notice, show] = useNotice();
   const [statement, exportStatement] = useStatement();
+  async function saveRead(save: (token: string | null) => Promise<unknown>) {
+    try {
+      await save(await getToken());
+      // So the number is still right after leaving this page and coming back.
+      router.refresh();
+    } catch (err) {
+      show({ tone: "danger", title: "Couldn't mark it as read. Please try again." });
+      throw err;
+    }
+  }
   return (
     <>
       <DashboardScreen
         data={data}
         accountAction={testSalary ? <TestSalary suggested={testSalary} /> : null}
-        onReadNotification={(id) =>
-          void getToken()
-            .then((token) => moneyApi.readNotification(token, id))
-            .catch(() => undefined)
-        }
+        onReadNotification={(id) => saveRead((token) => moneyApi.readNotification(token, id))}
+        onReadAllNotifications={(upTo) => saveRead((token) => moneyApi.readNotifications(token, upTo))}
         onExport={exportStatement}
         onSignOut={() => signOut({ redirectUrl: "/sign-in" })}
       />
       {statement}
+      {notice}
     </>
   );
 }

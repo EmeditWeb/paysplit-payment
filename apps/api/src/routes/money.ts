@@ -6,6 +6,7 @@ import {
   listOf,
   MoneySummary,
   NotificationView,
+  ReadNotificationsInput,
   RealtimeAccess,
   StatementQuery,
   TestSalaryInput,
@@ -158,6 +159,16 @@ const routes = {
     request: byId,
     responses: { 204: { description: "Marked" }, ...guarded },
   }),
+  readUpTo: createRoute({
+    method: "post",
+    path: "/notifications/read",
+    tags: ["Notifications"],
+    summary: "Mark all notifications as read",
+    description: "Marks the given notification and every older one. Newer ones stay unread.",
+    security,
+    request: json(ReadNotificationsInput),
+    responses: { 204: { description: "Marked" }, 400: problem("Invalid id"), ...guarded },
+  }),
   realtime: createRoute({
     method: "get",
     path: "/realtime",
@@ -240,6 +251,10 @@ export function moneyRoutes(services: Services | undefined, logger: Logger) {
       )
       .openapi(routes.read, async (c) => {
         await money().markRead(c.get("userId"), c.req.valid("param").id);
+        return c.body(null, 204);
+      })
+      .openapi(routes.readUpTo, async (c) => {
+        await money().markReadUpTo(c.get("userId"), c.req.valid("json").upTo);
         return c.body(null, 204);
       })
       .openapi(routes.realtime, async (c) => {

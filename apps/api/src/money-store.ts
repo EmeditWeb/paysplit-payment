@@ -577,6 +577,23 @@ export function createMoneyStore(db: Db): MoneyStore {
         .where(and(eq(notifications.memberId, memberId), eq(notifications.id, id)));
     },
 
+    async markReadUpTo(memberId, id) {
+      const newest = db
+        .select({ createdAt: notifications.createdAt })
+        .from(notifications)
+        .where(and(eq(notifications.memberId, memberId), eq(notifications.id, id)));
+      await db
+        .update(notifications)
+        .set({ readAt: new Date() })
+        .where(
+          and(
+            eq(notifications.memberId, memberId),
+            sql`${notifications.readAt} is null`,
+            sql`${notifications.createdAt} <= (${newest})`,
+          ),
+        );
+    },
+
     async recordEvent(event) {
       await db.insert(providerEvents).values(event).onConflictDoNothing();
       const [row] = await db

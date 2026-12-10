@@ -83,6 +83,9 @@ export const NotificationView = z.object({
 });
 export type NotificationView = z.infer<typeof NotificationView>;
 
+/** The newest notification the member could see, so one that arrives meanwhile stays unread. */
+export const ReadNotificationsInput = z.object({ upTo: z.uuid() });
+
 export const TestSalaryInput = z.object({
   /** At most five million naira, so a typo can't fill the demo with nonsense. */
   money: PositiveMoney.refine((m) => m.amountMinor >= 10_000, "Send at least ₦100.").refine(

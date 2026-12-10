@@ -275,6 +275,8 @@ export type MoneyStore = {
   notify(memberId: string, n: Pick<Notification, "kind" | "title" | "body">): Promise<void>;
   notifications(memberId: string): Promise<Notification[]>;
   markRead(memberId: string, id: string): Promise<void>;
+  /** Marks this notification and every older one. */
+  markReadUpTo(memberId: string, id: string): Promise<void>;
   /** Keeps a webhook. "done" when the same one was already dealt with. */
   recordEvent(event: EventKey & { type: string; payload: unknown }): Promise<"new" | "done">;
   finishEvent(event: EventKey): Promise<void>;

@@ -62,7 +62,10 @@ type DashboardProps = ScreenState & {
   data: DashboardData;
   onExport: () => void;
   onSignOut: () => void;
-  onReadNotification?: (id: string) => void;
+  /** Both throw when it could not be saved, and the screen puts the unread mark back. */
+  onReadNotification?: (id: string) => Promise<void>;
+  /** Given the newest notification on the screen. */
+  onReadAllNotifications?: (upTo: string) => Promise<void>;
   /** Shown under the account number: in test mode, a way to pay it a test salary. */
   accountAction?: ReactNode;
   openModal?: "profile" | "notifications" | "signOut" | "onboarding" | null;
@@ -72,6 +75,7 @@ export function DashboardScreen({
   onExport,
   onSignOut,
   onReadNotification,
+  onReadAllNotifications,
   accountAction,
   openModal,
   ...state
@@ -79,6 +83,14 @@ export function DashboardScreen({
   const member = useMember();
   const gate = useGate();
   const [modal, setModal] = useState(openModal ?? null);
+  // Marked here first, so the bell changes at once.
+  const [justRead, setJustRead] = useState<ReadonlySet<string>>(new Set());
+  const notifications = data.notifications.map((n) => (justRead.has(n.id) ? { ...n, read: true } : n));
+  const unread = notifications.filter((n) => !n.read).map((n) => n.id);
+  function markRead(ids: string[], save: Promise<void> | undefined) {
+    setJustRead((now) => new Set([...now, ...ids]));
+    save?.catch(() => setJustRead((now) => new Set([...now].filter((id) => !ids.includes(id)))));
+  }
   return (
     <WebFrame
       active="/dashboard"
@@ -114,6 +126,7 @@ export function DashboardScreen({
       }
       onProfile={() => setModal("profile")}
       onNotifications={() => setModal("notifications")}
+      unread={unread.length}
     >
       <ScreenContent {...state} emptyTitle="No dashboard activity yet">
         <div className="grid gap-4 md:gap-5">
@@ -341,9 +354,13 @@ export function DashboardScreen({
         mobileToolbar
       >
         <DashboardNotifications
-          notifications={data.notifications}
+          notifications={notifications}
           referenceDate={data.createdAt}
-          onRead={onReadNotification}
+          onRead={(id) => markRead([id], onReadNotification?.(id))}
+          onReadAll={() => {
+            const newest = notifications[0];
+            if (newest) markRead(unread, onReadAllNotifications?.(newest.id));
+          }}
         />
       </Modal>
     </WebFrame>

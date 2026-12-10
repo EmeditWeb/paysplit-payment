@@ -283,6 +283,11 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
       markRead: async (memberId, id) => {
         patch(money.notifications, memberId, id, { readAt: new Date() });
       },
+      markReadUpTo: async (memberId, id) => {
+        const own = mine(money.notifications, memberId);
+        const newest = own.findIndex((n) => n.id === id);
+        for (const n of own.slice(0, newest + 1)) n.readAt ??= new Date();
+      },
       recordEvent: async ({ provider, eventId }) => {
         const key = `${provider}:${eventId}`;
         if (money.events.get(key)) return "done";

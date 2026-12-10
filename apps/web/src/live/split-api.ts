@@ -57,6 +57,8 @@ export const moneyApi = {
     call<{ data: TransactionView[]; nextCursor: string | null }>(token, `/v1/transactions?${query}`),
   readNotification: (token: Token, id: string) =>
     call<null>(token, `/v1/notifications/${id}/read`, { method: "POST" }),
+  readNotifications: (token: Token, upTo: string) =>
+    call<null>(token, "/v1/notifications/read", json("POST", { upTo })),
   realtime: (token: Token) => call<RealtimeAccess>(token, "/v1/realtime"),
 };
 

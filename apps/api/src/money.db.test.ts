@@ -95,7 +95,7 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
   });
 
   it("credits a salary once, splits it, pays out, and the ledger agrees", async () => {
-    await rolledBack(async ({ a, b, split, money, wallet, payee, balance, store }) => {
+    await rolledBack(async ({ a, b, split, money, wallet, payee, balance, store }, tx) => {
       const held = await balance(accounts.providerClearing);
       const flying = await balance(accounts.payoutInFlight);
       await money.receive(pay(a));
@@ -173,6 +173,19 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
       expect((await money.summary(b)).balance.amountMinor).toBe(0);
       expect((await money.notifications(a)).map((n) => n.kind).sort()).toEqual(["salary", "transfer"]);
       expect(await money.notifications(b)).toEqual([]);
+
+      // Another member can't mark them, and one that arrives later stays unread.
+      const seen = (await money.notifications(a))[0]?.id as string;
+      await store.markReadUpTo(b, seen);
+      expect((await money.notifications(a)).some((n) => n.read)).toBe(false);
+      await tx.execute(
+        sql`insert into notifications (member_id, kind, title, body, created_at)
+            values (${a}, 'account', 'Later', 'Later', now() + interval '1 second')`,
+      );
+      await store.markReadUpTo(a, seen);
+      expect(
+        (await money.notifications(a)).map((n) => [n.title, n.read]).filter(([, read]) => !read),
+      ).toEqual([["Later", false]]);
     });
   });
 
