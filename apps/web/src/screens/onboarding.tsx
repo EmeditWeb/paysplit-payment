@@ -284,11 +284,7 @@ export function KycScreen({
             />
           }
           description="Your identity and liveness check have been authenticated by the provider."
-          actions={
-            <ActionLink className="w-full justify-center" href="/setup">
-              Continue to Setup Checklist
-            </ActionLink>
-          }
+          actions={<ActionLink href="/setup">Continue to Setup Checklist</ActionLink>}
         >
           <div className="text-center">
             <StatusBadge tone="success">Verification complete</StatusBadge>

@@ -668,6 +668,11 @@
     padding-block: 1rem;
   }
 
+  .paysplit-identity-completion .paysplit-dialog-actions > a {
+    width: 100%;
+    justify-content: center;
+  }
+
   .paysplit-setup-dialog > .paysplit-dialog-heading {
     padding-block: 2.75rem 1rem;
   }

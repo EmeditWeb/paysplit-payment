@@ -14,6 +14,8 @@ const bankNames = [
   "United Bank for Africa",
   "Zenith Bank PLC",
 ];
+export const paydayOptions = Array.from({ length: 31 }, (_, index) => String(index + 1));
+
 export const incomeFields: Field[] = [
   {
     name: "employerName",
@@ -27,7 +29,8 @@ export const incomeFields: Field[] = [
     name: "payday",
     label: "Expected payday",
     format: "integer",
-    placeholder: "e.g. 28",
+    options: paydayOptions,
+    placeholder: "Select day of the month",
     hint: "Enter a day from 1 to 31.",
   },
 ];

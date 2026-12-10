@@ -1,10 +1,20 @@
 "use client";
 
-import { Avatar, Button, Checkbox, type CursorPage, formatMoney, Modal, StatusBadge } from "@paysplit/ui";
+import {
+  Avatar,
+  Button,
+  Checkbox,
+  type CursorPage,
+  formatMoney,
+  Input,
+  Modal,
+  StatusBadge,
+} from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import type { Account, Wallet } from "./fixtures";
+import { paydayOptions } from "./forms";
 import {
   MobileAccountDetails,
   MobileDevices,
@@ -137,6 +147,8 @@ export function SettingsScreen({
       name: "payday",
       label: "Expected Payday Day of Month",
       initial: payday ? String(payday) : "",
+      options: paydayOptions,
+      placeholder: "Select day of the month",
       format: "integer",
     },
     {
@@ -332,13 +344,23 @@ export function SettingsScreen({
                   }
                 >
                   {tab === "profile" ? (
-                    <ScreenForm {...form} twoColumns fields={profileFields} label="Save changes" />
+                    <ScreenForm {...form} twoColumns fields={profileFields} label="Save changes">
+                      <Input
+                        label="Username"
+                        value={identity.username ?? ""}
+                        placeholder="Not set"
+                        readOnly
+                      />
+                    </ScreenForm>
                   ) : (
                     <Details
-                      items={profileFields.map(({ label, initial }) => ({
-                        label,
-                        value: initial || "Unavailable",
-                      }))}
+                      items={[
+                        ...profileFields.map(({ label, initial }) => ({
+                          label,
+                          value: initial || "Unavailable",
+                        })),
+                        { label: "Username", value: identity.username || "Not set" },
+                      ]}
                     />
                   )}
                 </Panel>
