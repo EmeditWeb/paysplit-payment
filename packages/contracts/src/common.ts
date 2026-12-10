@@ -28,4 +28,6 @@ export const Health = z.object({
 export const Readiness = z.object({
   status: z.enum(["ready", "not_ready"]),
   checks: z.record(z.string(), z.enum(["ok", "failing", "not_configured"])),
+  /** Whether payouts have a usable fixed address. Does not decide readiness: the rest works without it. */
+  payoutAddress: z.enum(["ok", "wrong", "not_configured"]),
 });

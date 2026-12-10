@@ -71,7 +71,7 @@ export function createApp({ env, logger, checkDatabase, services }: AppDeps) {
   });
   app.use("*", (c, next) => (uploadPaths.has(c.req.path) ? next() : jsonLimit(c, next)));
 
-  app.route("/v1", healthRoutes({ version: env.APP_VERSION, checkDatabase }));
+  app.route("/v1", healthRoutes({ version: env.APP_VERSION, checkDatabase, payoutProxy: env.PAYOUT_PROXY }));
   app.route("/v1", meRoutes(services));
   app.route(
     "/v1",

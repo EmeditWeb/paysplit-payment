@@ -9,13 +9,9 @@ describe("the payout proxy setting", () => {
     expect(read("https://user:pass@proxy.example:3129")).toBe("https://user:pass@proxy.example:3129");
   });
 
-  it("refuses anything else without repeating it, because it holds a password", () => {
-    for (const wrong of [
-      "203.0.113.7",
-      'http://user:hunter2@203.0.113.7:6540/" https://ipv4.webshare.io/',
-      "socks5://user:hunter2@proxy.example:1080",
-    ]) {
-      expect(() => read(wrong)).toThrow(/^Invalid environment variables: PAYOUT_PROXY$/);
+  it("never stops the API from starting, whatever is in it", () => {
+    for (const wrong of ["203.0.113.7", 'http://user:pass@203.0.113.7:6540/" https://ipv4.webshare.io/']) {
+      expect(read(wrong)).toBe(wrong);
     }
   });
 });

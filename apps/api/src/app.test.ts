@@ -28,13 +28,36 @@ describe("GET /v1/ready", () => {
   it("is not ready when no database is configured", async () => {
     const res = await build().request("/v1/ready");
     expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ status: "not_ready", checks: { database: "not_configured" } });
+    expect(await res.json()).toEqual({
+      status: "not_ready",
+      checks: { database: "not_configured" },
+      payoutAddress: "not_configured",
+    });
   });
 
   it("is ready when the database answers", async () => {
     const res = await build(async () => {}).request("/v1/ready");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ status: "ready", checks: { database: "ok" } });
+    expect(await res.json()).toEqual({
+      status: "ready",
+      checks: { database: "ok" },
+      payoutAddress: "not_configured",
+    });
+  });
+
+  it("says when the payout address is wrong, without showing it, and stays ready", async () => {
+    const withProxy = createApp({
+      env: { ...env, PAYOUT_PROXY: 'http://user:hunter2@203.0.113.7:6540/" extra' },
+      logger,
+      checkDatabase: async () => {},
+    });
+    const res = await withProxy.request("/v1/ready");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      status: "ready",
+      checks: { database: "ok" },
+      payoutAddress: "wrong",
+    });
   });
 
   it("is not ready when the database check fails", async () => {
@@ -42,7 +65,11 @@ describe("GET /v1/ready", () => {
       throw new Error("connection refused");
     }).request("/v1/ready");
     expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ status: "not_ready", checks: { database: "failing" } });
+    expect(await res.json()).toEqual({
+      status: "not_ready",
+      checks: { database: "failing" },
+      payoutAddress: "not_configured",
+    });
   });
 });
 
