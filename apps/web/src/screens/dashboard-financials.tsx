@@ -16,6 +16,10 @@ export function dashboardMoney(value: Money) {
   return formatMoney(value).replace(/\.00$/, "");
 }
 
+export function hasCashFlow(periods: readonly CashPeriod[]) {
+  return periods.some(({ wallet, beneficiary }) => wallet.amountMinor || beneficiary.amountMinor);
+}
+
 export function SalaryPartition({
   parts,
   remaining,
@@ -41,6 +45,7 @@ export function SalaryPartition({
     },
   }));
   const total = rows.reduce((sum, row) => sum + row.money.amountMinor, remaining.amountMinor);
+  const empty = total === 0 && allocations.length === 0;
   const remainingBasisPoints =
     parts.find((part) => part.tone === "gray")?.basisPoints ??
     (total > 0 ? Math.round((remaining.amountMinor / total) * 10_000) : null);
@@ -60,7 +65,33 @@ export function SalaryPartition({
       <div className="rounded-[20px] border border-border px-4 py-4 sm:px-5 sm:py-5 md:border-0 md:px-0">
         <div className="relative mx-auto grid size-[min(12.5rem,100%)] aspect-square place-items-center md:my-6 md:size-[min(14rem,100%)]">
           <svg viewBox="0 0 200 200" className="absolute inset-0 size-full" aria-hidden="true">
-            <circle cx="100" cy="100" r="77" fill="none" stroke="var(--color-gray-150)" strokeWidth="9" />
+            <circle
+              cx="100"
+              cy="100"
+              r="77"
+              fill="none"
+              stroke="var(--color-gray-150)"
+              strokeWidth="9"
+              className={empty ? "hidden md:block" : undefined}
+            />
+            {empty ? (
+              <g className="md:hidden" data-empty-partition>
+                <path
+                  d="M92 23 A77 77 0 0 0 52 160"
+                  fill="none"
+                  stroke={colors.blue}
+                  strokeWidth="9"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M108 23 A77 77 0 0 1 148 160"
+                  fill="none"
+                  stroke={colors.green}
+                  strokeWidth="9"
+                  strokeLinecap="round"
+                />
+              </g>
+            ) : null}
             {rows.map(({ tone, money }) => {
               const share =
                 total > 0
@@ -129,7 +160,14 @@ export function SalaryPartition({
                   <p className="text-lg leading-tight font-medium tabular-nums [overflow-wrap:anywhere]">
                     {dashboardMoney(money)}
                   </p>
-                  <p className="mt-1 text-xs text-field-hint [overflow-wrap:anywhere]">{label}</p>
+                  <p className="mt-1 text-xs text-field-hint [overflow-wrap:anywhere]">
+                    <span className={empty ? "hidden md:inline" : undefined}>{label}</span>
+                    {empty ? (
+                      <span className="md:hidden">
+                        {tone === "blue" ? "Savings Vaults" : "Transfers & Bills"}
+                      </span>
+                    ) : null}
+                  </p>
                 </div>
               </>
             );
@@ -368,9 +406,7 @@ export function CashFlow({
   const rangeIndex = Math.min(range, ranges.length - 1);
   const shown = ranges[rangeIndex] ?? [];
   const previousPeriod = periods[periods.length - rangeIndex * 6 - shown.length - 1];
-  const hasActivity = periods.some(
-    ({ wallet, beneficiary }) => wallet.amountMinor || beneficiary.amountMinor,
-  );
+  const hasActivity = hasCashFlow(periods);
   return (
     <section
       id="salary-cash-flow"
@@ -443,7 +479,7 @@ export function CashFlow({
       ) : (
         <div className="grid min-h-[12rem] content-end justify-items-center gap-4 text-center md:hidden">
           <Image src="/app-design/cash-flow-empty.svg" alt="" width={103} height={66} unoptimized />
-          <p className="text-sm font-medium">No Information Yet</p>
+          <p className="text-sm font-medium text-field-hint">No Information Yet</p>
         </div>
       )}
       {!hasActivity && (

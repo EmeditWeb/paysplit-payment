@@ -7,12 +7,14 @@ const month = new Intl.DateTimeFormat("en-NG", { month: "long", timeZone: "Afric
 
 export function MobileActivityList({
   rows,
+  emptyTitle = "No transactions yet",
   onLoadMore,
 }: {
   rows: readonly Transaction[];
+  emptyTitle?: string | undefined;
   onLoadMore?: (() => void) | undefined;
 }) {
-  if (!rows.length) return <EmptyState title="No transactions yet" illustration="history" />;
+  if (!rows.length) return <EmptyState title={emptyTitle} illustration="history" />;
   return (
     <>
       <ul className="grid">
