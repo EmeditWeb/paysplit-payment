@@ -18,7 +18,51 @@ they support. Every naira is accounted for in a double-entry ledger.
 
 ---
 
+## Screen gallery
+
+### Desktop web app
+
+The dashboard brings the salary balance, split allocation, wallet totals and next split date together. Explore the
+cash-flow chart to compare wallet and beneficiary activity by month. The salary partition shows what was allocated
+and what remains, alongside recent transactions and wallets.
+
+[![Desktop PaySplit dashboard with the default salary cash-flow selection, salary partition and wallet balances](docs/screenshots/desktop-dashboard.webp)](docs/screenshots/desktop-dashboard.webp)
+
+### Mobile App Design
+
+The web app uses a dedicated phone layout with swipeable balance cards, bottom navigation and tap targets for the
+cash-flow chart. It uses the same member account and API as desktop. The standalone Flutter app is on the roadmap.
+
+| Home                                                                                                                          | Salary cash flow, default selection                                                                                                                                    | Create Account                                                                                                                                                    |
+| ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [![Mobile dashboard with salary balance and partition](docs/screenshots/mobile-home.webp)](docs/screenshots/mobile-home.webp) | [![Mobile cash-flow chart with the default month, signed amounts and monthly changes](docs/screenshots/mobile-cash-flow.webp)](docs/screenshots/mobile-cash-flow.webp) | [![Current mobile sign-up screen with name, email and password fields](docs/screenshots/mobile-create-account.webp)](docs/screenshots/mobile-create-account.webp) |
+
+### More screens
+
+| Flow                  | Desktop                                                                                                        | Phone                                                      |
+| --------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Identity verification | [BVN and NIN verification](docs/screenshots/desktop-verification.webp)                                         | [KYC profile](docs/screenshots/mobile-kyc.webp)            |
+| Destinations          | [Wallets](docs/screenshots/desktop-wallets.webp), [Beneficiaries](docs/screenshots/desktop-beneficiaries.webp) | [Wallets](docs/screenshots/mobile-wallets.webp)            |
+| Salary setup          | [Salary source and payday picker](docs/screenshots/desktop-salary-setup.webp)                                  |                                                            |
+| Salary splitting      | [Split rules](docs/screenshots/desktop-rules.webp), [Analytics](docs/screenshots/desktop-analytics.webp)       | [Salary cash flow](docs/screenshots/mobile-cash-flow.webp) |
+| Activity              | [Transactions](docs/screenshots/desktop-transactions.webp), [Receipt](docs/screenshots/desktop-receipt.webp)   | [History](docs/screenshots/mobile-history.webp)            |
+| Member account        | [Settings](docs/screenshots/desktop-profile.webp)                                                              | [Profile](docs/screenshots/mobile-profile.webp)            |
+
+Customer captures use the review gallery's sample data at 1440 px and 390 px. When running locally, visit
+`/dev/screens` for the web review index and `/dev/mobile` to explore the phone layouts and screen states.
+
+### Staff portal
+
+Staff use a separate portal to review platform KPIs, find members and inspect onboarding and split activity. Access
+requires a staff account. [Staff portal](https://paysplit-admin.vercel.app)
+
+[![PaySplit staff sign-in](docs/screenshots/admin-sign-in.webp)](docs/screenshots/admin-sign-in.webp)
+
+---
+
 ## Contents
+
+- [Screen gallery](#screen-gallery)
 
 1. [What PaySplit does](#1-what-paysplit-does)
 2. [Build progress](#2-build-progress)
@@ -50,7 +94,7 @@ they support. Every naira is accounted for in a double-entry ledger.
 - **Split rules:** fixed amount or percentage, one rule per destination, priority 1 to 10, draft / active / paused.
 - **Automatic splits:** salary arrives, gets confirmed, then the split runs. There is also a **Run Now** button with a preview.
 - **Visibility:** dashboard, cash-flow and salary-partition charts, analytics, split history with per-rule breakdown,
-  searchable transaction history, receipts, CSV and PDF statements.
+  searchable transaction history, receipts and CSV exports.
 - **Notifications:** in-app (live, pushed from the server) and email for salary received, split done, transfer failed,
   KYC result, new sign-in, and a monthly summary.
 - **Settings:** profile, security, signed-in devices, notification preferences, data export.
@@ -218,22 +262,46 @@ This is the hard part of PaySplit, and where most of the tests live.
 
 ## 5. API design
 
-The API follows eight conventions so that any endpoint can be guessed from any other:
+The API uses versioned resource URLs under `/v1`. GET reads, POST creates, PATCH updates, PUT replaces or sets
+named resources, and DELETE removes. JSON keys use camelCase. Dates are ISO 8601 strings, amounts are integer kobo
+as `{ "amountMinor", "currency" }`, and percentages are basis points. Paginated lists use `{ "data", "nextCursor" }`.
 
-1. **Resources, not actions:** `POST /v1/split-runs`, never `/runSplit`.
-2. **Predictable URLs:** plural nouns, kebab-case, `/{collection}/{id}`.
-3. **Methods by meaning:** GET reads, POST creates, PATCH updates, DELETE removes. Money-moving POSTs need an `Idempotency-Key`.
-4. **Status codes that mean something:** 201 created, 202 accepted, 403 not allowed (incl. KYC), 409 conflict, 422 business rule, 429 rate limited.
-5. **One error shape:** `{ "error": { "code", "message", "status", "requestId", "details" } }`, every code listed in OpenAPI.
-6. **Paths identify, queries refine:** filters, search, sort and cursor paging in the query string.
-7. **Careful changes:** everything under `/v1`; additive changes only once clients depend on it.
-8. **Consistent formats:** camelCase JSON, ISO-8601 UTC dates, money as `{ "amountMinor", "currency" }`, lists as `{ "data", "nextCursor" }`.
+Member calls use a Clerk session token in `Authorization: Bearer <token>`. The API validates the session and checks
+the role, ownership or KYC eligibility required by each route. Errors use `{ "error": { "code", "message", "status", "requestId", "details" } }`.
+The `details` array is optional and can include field-level validation errors. Health probes are `GET /v1/health` and `GET /v1/ready`.
 
-Plus health: `GET /v1/health`, `GET /v1/ready`, request IDs on every response, structured logs, rate limits, verified webhooks.
+| Area                       | Representative routes                                                         |
+| -------------------------- | ----------------------------------------------------------------------------- |
+| Account                    | `/v1/me`, `/v1/me/username`, `/v1/me/username-suggestions`, `/v1/me/avatar`   |
+| Verification and setup     | `/v1/kyc`, `/v1/salary-account`, `/v1/setup`, `/v1/setup/salary-source`       |
+| Destinations and rules     | `/v1/wallets`, `/v1/banks`, `/v1/beneficiaries`, `/v1/split-rules`            |
+| Money and activity         | `/v1/money/summary`, `/v1/transactions`, `/v1/split-runs`, `/v1/wallet-moves` |
+| Notifications and realtime | `/v1/notifications`, `/v1/realtime`                                           |
+| Staff                      | `/v1/members/{accountId}`                                                     |
 
-Accounts: `GET /v1/me` (the signed-in member), `PUT /v1/me/username`, `GET /v1/me/username-suggestions`, `GET /v1/members/{accountId}` (staff only) and `PUT` / `DELETE /v1/me/avatar` (profile photo). Calls carry the
-Clerk session token as `Authorization: Bearer <token>`; the API only accepts tokens minted for our web and admin apps.
-Full reference at [/docs](https://paysplit-api.vercel.app/docs).
+[Interactive API reference](https://paysplit-api.vercel.app/docs) · [Deployed OpenAPI JSON](https://paysplit-api.vercel.app/v1/openapi.json)
+
+### Wallet moves and retry protection
+
+`POST /v1/wallet-moves` takes an idempotency UUID in the JSON body as `key`.
+
+```json
+{
+  "walletId": "b4cdfa50-6845-4fb6-b0e6-0907dbd862f6",
+  "money": { "amountMinor": 125000, "currency": "NGN" },
+  "key": "9bcdf2f4-5216-42e4-9f3b-caf3d6c6b6dc"
+}
+```
+
+Generate one key per intended move. On retry, send the same key and payload. A replay for the same wallet and amount
+avoids a duplicate ledger posting. The key is scoped to the member, and the API treats a previously recorded key
+as a replay. Use a fresh key for a different move.
+Automatic splits and payouts use separate protections based on the salary payment and the transfer reference.
+
+### Rate limits
+
+`429 Too Many Requests` (`RATE_LIMITED`) is already used for two rolling 24-hour safeguards: five KYC identity
+lookups and ten sandbox salary pay-ins. General API rate limiting is planned for [Milestone 7](docs/PLAN.md).
 
 ---
 
@@ -252,7 +320,7 @@ Full reference at [/docs](https://paysplit-api.vercel.app/docs).
 | Payments        | Flutterwave (test mode)                                                                                     |
 | Email           | Resend + React Email                                                                                        |
 | Monitoring      | Sentry, pino structured logs                                                                                |
-| Rate limiting   | Upstash Redis                                                                                               |
+| Rate limiting   | Upstash Redis (planned for Milestone 7)                                                                     |
 | Testing         | Vitest, fast-check, Playwright                                                                              |
 | Hosting and CI  | Vercel, GitHub Actions                                                                                      |
 
@@ -319,8 +387,6 @@ Every service runs in free sandbox or test mode, so no real money moves and no r
 
 ## 10. Testing
 
-**Today (M1):** 64 tests.
-
 - **Money engine** (`packages/domain`): the split engine and ledger, including property tests that run thousands of
   random salaries and rule sets and check that no kobo is ever created or lost, no rule is paid in part, a rule is only
   skipped when funds really were short, and every ledger entry sums to zero.
@@ -367,17 +433,17 @@ with a separate branch for previews (arrives with the database key).
 
 ## 12. Security and privacy
 
-- Authentication by Clerk; every API route checks the session, ownership of the resource, and the user's KYC
-  eligibility. Admin routes require the admin role.
+- Clerk authenticates member and staff calls. Protected routes check ownership, permissions or KYC eligibility
+  as required by the operation. Health probes and verified provider webhooks use separate access rules.
 - Roles (`customer`, `support`, `admin`) and onboarding stage (`kyc`, `setup`, `verified`) live in Clerk public
   metadata, which only the backend or the Clerk dashboard can write. A missing or unknown value falls back to the
   least privilege: `customer`, and `kyc`. The permission map and stage rules are shared from `packages/contracts`.
 - Until a member is `verified`, exports, wallets, beneficiaries and split rules are locked in the web app, and
-  direct `?action=` links cannot open those forms. The API will enforce the same rule when those endpoints ship.
+  direct `?action=` links cannot open those forms. The shipped money and setup endpoints enforce their KYC requirements on the server.
 - Secrets live only in environment variables, never in client code or the repo.
 - BVN, NIN and account numbers are masked in the UI and never written to logs.
 - Sensitive actions (rule changes, payouts, KYC events, sign-ins, admin actions) go to an audit log.
-- Input is validated with Zod at the API edge; auth and money endpoints are rate limited.
+- Input is validated with Zod at the API edge. KYC lookups and sandbox salary pay-ins have per-member limits.
 - Webhooks are signature-checked before they are processed.
 
 ---
