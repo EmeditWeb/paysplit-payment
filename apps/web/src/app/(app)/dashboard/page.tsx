@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { loadMember, newMemberDashboard } from "@/live/account";
+import { dashboardData, loadKyc, loadMember, loadMoney, loadSplit } from "@/live/account";
+import { LiveUnavailable } from "@/live/unavailable";
 import { LiveDashboard } from "@/live/views";
 
 export const metadata: Metadata = {
@@ -8,5 +9,23 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  return <LiveDashboard data={newMemberDashboard(await loadMember())} />;
+  const member = await loadMember();
+  const verified = member.onboarding !== "kyc";
+  const [kyc, split, money] = await Promise.all([
+    loadKyc(),
+    verified ? loadSplit() : null,
+    verified ? loadMoney() : null,
+  ]);
+  // Never show a zero balance because something failed to load.
+  if (verified && !(split && money)) return <LiveUnavailable title="Dashboard" active="/dashboard" />;
+  const setup = split?.setup;
+  return (
+    <LiveDashboard
+      data={dashboardData(member, kyc, split, money)}
+      // Only offered in test mode, and only once there are rules to run.
+      testSalary={
+        setup?.testAccount && setup.nextStep === "complete" ? setup.salarySource?.monthlySalary : undefined
+      }
+    />
+  );
 }

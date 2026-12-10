@@ -14,9 +14,11 @@ import {
 import { accounts, type LivenessPrompt, livenessPrompts } from "@paysplit/domain";
 import { IdAlreadyApproved, type KycStore } from "./services.js";
 
-const uniqueViolation = (err: unknown) =>
-  (err as { code?: string; cause?: { code?: string } })?.code === "23505" ||
-  (err as { cause?: { code?: string } })?.cause?.code === "23505";
+/** The Postgres error code, which Drizzle may wrap in `cause`. 23505 unique violation, 23503 still referenced. */
+export const postgresError = (err: unknown) => {
+  const e = err as { code?: string; cause?: { code?: string } } | null;
+  return e?.cause?.code ?? e?.code;
+};
 
 const parsePrompts = (value: string): LivenessPrompt[] | null => {
   const prompts = value.split(",");
@@ -131,7 +133,7 @@ export function createKycStore(db: Db): KycStore {
         });
       } catch (err) {
         // The partial unique index refuses a second approval of the same ID number.
-        if (uniqueViolation(err)) throw new IdAlreadyApproved();
+        if (postgresError(err) === "23505") throw new IdAlreadyApproved();
         throw err;
       }
     },

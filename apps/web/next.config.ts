@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
-  transpilePackages: ["@paysplit/ui", "@paysplit/contracts"],
+  transpilePackages: ["@paysplit/ui", "@paysplit/contracts", "@paysplit/domain"],
   poweredByHeader: false,
   async headers() {
     return [

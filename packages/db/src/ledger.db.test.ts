@@ -133,7 +133,7 @@ describe.skipIf(!url)("ledger guarantees in Postgres", () => {
     expect(
       await refused(() =>
         c.query(
-          "insert into split_rules (member_id, wallet_id, fixed_kobo, basis_points, priority) values ($1, $2, 100, 100, 1)",
+          "insert into split_rules (member_id, wallet_id, name, fixed_kobo, basis_points, priority) values ($1, $2, 'Rent', 100, 100, 1)",
           [member, rows[0].id],
         ),
       ),

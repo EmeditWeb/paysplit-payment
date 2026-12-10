@@ -8,13 +8,13 @@ they support. Every naira is accounted for in a double-entry ledger.
 > ₦200,000 to Savings. On payday PaySplit receives the salary, runs the rules in priority order, sends ₦150,000 to
 > two bank accounts, puts ₦260,000 into wallets, and leaves ₦190,000 in her salary account, with a receipt for every movement.
 
-|                        |                                                                                                       |
-| ---------------------- | ----------------------------------------------------------------------------------------------------- |
-| **Status**             | 🟡 Milestone 0: deployed; screens built with sample data; waiting on database, auth and provider keys |
-| **Live app**           | <https://paysplit-web-one.vercel.app>                                                                 |
-| **Admin dashboard**    | <https://paysplit-admin.vercel.app>                                                                   |
-| **API docs (OpenAPI)** | <https://paysplit-api.vercel.app/docs>                                                                |
-| **Demo video**         | _coming at the end_                                                                                   |
+|                        |                                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| **Status**             | 🟡 Milestones 0 to 3 done. Milestone 4 works locally; live payouts need a fixed outgoing address |
+| **Live app**           | <https://paysplits.vercel.app>                                                                   |
+| **Admin dashboard**    | <https://paysplit-admin.vercel.app>                                                              |
+| **API docs (OpenAPI)** | <https://paysplit-api.vercel.app/docs>                                                           |
+| **Demo video**         | _coming at the end_                                                                              |
 
 ---
 
@@ -74,16 +74,16 @@ Each milestone ends with tests passing, a code audit, fixes, and an update to th
 | M0  | Foundations: monorepo, CI, database, auth, API skeleton, deploys, provider spikes             | ✅       |
 | M1  | Money core: allocation engine, double-entry ledger, state machines                            | ✅       |
 | M2  | Onboarding and KYC: profile, BVN/NIN + liveness, eligibility guard, salary account            | ✅       |
-| M3  | Destinations and rules: setup checklist, wallets, beneficiaries, split rules                  | ⬜       |
-| M4  | Pay-in to payout: webhooks, auto split, Run Now, transfers, retries, reconciliation, realtime | ⬜       |
+| M3  | Destinations and rules: setup checklist, wallets, beneficiaries, split rules, test card       | ✅       |
+| M4  | Pay-in to payout: webhooks, auto split, Run Now, transfers, retries, reconciliation, realtime | 🟡       |
 | M5  | Visibility: dashboard, analytics, history, receipts, statements, notifications, devices       | ⬜       |
 | M6  | Admin dashboard                                                                               | ⬜       |
 | M7  | Hardening: security review, accessibility, error states, end-to-end tests, docs               | ⬜       |
 | M8  | Mobile app (Flutter) on the same API                                                          | ⬜ later |
 
-Payout note: Flutterwave test transfers work from a whitelisted IP. The deployed API on Vercel has no fixed outgoing
-IP, so production payouts need one (decided in M4). Until the Flutterwave adapter lands, a **simulated** payment
-provider (clearly labelled wherever its results appear) stands in behind the same interface. Spike results are in [docs/PLAN.md](docs/PLAN.md).
+Payout note: Flutterwave only accepts transfers from a whitelisted IP. The deployed API on Vercel has no fixed outgoing
+IP, so payouts there need a proxy with one (see [docs/TOOL-CHOICES.md](docs/TOOL-CHOICES.md)). Without a Flutterwave
+key, a **simulated** payment provider stands in behind the same interface. Spike results are in [docs/PLAN.md](docs/PLAN.md).
 
 ### How KYC works (M2)
 
@@ -93,16 +93,58 @@ provider (clearly labelled wherever its results appear) stands in behind the sam
    record or a name that doesn't match the profile asks the member to try again. Five lookups a day.
 3. **Live face check:** the camera opens in the oval and the API issues three instructions (look straight, smile,
    open your mouth) in a random order, valid for 2 minutes and one use. One frame is taken per instruction. Every
-   frame must hold exactly one live face (Dojah liveness), show the expression asked for, and match the BVN/NIN
-   photo. A near miss, or a third failed try, goes to a person instead of locking the member out. Frames are
+   frame must hold exactly one face and show the expression asked for (read by Luxand), be a live
+   person (Dojah liveness), and match the BVN/NIN photo (Dojah). A near miss, or a third failed try, goes to a person instead of locking the member out. Frames are
    checked and discarded, never stored.
 4. **Approved:** the member moves on to setup and gets a salary account (Flutterwave permanent virtual account),
    created exactly once even if requests race. If the provider is down, the member stays approved and it is
    created on retry. Every route that moves money or sets up splits checks approval on the server.
 
-**Sandbox limit:** Dojah's sandbox returns the same made-up person for every ID number and the same canned face
-result for every picture, so a real face can't pass the face check there; every check still runs as it would live.
-Live Dojah keys make the whole flow work for real people with no code change (`DOJAH_BASE_URL=https://api.dojah.io`).
+**Sandbox limit:** Dojah's sandbox knows only its own test IDs (BVN `22222222222`, NIN `70123456789`); any other number
+comes back "not found". The BVN/NIN step has a **Use test BVN / Use test NIN** button that fills them in, shown only
+while the API runs on sandbox keys. The sandbox also returns canned liveness and match results, so with sandbox keys the ID photo match is not real. Faces and expressions are read for real by
+Luxand, so the instructions are genuinely checked on the member's own face. Live Dojah keys make the ID
+match real too, with no code change (`DOJAH_BASE_URL=https://api.dojah.io`).
+
+### How setup works (M3)
+
+1. **Salary source:** employer, expected monthly salary and payday. These drive the plan shown on screen; the real
+   split uses the amount that arrives.
+2. **Wallet:** a pot inside PaySplit, with an optional target.
+3. **Beneficiary:** the bank is asked whose account it is, the member confirms the name, then it is saved. The name
+   always comes from the bank, never from the form. In test mode only Flutterwave's test accounts are found, so the
+   form has a **Use test account** button.
+4. **Split rule:** a fixed amount or a percentage, one rule per destination. Saving the first one finishes setup.
+
+Progress is kept on the server, so a member can leave and carry on at the same step. Until a salary arrives, the home
+page shows what the rules will do with the next one, marked as planned. Balances and history list money that has
+moved. Setup changes (wallet created, beneficiary added, rule changed) show in the bell.
+
+**Test card:** every verified member gets a virtual Mastercard, shown on the card artwork. It uses Mastercard numbers
+published for testing, is labelled "Test card" and can't pay for anything. Only the last 4 digits are stored; the full
+number is fetched when the member taps the card. A real issuer can replace it behind the `CardProvider` interface.
+
+### How money moves (M4)
+
+1. **Salary arrives.** Flutterwave calls our webhook. The message must carry our secret, and only its id is used: the
+   payment is looked up at Flutterwave, so a made-up amount is never believed.
+2. **Credit and split, in one database transaction.** The salary is credited and the active rules run on it. The same
+   payment arriving twice changes nothing.
+3. **Payouts.** Each transfer is set aside from the balance first, then sent with its own reference. Sending it again
+   reuses the reference, which Flutterwave refuses to pay twice. No clear answer means it stays pending and is checked,
+   never guessed. A failed transfer goes back to the salary account.
+4. **Run Now** splits what is left of the newest salary, after showing exactly what will move. Rules that already paid
+   out of that salary are left out; a new rule or a failed payout gets its turn.
+5. **Screens update by themselves.** The API tells the member's open pages that something changed (Ably) and they reload.
+
+**Safety net:** a daily job credits any salary whose webhook never came, finishes open payouts, and checks that every
+balance matches its ledger entries. A payout that is overdue is also checked when the member opens the page.
+
+**Test salary:** with Flutterwave test keys, **View Account Details** on the home page has a **Send test salary** button. Flutterwave makes a test
+transfer, and it takes the same path as a real one. On a local machine webhooks can't arrive, so the API asks
+Flutterwave until the payment is confirmed. Test payouts finish after about a minute.
+
+**Fees:** Flutterwave's fees are PaySplit's cost. Members are credited the full amount sent, and fees are not yet in the ledger.
 
 Full plan: [docs/PLAN.md](docs/PLAN.md).
 
@@ -119,7 +161,7 @@ flowchart LR
   end
   subgraph Backend
     API[PaySplit API<br/>Hono on Vercel]
-    J[Inngest<br/>jobs, retries, daily checks]
+    J[Vercel Cron<br/>daily check]
   end
   DB[(Neon Postgres<br/>ledger + app data)]
   RT[Ably<br/>realtime events]
@@ -132,13 +174,12 @@ flowchart LR
   W & A & M -->|REST /v1| API
   W & A & M -.->|subscribe| RT
   API --> DB
-  API --> J
-  J --> DB
-  API & J -->|publish| RT
+  J --> API
+  API -->|publish| RT
   API --> CL
-  API & J --> PS
+  API --> PS
   API --> DJ
-  J --> RS
+  API --> RS
   PS -->|webhooks| API
   DJ -->|webhooks| API
 ```
@@ -150,7 +191,8 @@ flowchart LR
   `PaymentProvider` and `VerificationProvider` interfaces have Flutterwave and Dojah adapters; a region router picks the adapter.
   Swapping a provider means writing one adapter.
 - **No polling.** Clients never re-fetch on a timer. When data changes, the backend pushes an event and the client refreshes just that data.
-- **Long work runs in the background.** Splits, transfers, retries and reconciliation run as Inngest steps, not inside web requests.
+- **Anything can stop half way and still finish.** Each step is saved before the next one starts, so a repeated webhook,
+  the daily check or the member's next visit picks up where it stopped.
 
 ---
 
@@ -204,7 +246,7 @@ Full reference at [/docs](https://paysplit-api.vercel.app/docs).
 | API             | Hono, OpenAPI generated from Zod                                                                            |
 | Database        | Neon Postgres + Drizzle ORM                                                                                 |
 | Auth            | Clerk                                                                                                       |
-| Background jobs | Inngest                                                                                                     |
+| Background jobs | Vercel Cron (one daily check)                                                                               |
 | Realtime        | Ably                                                                                                        |
 | KYC             | Dojah (sandbox)                                                                                             |
 | Payments        | Flutterwave (test mode)                                                                                     |
@@ -305,11 +347,11 @@ Layers that grow with each milestone:
 Hosted on **Vercel** as three projects from this monorepo. Each one builds from its own folder, and a push only
 rebuilds the projects whose code (or shared packages) changed. Every pull request gets its own preview links.
 
-| Project          | Folder       | Production URL                        | Notes                                  |
-| ---------------- | ------------ | ------------------------------------- | -------------------------------------- |
-| `paysplit-web`   | `apps/web`   | <https://paysplit-web-one.vercel.app> | Next.js                                |
-| `paysplit-admin` | `apps/admin` | <https://paysplit-admin.vercel.app>   | Next.js, not indexed by search engines |
-| `paysplit-api`   | `apps/api`   | <https://paysplit-api.vercel.app>     | Hono, Frankfurt region (next to Neon)  |
+| Project          | Folder       | Production URL                      | Notes                                  |
+| ---------------- | ------------ | ----------------------------------- | -------------------------------------- |
+| `paysplit-web`   | `apps/web`   | <https://paysplits.vercel.app>      | Next.js                                |
+| `paysplit-admin` | `apps/admin` | <https://paysplit-admin.vercel.app> | Next.js, not indexed by search engines |
+| `paysplit-api`   | `apps/api`   | <https://paysplit-api.vercel.app>   | Hono, Frankfurt region (next to Neon)  |
 
 The API runs plain Node.js ES modules on Vercel, so two rules apply to server code:
 

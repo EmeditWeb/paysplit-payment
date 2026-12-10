@@ -1,0 +1,61 @@
+import type {
+  BeneficiaryView,
+  MoneySummary,
+  RealtimeAccess,
+  ResolvedAccount,
+  SetupState,
+  SplitRuleView,
+  TestSalaryResult,
+  TransactionView,
+  WalletView,
+} from "@paysplit/contracts";
+import type { Money } from "@paysplit/ui";
+import { call, json } from "./api";
+
+type Token = string | null;
+export type WalletDraft = { name: string; category: string; target: Money | null; accent: string };
+export type PayeeDraft = {
+  bankCode: string;
+  accountNumber: string;
+  category: string;
+  narration: string | null;
+};
+export type RuleDraft = {
+  name: string;
+  destination: { type: "wallet" | "beneficiary"; id: string };
+  allocation: { money: Money } | { basisPoints: number };
+  priority: number;
+};
+
+/** Creates, or saves over an existing row when there is an id. */
+const save = <T>(token: Token, path: string, body: unknown, id?: string) =>
+  call<T>(token, id ? `${path}/${id}` : path, json(id ? "PUT" : "POST", body));
+
+export const moneyApi = {
+  testSalary: (token: Token, money: Money) =>
+    call<TestSalaryResult>(token, "/v1/test-salaries", json("POST", { money })),
+  runNow: (token: Token) => call<MoneySummary>(token, "/v1/split-runs", { method: "POST" }),
+  move: (token: Token, input: { walletId: string; money: Money; key: string }) =>
+    call<MoneySummary>(token, "/v1/wallet-moves", json("POST", input)),
+  transactions: (token: Token, query: URLSearchParams) =>
+    call<{ data: TransactionView[]; nextCursor: string | null }>(token, `/v1/transactions?${query}`),
+  readNotification: (token: Token, id: string) =>
+    call<null>(token, `/v1/notifications/${id}/read`, { method: "POST" }),
+  realtime: (token: Token) => call<RealtimeAccess>(token, "/v1/realtime"),
+};
+
+export const splitApi = {
+  salarySource: (token: Token, input: { employerName: string; monthlySalary: Money; payday: number }) =>
+    call<SetupState>(token, "/v1/setup/salary-source", json("PUT", input)),
+  wallet: (token: Token, draft: WalletDraft, id?: string) =>
+    save<WalletView>(token, "/v1/wallets", draft, id),
+  resolve: (token: Token, draft: PayeeDraft) =>
+    call<ResolvedAccount>(token, "/v1/beneficiaries/resolve", json("POST", draft)),
+  beneficiary: (token: Token, draft: PayeeDraft, id?: string) =>
+    save<BeneficiaryView>(token, "/v1/beneficiaries", draft, id),
+  rule: (token: Token, draft: RuleDraft) =>
+    call<SplitRuleView>(token, "/v1/split-rules", json("POST", draft)),
+  ruleStatus: (token: Token, id: string, status: "active" | "paused") =>
+    call<SplitRuleView>(token, `/v1/split-rules/${id}`, json("PATCH", { status })),
+  cardNumber: (token: Token) => call<{ number: string }>(token, "/v1/card/number"),
+};

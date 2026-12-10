@@ -2,6 +2,7 @@ import { AppError, type KycState } from "@paysplit/contracts";
 import type { KycCheck } from "@paysplit/db";
 import {
   canSubmitIdentity,
+  combineReading,
   decideLiveness,
   type FrameResult,
   type KycMethod,
@@ -17,6 +18,7 @@ import {
   promptText,
 } from "@paysplit/domain";
 import { type ClerkMember, IdAlreadyApproved, type Services } from "./services.js";
+import { createSplit } from "./split.js";
 
 /** Lookups cost money and can be used to fish for valid numbers, so each member gets a few a day. */
 export const identityAttemptsPerDay = 5;
@@ -172,11 +174,13 @@ export function createKyc(
     const frames: FrameResult[] = await Promise.all(
       challenge.prompts.map(async (prompt, i) => {
         const imageBase64 = framesBase64[i] as string;
-        const [reading, face] = await Promise.all([
+        // Luxand reads the faces and expression; the identity provider checks liveness and matches the ID photo.
+        const [seen, live, face] = await Promise.all([
+          s.faceReader.read(imageBase64),
           s.verification.checkLiveness(imageBase64),
           s.verification.matchFace({ method: check.method, number, imageBase64 }),
         ]);
-        return { prompt, reading, ...face };
+        return { prompt, reading: combineReading(seen, live), ...face };
       }),
     );
     const attempt = check.selfieAttempts + 1;
@@ -191,7 +195,13 @@ export function createKyc(
     if (decision.status === "approved") {
       await s.setOnboarding(member.id, "setup");
       // The member is verified whatever happens next; if the provider is down, the account is created on retry.
-      await ensureSalaryAccount(member).catch((err: unknown) => opts.onAccountError?.(err));
+      // The card is issued on first view if it fails here.
+      await Promise.all([
+        ensureSalaryAccount(member).catch((err: unknown) => opts.onAccountError?.(err)),
+        createSplit(s)
+          .card(member)
+          .catch((err: unknown) => opts.onAccountError?.(err)),
+      ]);
     }
     return state(member);
   }

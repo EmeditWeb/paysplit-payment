@@ -1,22 +1,18 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { loadMember, newMemberDashboard } from "@/live/account";
-import { LiveSetup } from "@/live/views";
-import { pick, type Query } from "@/screens/route-values";
+import { dashboardData, loadBanks, loadKyc, loadMember, loadSplit } from "@/live/account";
+import { LiveSetup } from "@/live/split-views";
+import { LiveUnavailable } from "@/live/unavailable";
 
 export const metadata: Metadata = {
   title: "Salary Split Setup",
   description: "Set up your salary source, wallets, beneficiaries, and the first split rule.",
 };
 
-export default async function Page({ searchParams }: { searchParams: Promise<Query> }) {
-  const [member, query] = await Promise.all([loadMember(), searchParams]);
+export default async function Page() {
+  const member = await loadMember();
   if (member.onboarding === "kyc") redirect("/kyc");
-  if (member.onboarding === "verified") redirect("/dashboard");
-  return (
-    <LiveSetup
-      dashboard={newMemberDashboard(member)}
-      initial={pick(query, "step", ["income", "bank", "card", "wallet", "recipient", "rule"], "income")}
-    />
-  );
+  const [kyc, split, banks] = await Promise.all([loadKyc(), loadSplit(), loadBanks()]);
+  if (!split) return <LiveUnavailable title="Salary Split Setup" />;
+  return <LiveSetup data={split} banks={banks} dashboard={dashboardData(member, kyc, split)} />;
 }

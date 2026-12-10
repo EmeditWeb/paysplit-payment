@@ -184,7 +184,7 @@ describe("KYC", () => {
         provider: "simulated",
         accountName: "PaySplit/Ada Okafor",
       });
-      expect(fake.calls).toMatchObject({ liveness: 3, match: 3, createAccount: 1 });
+      expect(fake.calls).toMatchObject({ faceRead: 3, liveness: 3, match: 3, createAccount: 1 });
       expect(fake.onboarding.get("user_1")).toBe("setup");
       const account = await app.request("/v1/salary-account", { headers: auth() });
       expect(await account.json()).toEqual(state.salaryAccount);
@@ -308,5 +308,21 @@ describe("KYC", () => {
       await app.request("/v1/kyc/salary-account", { method: "POST", headers: auth() });
       expect(fake.calls.createAccount).toBe(2); // one failed, one succeeded; the third call found the account
     });
+  });
+
+  it("uses the standard error shape for a malformed ID number", async () => {
+    await toIdentityStep();
+    const res = await identity({ method: "bvn", number: "123" });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({
+      error: { code: "VALIDATION_FAILED", details: [{ field: "number" }] },
+    });
+  });
+
+  it("issues the member's card on approval", async () => {
+    await toFaceStep();
+    followPrompts(await startChallenge());
+    expect((await sendFrames(3)).status).toBe(200);
+    expect(fake.cards.get("user_1")).toMatchObject({ brand: "mastercard", provider: "test" });
   });
 });

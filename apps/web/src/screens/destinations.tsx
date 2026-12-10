@@ -15,7 +15,7 @@ import {
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import type { Beneficiary, SplitRule, Transaction, Wallet } from "./fixtures";
-import { DestinationForm } from "./forms";
+import { type BankOptions, DestinationForm } from "./forms";
 import { Ledger } from "./ledger";
 import { MobileActionSuccess } from "./mobile-action-success";
 import { MobilePager } from "./mobile-app-frame";
@@ -24,6 +24,7 @@ import {
   ActionLink,
   Details,
   type FormContract,
+  type FormValues,
   focus,
   formatDate,
   Panel,
@@ -114,7 +115,11 @@ const beneficiaryColumns: TableColumn<Beneficiary>[] = [
     label: "Category",
     render: ({ category }) => <StatusBadge tone="neutral">{category}</StatusBadge>,
   },
-  { key: "date", label: "Next split", render: ({ nextSplitAt }) => formatDate(nextSplitAt) },
+  {
+    key: "date",
+    label: "Next split",
+    render: ({ nextSplitAt }) => (nextSplitAt ? formatDate(nextSplitAt) : "Not scheduled"),
+  },
   {
     key: "status",
     label: "Status",
@@ -125,6 +130,7 @@ const beneficiaryColumns: TableColumn<Beneficiary>[] = [
 ];
 
 type DestinationsProps = ScreenState &
+  BankOptions &
   FormContract & {
     tab: DestinationTab;
     wallets: CursorPage<Wallet>;
@@ -133,7 +139,7 @@ type DestinationsProps = ScreenState &
     dialog: DestinationDialog;
     onTabChange: (tab: DestinationTab) => void;
     onOpen: (dialog: DestinationDialog) => void;
-    onCreateRule: () => void;
+    onCreateRule: (values: FormValues) => void;
     onLoadMore?: () => void;
   };
 export function DestinationsScreen({
@@ -149,6 +155,8 @@ export function DestinationsScreen({
   onSubmit,
   errors,
   submitting,
+  banks,
+  testAccount,
   ...state
 }: DestinationsProps) {
   const gate = useGate();
@@ -278,6 +286,9 @@ export function DestinationsScreen({
           mobileTitle={dialog === "wallet" ? "Create New Wallet" : "Add Beneficiary"}
         >
           <DestinationForm
+            key={dialog}
+            {...(banks ? { banks } : {})}
+            testAccount={testAccount}
             kind={dialog === "wallet" ? "wallet" : "beneficiary"}
             onSubmit={onSubmit}
             submitting={submitting}
@@ -291,7 +302,10 @@ export function DestinationsScreen({
 }
 
 type DetailBase = ScreenState &
+  BankOptions &
   FormContract & {
+    /** Saved values for the edit form. */
+    initial?: Record<string, string>;
     transactions: CursorPage<Transaction>;
     linkedRule?: SplitRule;
     dialog: DestinationDialog;
@@ -337,6 +351,9 @@ export function DestinationDetail({
   onSubmit,
   submitting,
   errors,
+  initial,
+  banks,
+  testAccount,
   ...state
 }: DetailBase & { wallet?: Wallet; beneficiary?: Beneficiary }) {
   const gate = useGate();
@@ -348,10 +365,14 @@ export function DestinationDetail({
       <>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard label="Available Balance" money={wallet.balance} detail="Available in wallet" />
-          <MetricCard label="Total Allocated" money={wallet.balance} detail="Cumulative salary split" />
+          <MetricCard
+            label="Total Allocated"
+            money={wallet.received ?? wallet.balance}
+            detail="Cumulative salary split"
+          />
           <MetricCard
             label="Total Moved back"
-            money={{ amountMinor: 0, currency: "NGN" }}
+            money={wallet.movedBack ?? { amountMinor: 0, currency: "NGN" }}
             detail="Transferred to main salary"
           />
           <Panel title="Goal Progress Target">
@@ -458,6 +479,9 @@ export function DestinationDetail({
             />
           ) : (
             <DestinationForm
+              initial={initial}
+              {...(banks ? { banks } : {})}
+              testAccount={testAccount}
               onSubmit={onSubmit}
               submitting={submitting}
               {...(errors ? { errors } : {})}

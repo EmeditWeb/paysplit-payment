@@ -17,7 +17,16 @@ const ringWidth = 10.8;
 const arcGap = 260;
 const panelStyle = "min-w-0 rounded-[20px] border border-border bg-surface px-3 py-4 md:px-5";
 
-export function SalaryPartition({ parts, remaining }: { parts: readonly Partition[]; remaining: Money }) {
+export function SalaryPartition({
+  parts,
+  remaining,
+  planned,
+}: {
+  parts: readonly Partition[];
+  remaining: Money;
+  /** The amounts are what the rules will do with the next salary, not money that has moved. */
+  planned?: boolean | undefined;
+}) {
   let offset = 0;
   const arcs = parts.map((part) => {
     const length = Math.max(0, Math.min(10_000 - offset, part.basisPoints));
@@ -84,6 +93,9 @@ export function SalaryPartition({ parts, remaining }: { parts: readonly Partitio
           ) : null}
         </div>
       </div>
+      {planned ? (
+        <p className="mt-3 text-center text-sm text-field-hint">Planned for your next salary</p>
+      ) : null}
       {allocations.length ? (
         <ul className="mt-4 grid grid-cols-2 gap-3 px-2 pb-2">
           {allocations.map(({ label, money, tone }) => (

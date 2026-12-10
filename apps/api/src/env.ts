@@ -16,8 +16,16 @@ const EnvSchema = z.object({
   DOJAH_BASE_URL: z.url().default("https://sandbox.dojah.io"),
   /** 32 random bytes, base64. Encrypts BVN and NIN numbers at rest. */
   KYC_ENCRYPTION_KEY: z.string().min(1).optional(),
+  /** Luxand.cloud: reads faces and expressions in face check frames. */
+  LUXAND_API_TOKEN: z.string().min(1).optional(),
   /** Without it, salary accounts come from the simulated provider (labelled as simulated). */
   FLUTTERWAVE_SECRET_KEY: z.string().min(1).optional(),
+  /** The secret hash set on the webhook page in Flutterwave. Without it every webhook is refused. */
+  FLUTTERWAVE_WEBHOOK_HASH: z.string().min(16).optional(),
+  /** Without it, open pages don't hear about changes until they are reloaded. */
+  ABLY_API_KEY: z.string().includes(":").optional(),
+  /** Vercel sends this with the daily job. Without it the job is refused. */
+  CRON_SECRET: z.string().min(16).optional(),
   APP_VERSION: z.string().default(process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || "dev"),
 });
 

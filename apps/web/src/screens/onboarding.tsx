@@ -5,12 +5,14 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import { useCompletionSound } from "./completion-sound";
 import {
+  type BankOptions,
   bankFields,
   DestinationForm,
   incomeFields,
   paymentFields,
   RuleForm,
   type RuleOptions,
+  withInitial,
 } from "./forms";
 import styles from "./kyc.module.css";
 import { type KycIdentityMethod, KycNigeriaForm } from "./kyc-nigeria-form";
@@ -77,6 +79,8 @@ type KycProps = FormContract &
     /** The instruction to follow now, shown under the oval. */
     livenessPrompt?: string;
     captureLabel?: string;
+    /** Test-mode ID numbers, offered on the BVN/NIN step. */
+    testNumbers?: Record<KycIdentityMethod, string> | undefined;
   };
 export function KycScreen({
   stage,
@@ -92,6 +96,7 @@ export function KycScreen({
   camera,
   livenessPrompt = "Keep your face within the frame and follow the instructions.",
   captureLabel = "Take shot",
+  testNumbers,
   onSubmit,
   errors,
   submitting,
@@ -178,7 +183,7 @@ export function KycScreen({
                     label="Verification region"
                   />
                   {stage === "nigeria" ? (
-                    <KycNigeriaForm {...form} initialMethod={identityMethod} />
+                    <KycNigeriaForm {...form} initialMethod={identityMethod} testNumbers={testNumbers} />
                   ) : (
                     <ScreenForm {...form} fields={international} label="Submit for verification" />
                   )}
@@ -266,10 +271,16 @@ export function SetupScreen({
   onSubmit,
   errors,
   submitting,
+  banks,
+  testAccount,
+  initial,
   ...state
 }: FormContract &
   RuleOptions &
+  BankOptions &
   ScreenState & {
+    /** What is already saved for each stage, so going back edits it. */
+    initial?: Partial<Record<SetupStage, Record<string, string>>>;
     stage: SetupStage;
     background: ReactNode;
     onStageChange: (stage: SetupStage) => void;
@@ -304,7 +315,12 @@ export function SetupScreen({
               {setupTitles[stage]}
             </h3>
             {stage === "income" ? (
-              <ScreenForm {...form} fields={incomeFields} label="Continue" mobileLabel="Next" />
+              <ScreenForm
+                {...form}
+                fields={withInitial(incomeFields, initial?.income)}
+                label="Continue"
+                mobileLabel="Next"
+              />
             ) : null}
             {payment ? (
               <div className="grid gap-4">
@@ -330,7 +346,11 @@ export function SetupScreen({
             ) : null}
             {stage === "wallet" || stage === "recipient" ? (
               <DestinationForm
+                key={stage}
                 {...form}
+                {...(banks ? { banks } : {})}
+                testAccount={testAccount}
+                initial={initial?.[stage]}
                 kind={stage === "wallet" ? "wallet" : "beneficiary"}
                 label={stage === "wallet" ? "Next" : "Create Split Rule"}
               />

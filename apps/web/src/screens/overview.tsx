@@ -1,5 +1,6 @@
 "use client";
 
+import type { NotificationView } from "@paysplit/contracts";
 import {
   Avatar,
   Button,
@@ -11,7 +12,7 @@ import {
   type Money,
 } from "@paysplit/ui";
 import Image from "next/image";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { CashFlow, SalaryPartition } from "./dashboard-financials";
 import { DashboardNotifications } from "./dashboard-notifications";
 import type { Account, CashPeriod, Transaction, Wallet } from "./fixtures";
@@ -43,20 +44,37 @@ export type DashboardData = {
   nextSplitAt: string | null;
   cashFlow: CashPeriod[];
   parts: Partition[];
+  /** True until a salary has been split: the parts are then a plan. */
+  partsPlanned?: boolean;
   remaining: Money;
   transactions: CursorPage<Transaction>;
   wallets: CursorPage<Wallet>;
   onboarding: "verified" | "kyc" | "setup";
   changeBasisPoints: number;
+  /** Everything that ever came in, and everything rules have sent on. */
+  received: Money;
+  distributed: Money;
+  notifications: readonly NotificationView[];
 };
 
 type DashboardProps = ScreenState & {
   data: DashboardData;
   onExport: () => void;
   onSignOut: () => void;
+  onReadNotification?: (id: string) => void;
+  /** Shown under the account number: in test mode, a way to pay it a test salary. */
+  accountAction?: ReactNode;
   openModal?: "profile" | "notifications" | "signOut" | "onboarding" | null;
 };
-export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state }: DashboardProps) {
+export function DashboardScreen({
+  data,
+  onExport,
+  onSignOut,
+  onReadNotification,
+  accountAction,
+  openModal,
+  ...state
+}: DashboardProps) {
   const member = useMember();
   const gate = useGate();
   const [modal, setModal] = useState(openModal ?? null);
@@ -119,7 +137,7 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
               </div>
             </div>
             <div className="max-md:order-1">
-              <SalaryPartition parts={data.parts} remaining={data.remaining} />
+              <SalaryPartition parts={data.parts} remaining={data.remaining} planned={data.partsPlanned} />
             </div>
             <div className="max-md:order-3">
               <Ledger transactions={data.transactions} title="Recent Activity & Splits" />
@@ -177,6 +195,7 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
               { label: "Bank Name", value: data.salaryAccount.bankName },
             ]}
           />
+          {accountAction}
         </Modal>
         <Modal
           open={modal === "signOut"}
@@ -239,7 +258,11 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
         mobilePage
         mobileToolbar
       >
-        <DashboardNotifications transactions={data.transactions.data} referenceDate={data.createdAt} />
+        <DashboardNotifications
+          notifications={data.notifications}
+          referenceDate={data.createdAt}
+          onRead={onReadNotification}
+        />
       </Modal>
     </WebFrame>
   );
@@ -263,10 +286,10 @@ export function AnalyticsScreen({
     >
       <ScreenContent {...state}>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard label="Total Confirmed Inflow" money={data.balance} detail="100% settled" />
+          <MetricCard label="Total Confirmed Inflow" money={data.received} detail="100% settled" />
           <MetricCard
             label="Total Funds Distributed"
-            money={data.allocated}
+            money={data.distributed}
             detail="Automated across all rules"
           />
           <Panel title="Rule Execution Success">
@@ -287,7 +310,7 @@ export function AnalyticsScreen({
             balance={data.balance}
             changeBasisPoints={data.changeBasisPoints}
           />
-          <SalaryPartition parts={data.parts} remaining={data.remaining} />
+          <SalaryPartition parts={data.parts} remaining={data.remaining} planned={data.partsPlanned} />
         </div>
       </ScreenContent>
     </WebFrame>

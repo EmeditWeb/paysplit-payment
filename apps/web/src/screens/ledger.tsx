@@ -270,6 +270,7 @@ export function ReceiptScreen({
               },
               { label: "Timestamp", value: formatDate(transaction.createdAt) },
               { label: "Settlement Reference", value: transaction.reference },
+              ...(transaction.reason ? [{ label: "What happened", value: transaction.reason }] : []),
               {
                 label: "Status",
                 value: (

@@ -15,8 +15,14 @@ export function KycNigeriaForm({
   errors,
   submitting,
   onSubmit,
-}: FormContract & { initialMethod: KycIdentityMethod }) {
+  testNumbers,
+}: FormContract & {
+  initialMethod: KycIdentityMethod;
+  /** Numbers that work in test mode. Leave out when real IDs are checked. */
+  testNumbers?: Record<KycIdentityMethod, string> | undefined;
+}) {
   const [method, setMethod] = useState(initialMethod);
+  const [number, setNumber] = useState("");
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,7 +41,10 @@ export function KycNigeriaForm({
           value={method}
           required
           {...(errors?.identityMethod ? { error: errors.identityMethod } : {})}
-          onChange={(event) => setMethod(event.currentTarget.value === "NIN" ? "NIN" : "BVN")}
+          onChange={(event) => {
+            setMethod(event.currentTarget.value === "NIN" ? "NIN" : "BVN");
+            setNumber("");
+          }}
         />
         <Input
           key={method}
@@ -44,10 +53,20 @@ export function KycNigeriaForm({
           inputMode="numeric"
           pattern="[0-9]{11}"
           maxLength={11}
+          value={number}
+          onChange={(event) => setNumber(event.currentTarget.value)}
           placeholder={`Enter your 11-digit ${method}`}
           required
           {...(errors?.identityNumber ? { error: errors.identityNumber } : {})}
         />
+        {testNumbers ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-700">
+            <p>PaySplit is in test mode, so real {method}s won’t be found.</p>
+            <Button variant="outline" disabled={submitting} onClick={() => setNumber(testNumbers[method])}>
+              Use test {method}
+            </Button>
+          </div>
+        ) : null}
         <Button type="submit" disabled={submitting} className="mt-1 w-full">
           {submitting ? "Submitting…" : `Verify ${method}`}
         </Button>

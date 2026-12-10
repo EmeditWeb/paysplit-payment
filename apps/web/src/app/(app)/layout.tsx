@@ -1,7 +1,9 @@
 import { auth } from "@clerk/nextjs/server";
 import { canTransact } from "@paysplit/contracts";
 import type { ReactNode } from "react";
-import { loadMember } from "@/live/account";
+import { loadCard, loadMember } from "@/live/account";
+import { LiveCard } from "@/live/card";
+import { LiveUpdates } from "@/live/realtime";
 import { MemberProvider } from "@/screens/shared";
 
 // Every page in this group belongs to a signed-in member; anyone else is sent to sign in.
@@ -9,6 +11,7 @@ import { MemberProvider } from "@/screens/shared";
 export default async function MemberLayout({ children }: { children: ReactNode }) {
   await auth.protect();
   const member = await loadMember();
+  const card = member.onboarding === "kyc" ? null : await loadCard();
   return (
     <MemberProvider
       value={{
@@ -17,7 +20,8 @@ export default async function MemberLayout({ children }: { children: ReactNode }
         locked: !canTransact(member.onboarding),
       }}
     >
-      {children}
+      {member.onboarding === "kyc" ? null : <LiveUpdates />}
+      <LiveCard card={card}>{children}</LiveCard>
     </MemberProvider>
   );
 }

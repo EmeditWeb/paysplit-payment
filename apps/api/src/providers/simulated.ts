@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import type { PaymentProvider, PayoutResult } from "@paysplit/domain";
+import type { PayIn, PaymentProvider, PayoutResult } from "@paysplit/domain";
 
 /**
- * Stands in for the real payment provider while Flutterwave transfers are not enabled on the test account.
+ * Stands in for the real payment provider in tests and when there is no Flutterwave key.
  * Results are labelled "simulated" wherever they show. Outcomes depend on the destination account number so tests
  * and demos can choose them:
  *   ends in 0001 → the transfer fails (funds go back to the salary account)
@@ -19,6 +19,7 @@ const digits = (seed: string, length: number) => {
 
 export function createSimulatedProvider(): PaymentProvider {
   const payouts = new Map<string, { result: PayoutResult; settlesLater: boolean }>();
+  const payIns = new Map<string, PayIn>();
 
   return {
     name: "simulated",
@@ -33,10 +34,37 @@ export function createSimulatedProvider(): PaymentProvider {
       };
     },
 
+    async listBanks() {
+      return [
+        { code: "044", name: "Access Bank" },
+        { code: "058", name: "GTBank Plc" },
+        { code: "057", name: "Zenith Bank" },
+      ];
+    },
+
     async resolveAccount({ accountNumber }) {
       if (!/^\d{10}$/.test(accountNumber)) return null;
       return { accountName: `SIMULATED PAYEE ${accountNumber.slice(-4)}` };
     },
+
+    async startTestPayIn({ reference, amountKobo }) {
+      payIns.set(reference, {
+        reference,
+        providerReference: `sim_pay_${digits(reference, 12)}`,
+        amountKobo,
+        senderName: "Simulated employer",
+        receivedAt: new Date(),
+      });
+    },
+
+    async findPayIn(by) {
+      if ("reference" in by) return payIns.get(by.reference) ?? null;
+      return [...payIns.values()].find((p) => p.providerReference === by.id) ?? null;
+    },
+
+    listPayIns: async (since) => [...payIns.values()].filter((p) => p.receivedAt >= since),
+
+    payoutReference: (reference) => reference,
 
     async sendPayout(input) {
       const seen = payouts.get(input.reference);

@@ -6,6 +6,7 @@ Money is always `bigint` kobo. Percentages are basis points (10% = 1000). Member
 ```mermaid
 erDiagram
   members ||--o| salary_accounts : "has one"
+  members ||--o| payment_cards : "has one"
   members ||--o{ wallets : owns
   members ||--o{ beneficiaries : owns
   members ||--o{ split_rules : owns
@@ -20,28 +21,31 @@ erDiagram
   journal_entries ||--|{ postings : "sum to zero"
   ledger_accounts ||--o{ postings : "balance from"
   split_runs ||--o{ journal_entries : records
+  members ||--o{ notifications : "bell"
   members ||--o{ files : uploads
   members ||--o{ kyc_checks : "verifies with"
 ```
 
 ## Tables
 
-| Table             | What it holds                                                                                    |
-| ----------------- | ------------------------------------------------------------------------------------------------ |
-| `members`         | One row per member, created the first time the API sees their Clerk user. Payday is display only |
-| `salary_accounts` | The member's dedicated account number at the payment provider                                    |
-| `wallets`         | Internal pots (name, category, optional target). Balance comes from the ledger                   |
-| `beneficiaries`   | External bank accounts, with the account name the bank returned                                  |
-| `split_rules`     | One per destination: a fixed amount **or** a percentage, priority 1 to 10, draft/active/paused   |
-| `provider_events` | Raw webhooks, unique per provider event id                                                       |
-| `salary_payments` | Confirmed salary credits, unique per provider reference                                          |
-| `split_runs`      | One split: automatic (for a salary payment) or a member's Run Now                                |
-| `split_items`     | One line per rule in a run: wallet allocation, payout (with transfer reference), or skip         |
-| `ledger_accounts` | `salary:<member>`, `wallet:<wallet>`, `system:provider_clearing`, `system:payout_in_flight`      |
-| `journal_entries` | One money movement, unique reference                                                             |
-| `postings`        | The lines of an entry. Positive is a debit, negative a credit                                    |
-| `files`           | Uploaded files (profile photos), bytes in Vercel Blob                                            |
-| `kyc_checks`      | One per BVN/NIN attempt: masked, hashed and encrypted number, face check tries and the decision  |
+| Table             | What it holds                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------ |
+| `members`         | One row per member, created the first time the API sees their Clerk user. Holds the salary source      |
+| `salary_accounts` | The member's dedicated account number at the payment provider                                          |
+| `payment_cards`   | One virtual card per member: brand, last 4, expiry, provider. Never the full number                    |
+| `wallets`         | Internal pots (name, category, optional target, accent). Balance comes from the ledger                 |
+| `beneficiaries`   | External bank accounts, with the account name the bank returned                                        |
+| `split_rules`     | One per destination: name, fixed amount **or** a percentage, priority 1 to 10, draft/active/paused     |
+| `provider_events` | Raw webhooks, unique per provider event id                                                             |
+| `salary_payments` | Confirmed salary credits, unique per provider reference                                                |
+| `split_runs`      | One split: automatic (for a salary payment) or a member's Run Now                                      |
+| `split_items`     | One line per rule in a run: wallet allocation, payout (with transfer reference), or skip               |
+| `ledger_accounts` | `salary:<member>`, `wallet:<wallet>`, `system:provider_clearing`, `system:payout_in_flight`            |
+| `journal_entries` | One money movement, unique reference                                                                   |
+| `postings`        | The lines of an entry. Positive is a debit, negative a credit                                          |
+| `notifications`   | What the bell shows: title, text, read or not. Written in the same transaction as the money it reports |
+| `files`           | Uploaded files (profile photos), bytes in Vercel Blob                                                  |
+| `kyc_checks`      | One per BVN/NIN attempt: masked, hashed and encrypted number, face check tries and the decision        |
 
 ## Guarantees the database enforces
 
@@ -61,6 +65,7 @@ They are tested against Neon in `packages/db/src/ledger.db.test.ts`.
 | Amounts and percentages are in range      | Checks: fixed > 0, basis points 1 to 10000, priority 1 to 10            |
 | One ID number verifies one member         | Partial unique index on `kyc_checks(id_number_hash)` where approved     |
 | ID numbers are never stored readable      | Check: `id_number_masked` must have the masked shape                    |
+| A member has one card                     | `payment_cards` has one row per member                                  |
 | KYC statuses are known values             | Checks on `members.kyc_status` and `kyc_checks.status`                  |
 
 ## How money moves through the ledger

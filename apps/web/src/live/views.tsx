@@ -2,36 +2,39 @@
 
 import { useAuth, useClerk, useSession, useUser } from "@clerk/nextjs";
 import type { SessionWithActivitiesResource } from "@clerk/nextjs/types";
-import type { KycState } from "@paysplit/contracts";
-import { Toast } from "@paysplit/ui";
+import type { KycState, SetupState } from "@paysplit/contracts";
+import type { CursorPage, Money } from "@paysplit/ui";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { describe } from "@/auth/auth-flow";
-import { type DestinationDialog, DestinationsScreen, type DestinationTab } from "@/screens/destinations";
-import type { Account, Transaction } from "@/screens/fixtures";
+import type { Account, Transaction, Wallet } from "@/screens/fixtures";
 import type { KycIdentityMethod } from "@/screens/kyc-nigeria-form";
-import { type LedgerFilter, TransactionsScreen } from "@/screens/ledger";
-import { KycScreen, type KycStage, SetupScreen, type SetupStage } from "@/screens/onboarding";
+import { type LedgerFilter, ReceiptScreen, TransactionsScreen } from "@/screens/ledger";
+import { KycScreen, type KycStage } from "@/screens/onboarding";
 import { AnalyticsScreen, type DashboardData, DashboardScreen } from "@/screens/overview";
-import { type RuleFilter, RulesScreen } from "@/screens/rules";
 import { type Device, type Profile, SettingsScreen, type SettingsTab } from "@/screens/settings";
 import type { FormValues } from "@/screens/shared";
 import type { Member } from "./account";
+import { ApiError } from "./api";
 import { type CameraHandle, LiveCamera } from "./camera";
 import { kycApi, type LivenessChallenge } from "./kyc-api";
+import { exportAll, TestSalary } from "./money-actions";
+import { useNotice } from "./notice";
 import { uploadPhoto } from "./photo";
+import { moneyApi, splitApi } from "./split-api";
+import { toTransaction } from "./split-data";
 
-const empty = { data: [], nextCursor: null };
 const zero = { amountMinor: 0, currency: "NGN" } as const;
-// Said wherever a form has nowhere to save yet, instead of pretending it worked.
-const notLive = "This isn't saved yet. Wallets, beneficiaries and split rules go live with the PaySplit API.";
+
+/** A name starting with = + - or @ would run as a formula when the file is opened in a spreadsheet. */
+const asText = (value: string) => (/^[=+\-@\t\r]/.test(value) ? `'${value}` : value);
 
 function exportCsv(rows: readonly Transaction[]) {
   const cells = [
     ["Reference", "Destination", "Category", "Date", "Status", "Amount minor", "Currency"],
     ...rows.map((row) => [
       row.reference,
-      row.destination,
+      asText(row.destination),
       row.category,
       row.createdAt,
       row.status,
@@ -50,22 +53,25 @@ function exportCsv(rows: readonly Transaction[]) {
   URL.revokeObjectURL(url);
 }
 
-type Notice = { tone: "success" | "info" | "danger"; title: string } | null;
-function useNotice(): [ReactNode, (notice: Notice) => void] {
-  const [notice, setNotice] = useState<Notice>(null);
-  const node = notice ? (
-    <div className="fixed right-4 bottom-4 z-40">
-      <Toast tone={notice.tone} title={notice.title} onDismiss={() => setNotice(null)} />
-    </div>
-  ) : null;
-  return [node, setNotice];
-}
-
-export function LiveDashboard({ data }: { data: DashboardData }) {
+export function LiveDashboard({
+  data,
+  testSalary,
+}: {
+  data: DashboardData;
+  /** Test mode only: what to suggest as the amount. */
+  testSalary?: Money | undefined;
+}) {
   const { signOut } = useClerk();
+  const { getToken } = useAuth();
   return (
     <DashboardScreen
       data={data}
+      accountAction={testSalary ? <TestSalary suggested={testSalary} /> : null}
+      onReadNotification={(id) =>
+        void getToken()
+          .then((token) => moneyApi.readNotification(token, id))
+          .catch(() => undefined)
+      }
       onExport={() => exportCsv(data.transactions.data)}
       onSignOut={() => signOut({ redirectUrl: "/sign-in" })}
     />
@@ -76,18 +82,79 @@ export function LiveAnalytics({ data }: { data: DashboardData }) {
   return <AnalyticsScreen data={data} onExport={() => exportCsv(data.transactions.data)} />;
 }
 
-export function LiveTransactions() {
+type Rows = CursorPage<Transaction>;
+
+export function LiveTransactions({ initial }: { initial: Rows }) {
+  const { getToken } = useAuth();
+  const [notice, show] = useNotice();
   const [filter, setFilter] = useState<LedgerFilter>("all");
   const [search, setSearch] = useState("");
+  // null shows the first page the server sent, which is also what a refresh updates.
+  const [found, setFound] = useState<Rows | null>(null);
+  const rows = found ?? initial;
+  const term = search.trim();
+
+  const fetchPage = useCallback(
+    async (cursor?: string | null): Promise<Rows> => {
+      const query = new URLSearchParams();
+      if (filter !== "all") query.set("type", filter);
+      if (term) query.set("search", term);
+      if (cursor) query.set("cursor", cursor);
+      const page = await moneyApi.transactions(await getToken(), query);
+      return { data: page.data.map(toTransaction), nextCursor: page.nextCursor };
+    },
+    [filter, term, getToken],
+  );
+  const failed = useCallback(
+    (err: unknown) =>
+      show({ tone: "danger", title: err instanceof Error ? err.message : "Something went wrong." }),
+    [show],
+  );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new first page means something changed, so search again
+  useEffect(() => {
+    if (filter === "all" && !term) return setFound(null);
+    let current = true;
+    const timer = setTimeout(() => {
+      fetchPage()
+        .then((page) => current && setFound(page))
+        .catch((err) => current && failed(err));
+    }, 300);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [filter, term, fetchPage, failed, initial]);
+
   return (
-    <TransactionsScreen
-      transactions={empty}
-      onExport={() => exportCsv([])}
-      filter={filter}
-      search={search}
-      onFilterChange={setFilter}
-      onSearchChange={setSearch}
-      onLoadMore={() => undefined}
+    <>
+      <TransactionsScreen
+        transactions={rows}
+        onExport={() => void exportAll(rows, fetchPage).then(exportCsv).catch(failed)}
+        filter={filter}
+        search={search}
+        onFilterChange={setFilter}
+        onSearchChange={setSearch}
+        onLoadMore={() =>
+          void fetchPage(rows.nextCursor)
+            .then((next) => setFound({ ...next, data: [...rows.data, ...next.data] }))
+            .catch(failed)
+        }
+      />
+      {notice}
+    </>
+  );
+}
+
+export function LiveReceipt({ transaction, transactions }: { transaction: Transaction; transactions: Rows }) {
+  const router = useRouter();
+  return (
+    <ReceiptScreen
+      transactions={transactions}
+      transaction={transaction}
+      open
+      onClose={() => router.push("/transactions")}
+      onExport={() => exportCsv([transaction])}
     />
   );
 }
@@ -105,6 +172,8 @@ const countryCodes: Record<string, string> = {
   "United Kingdom": "GB",
   "United States": "US",
 };
+/** Dojah's published sandbox IDs. Any other number is "not found" there. */
+const sandboxIds = { BVN: "22222222222", NIN: "70123456789" };
 const kycBack: Partial<Record<KycStage, KycStage>> = {
   nigeria: "profile",
   international: "profile",
@@ -183,6 +252,7 @@ export function LiveKyc({ initial, loadError }: { initial: KycState | null; load
         stage={stage}
         phoneHint={state?.maskedPhone ?? "your phone"}
         identityMethod={identityMethod}
+        testNumbers={state?.sandbox ? sandboxIds : undefined}
         codeSent={false}
         onStageChange={setStage}
         onPrevious={() => {
@@ -229,113 +299,6 @@ export function LiveKyc({ initial, loadError }: { initial: KycState | null; load
   );
 }
 
-const setupNext: Record<SetupStage, SetupStage> = {
-  income: "bank",
-  bank: "wallet",
-  card: "wallet",
-  wallet: "recipient",
-  recipient: "rule",
-  rule: "rule",
-  complete: "complete",
-};
-const setupBack: Record<SetupStage, SetupStage> = {
-  income: "income",
-  bank: "income",
-  card: "income",
-  wallet: "bank",
-  recipient: "wallet",
-  rule: "recipient",
-  complete: "rule",
-};
-export function LiveSetup({ initial, dashboard }: { initial: SetupStage; dashboard: DashboardData }) {
-  const router = useRouter();
-  const [stage, setStage] = useState(initial);
-  const [notice, show] = useNotice();
-  return (
-    <>
-      <SetupScreen
-        stage={stage}
-        background={<LiveDashboard data={dashboard} />}
-        wallets={[]}
-        beneficiaries={[]}
-        onClose={() => router.push("/dashboard")}
-        onStageChange={setStage}
-        onPrevious={() => setStage(setupBack[stage])}
-        onSkip={() => setStage("wallet")}
-        onSubmit={() =>
-          stage === "rule" ? show({ tone: "info", title: notLive }) : setStage(setupNext[stage])
-        }
-        submitting={false}
-      />
-      {notice}
-    </>
-  );
-}
-
-export function LiveDestinations({
-  initialTab,
-  initialDialog,
-}: {
-  initialTab: DestinationTab;
-  initialDialog: DestinationDialog;
-}) {
-  const router = useRouter();
-  const [tab, setTab] = useState(initialTab);
-  const [dialog, setDialog] = useState(initialDialog);
-  const [notice, show] = useNotice();
-  return (
-    <>
-      <DestinationsScreen
-        dialog={dialog}
-        onOpen={setDialog}
-        tab={tab}
-        onTabChange={setTab}
-        wallets={empty}
-        beneficiaries={empty}
-        transactions={empty}
-        onCreateRule={() => router.push("/split-rules?action=create")}
-        onSubmit={() => {
-          setDialog(null);
-          show({ tone: "info", title: notLive });
-        }}
-        submitting={false}
-      />
-      {notice}
-    </>
-  );
-}
-
-export function LiveRules({ create }: { create: boolean }) {
-  const [filter, setFilter] = useState<RuleFilter>("all");
-  const [dialog, setDialog] = useState<"create" | "detail" | null>(create ? "create" : null);
-  const [notice, show] = useNotice();
-  return (
-    <>
-      <RulesScreen
-        splitRules={empty}
-        salary={zero}
-        allocated={zero}
-        remaining={zero}
-        basisPoints={0}
-        wallets={[]}
-        beneficiaries={[]}
-        filter={filter}
-        onFilterChange={setFilter}
-        dialog={dialog}
-        selected={null}
-        onOpen={(open) => setDialog(open)}
-        onToggle={() => setDialog(null)}
-        onSubmit={() => {
-          setDialog(null);
-          show({ tone: "info", title: notLive });
-        }}
-        submitting={false}
-      />
-      {notice}
-    </>
-  );
-}
-
 const text = (values: FormValues, name: string) => String(values[name] ?? "").trim();
 
 function toDevice(session: SessionWithActivitiesResource, currentId: string | undefined): Device {
@@ -352,11 +315,15 @@ function toDevice(session: SessionWithActivitiesResource, currentId: string | un
 export function LiveSettings({
   member,
   account,
+  salarySource,
+  wallets,
   initial,
   tier,
 }: {
   member: Member;
   account: Account;
+  salarySource: SetupState["salarySource"];
+  wallets: Wallet[];
   initial: SettingsTab;
   tier: string;
 }) {
@@ -386,20 +353,29 @@ export function LiveSettings({
 
   const profile: Profile = {
     ...member,
-    employerName: "",
-    payday: null,
-    monthlySalary: zero,
+    employerName: salarySource?.employerName ?? "",
+    payday: salarySource?.payday ?? null,
+    monthlySalary: salarySource?.monthlySalary ?? zero,
   };
 
   async function save(values: FormValues) {
     if (!user) return;
     setErrors(undefined);
-    if (tab === "salary") return show({ tone: "info", title: notLive });
     if (tab === "security" && text(values, "newPassword") !== text(values, "confirmPassword"))
       return setErrors({ confirmPassword: "The passwords don't match." });
     setSubmitting(true);
     try {
-      if (tab === "security") {
+      if (tab === "salary") {
+        const { monthlySalary } = values;
+        await splitApi.salarySource(await getToken(), {
+          employerName: text(values, "employerName"),
+          monthlySalary:
+            typeof monthlySalary === "object" && "amountMinor" in monthlySalary ? monthlySalary : zero,
+          payday: Number(values.payday),
+        });
+        show({ tone: "success", title: "Salary details saved" });
+        router.refresh();
+      } else if (tab === "security") {
         await user.updatePassword({
           currentPassword: text(values, "currentPassword"),
           newPassword: text(values, "newPassword"),
@@ -411,6 +387,10 @@ export function LiveSettings({
         router.refresh();
       }
     } catch (error) {
+      if (error instanceof ApiError) {
+        setErrors(error.fields);
+        return show({ tone: "danger", title: error.message });
+      }
       const outcome = describe(error);
       // Clerk calls the new password plain "password"; on this form it is the newPassword field.
       const fieldErrors = outcome.errors?.password
@@ -444,7 +424,7 @@ export function LiveSettings({
         }}
         profile={profile}
         salaryAccount={account}
-        wallets={empty}
+        wallets={{ data: wallets, nextCursor: null }}
         devices={{ data: sessions.map((item) => toDevice(item, session?.id)), nextCursor: null }}
         tab={tab}
         onTabChange={setTab}

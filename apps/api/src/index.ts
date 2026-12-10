@@ -6,14 +6,21 @@ import { createServices } from "./adapters.js";
 import { type AppEnv, createApp } from "./app.js";
 import { loadEnv } from "./env.js";
 import { createLogger } from "./logger.js";
+import { createAbly, noRealtime } from "./providers/ably.js";
 import { createDojahProvider } from "./providers/dojah.js";
-import { createFlutterwaveAccounts } from "./providers/flutterwave.js";
+import { createFlutterwave, flutterwaveTestAccount } from "./providers/flutterwave.js";
+import { createLuxandReader } from "./providers/luxand.js";
 import { createSimulatedProvider } from "./providers/simulated.js";
+import { createTestCards } from "./providers/test-card.js";
 import { createIdSecrets } from "./secrets.js";
 
 const env = loadEnv();
 const logger = createLogger(env.LOG_LEVEL);
 const db = env.DATABASE_URL ? createDb(env.DATABASE_URL) : undefined;
+
+const provider = env.FLUTTERWAVE_SECRET_KEY
+  ? createFlutterwave({ secretKey: env.FLUTTERWAVE_SECRET_KEY })
+  : createSimulatedProvider();
 
 const services =
   db &&
@@ -21,7 +28,8 @@ const services =
   env.BLOB_READ_WRITE_TOKEN &&
   env.DOJAH_APP_ID &&
   env.DOJAH_SECRET_KEY &&
-  env.KYC_ENCRYPTION_KEY
+  env.KYC_ENCRYPTION_KEY &&
+  env.LUXAND_API_TOKEN
     ? createServices({
         db,
         clerkSecretKey: env.CLERK_SECRET_KEY,
@@ -32,9 +40,17 @@ const services =
           secretKey: env.DOJAH_SECRET_KEY,
           baseUrl: env.DOJAH_BASE_URL,
         }),
-        salaryAccounts: env.FLUTTERWAVE_SECRET_KEY
-          ? createFlutterwaveAccounts({ secretKey: env.FLUTTERWAVE_SECRET_KEY })
-          : createSimulatedProvider(),
+        faceReader: createLuxandReader({
+          token: env.LUXAND_API_TOKEN,
+          onMeasure: (measure) => logger.info({ measure }, "kyc: face check frame read"),
+        }),
+        salaryAccounts: provider,
+        banks: provider,
+        payments: provider,
+        realtime: env.ABLY_API_KEY ? createAbly({ key: env.ABLY_API_KEY }) : noRealtime,
+        // Only a provider in test mode can make test payments.
+        testAccount: provider.startTestPayIn ? flutterwaveTestAccount : null,
+        cards: createTestCards(),
         idSecrets: createIdSecrets(env.KYC_ENCRYPTION_KEY),
       })
     : undefined;

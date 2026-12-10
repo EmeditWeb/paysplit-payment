@@ -58,9 +58,15 @@ export function Modal({
       style={{ "--dialog-width": `${width ?? (wide ? 678 : 540)}px` } as CSSProperties}
       aria-labelledby={`${id}-title`}
       aria-describedby={description || mobileDescription ? `${id}-description` : undefined}
+      // React passes both events up from a dialog inside this one, so each dialog only answers its own.
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         onClose();
+      }}
+      // Browsers can close a dialog on Escape without a cancel event first; the owner must still hear about it.
+      onClose={(event) => {
+        if (open && event.target === event.currentTarget) onClose();
       }}
       className={`paysplit-dialog fixed inset-x-0 bottom-0 m-0 max-h-[calc(100dvh-1rem)] w-full max-w-none overflow-y-auto rounded-t-[20px] bg-surface text-charcoal shadow-xl backdrop:bg-black/50 md:inset-0 md:m-auto md:w-[calc(100%-2rem)] md:rounded-[20px] md:max-w-(--dialog-width) ${mobilePage ? "paysplit-app-dialog-page max-md:inset-0 max-md:h-dvh max-md:max-h-dvh max-md:rounded-none max-md:shadow-none" : ""} ${className}`}
     >

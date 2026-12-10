@@ -1,5 +1,5 @@
 import { AppError } from "@paysplit/contracts";
-import type { IdentityRecord, KycMethod, LivenessReading, VerificationProvider } from "@paysplit/domain";
+import type { IdentityRecord, KycMethod, LiveCheck, VerificationProvider } from "@paysplit/domain";
 
 /**
  * Dojah identity checks. Sandbox base URL: https://sandbox.dojah.io (every ID returns the same test person, so names
@@ -7,7 +7,7 @@ import type { IdentityRecord, KycMethod, LivenessReading, VerificationProvider }
  *   BVN lookup: GET /api/v1/kyc/bvn/full?bvn=   NIN lookup: GET /api/v1/kyc/nin?nin=
  *   Face match: POST /api/v1/kyc/{bvn|nin}/verify { bvn|nin, selfie_image } → entity.selfie_verification
  *   Liveness:   POST /api/v1/ml/liveness { image } → entity.liveness { liveness_check, liveness_probability }
- *               and entity.face { face_detected, multiface_detected, details.smile, details.mouth_open }
+ *               (faces and expressions are read by Luxand instead; the sandbox returns canned ones)
  * Images are base64 without the data-URL prefix.
  * An unknown number comes back as 400 or 404 with an error message; anything else unexpected is a provider outage.
  * Response bodies hold personal data and photos: nothing from them is logged.
@@ -61,26 +61,17 @@ export function createDojahProvider(opts: {
       };
     },
 
-    async checkLiveness(imageBase64): Promise<LivenessReading> {
+    async checkLiveness(imageBase64): Promise<LiveCheck> {
       const { status, entity } = await call("/api/v1/ml/liveness", { image: stripPrefix(imageBase64) });
       if (status !== 200 || !entity) throw new AppError("SERVICE_UNAVAILABLE");
-      const face = (entity.face ?? {}) as {
-        face_detected?: unknown;
-        multiface_detected?: unknown;
-        details?: { smile?: { value?: unknown }; mouth_open?: { value?: unknown } };
-      };
       const liveness = (entity.liveness ?? {}) as {
         liveness_check?: unknown;
         liveness_probability?: unknown;
       };
       return {
-        faceDetected: face.face_detected === true,
-        multipleFaces: face.multiface_detected === true,
         live: liveness.liveness_check === true,
         liveProbability:
           typeof liveness.liveness_probability === "number" ? liveness.liveness_probability : 0,
-        smiling: face.details?.smile?.value === true,
-        mouthOpen: face.details?.mouth_open?.value === true,
       };
     },
 

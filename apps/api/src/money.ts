@@ -1,0 +1,281 @@
+import {
+  AppError,
+  type MoneySummary,
+  type NotificationView,
+  type TransactionView,
+} from "@paysplit/contracts";
+import type { Notification } from "@paysplit/db";
+import type { PayIn } from "@paysplit/domain";
+import type { Logger } from "./logger.js";
+import { NotEnoughMoney, type Services, type SplitPartRow, type TransactionRow } from "./services.js";
+
+const ngn = (kobo: bigint) => ({ amountMinor: Number(kobo), currency: "NGN" as const });
+const pageSize = 20;
+/** Enough to try everything out, and it keeps one person from filling the provider's test account. */
+export const testSalariesPerDay = 10;
+
+/**
+ * Our own reference on every pay-in says whose it is: `ps-acct-<member>` for a salary account, `ps-test-<member>-<id>`
+ * for a test salary. Flutterwave returns it when we look the payment up, so it can't be forged by a webhook.
+ */
+const memberOf = (reference: string) => /^ps-(?:acct|test)-(user_[A-Za-z0-9]+)(?:-|$)/.exec(reference)?.[1];
+
+const part = (p: SplitPartRow, ofKobo: bigint) => ({
+  type: p.type,
+  name: p.name,
+  money: ngn(p.amountKobo),
+  basisPoints: ofKobo > 0n ? Number((p.amountKobo * 10_000n) / ofKobo) : 0,
+});
+const total = (parts: SplitPartRow[]) => parts.reduce((sum, p) => sum + p.amountKobo, 0n);
+
+const transactionView = (t: TransactionRow): TransactionView => ({
+  id: t.id,
+  reference: `PS-${t.id.slice(0, 8).toUpperCase()}`,
+  type: t.type,
+  title: t.title,
+  category: t.category,
+  money: ngn(t.amountKobo),
+  status: t.status,
+  reason:
+    t.status === "failed"
+      ? "The bank transfer didn't go through. The money is back in your salary account."
+      : null,
+  createdAt: t.createdAt.toISOString(),
+});
+const notificationView = (n: Notification): NotificationView => ({
+  id: n.id,
+  kind: n.kind,
+  title: n.title,
+  body: n.body,
+  read: n.readAt !== null,
+  createdAt: n.createdAt.toISOString(),
+});
+
+/** Salaries in, splits, payouts and what the member sees of them. */
+export function createMoney(
+  s: Services,
+  log: Pick<Logger, "info" | "warn" | "error">,
+  opts: { now?: () => Date; wait?: (ms: number) => Promise<void> } = {},
+) {
+  const now = opts.now ?? (() => new Date());
+  const wait = opts.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+  /** Tells the member's open pages to reload. A missed message only means a later refresh, so it never throws. */
+  const changed = (memberId: string) =>
+    s.realtime.publish(memberId).catch(() => log.warn({ memberId }, "realtime: publish failed"));
+
+  async function check(reference: string) {
+    const found = await s.payments.findPayout(reference);
+    if (!found || found.status === "in_flight") return found;
+    const settled = await s.money.settlePayout(reference, { ...found, status: found.status });
+    if (settled) await changed(settled.memberId);
+    return found;
+  }
+
+  /** Sends everything queued for a member. An unclear answer leaves the payout in flight; `reconcile` settles it. */
+  async function sendPayouts(memberId: string) {
+    for (const p of await s.money.openPayouts({ memberId })) {
+      if (p.status !== "queued" || !(await s.money.claimPayout(p.reference, s.payments.name))) continue;
+      try {
+        const result = await s.payments.sendPayout(p);
+        if (result.status !== "in_flight")
+          await s.money.settlePayout(p.reference, { ...result, status: result.status });
+      } catch {
+        log.warn({ reference: p.reference }, "payout: no clear answer, will check again");
+      }
+    }
+  }
+
+  /** Credits a confirmed pay-in, splits it and starts the payouts. Safe to call again for the same payment. */
+  async function receive(payIn: PayIn) {
+    const memberId = memberOf(payIn.reference);
+    if (!memberId) {
+      log.warn({ providerReference: payIn.providerReference }, "pay-in: not for a PaySplit member");
+      return;
+    }
+    const outcome = await s.money.receiveSalary({
+      memberId,
+      provider: s.payments.name,
+      providerReference: payIn.providerReference,
+      amountKobo: payIn.amountKobo,
+      // Flutterwave's test payments come from a made-up person.
+      senderName: payIn.reference.startsWith("ps-test-") ? "Flutterwave test" : payIn.senderName,
+      receivedAt: payIn.receivedAt,
+    });
+    log.info({ memberId, outcome }, "pay-in: processed");
+    if (outcome === "unknown_member") return;
+    // Also after "already_received", in case the first attempt stopped before its payouts were sent.
+    await sendPayouts(memberId);
+    if (outcome === "received") await changed(memberId);
+  }
+
+  /**
+   * Finishes payouts that stopped half way: sends what was never sent, and asks the provider about the rest. A
+   * payout the provider has never seen is sent again under the same reference, which it refuses to pay twice.
+   */
+  async function reconcile(olderThanMs: number, memberId?: string) {
+    const open = await s.money.openPayouts({
+      memberId,
+      untouchedSince: new Date(now().getTime() - olderThanMs),
+    });
+    for (const p of open) {
+      try {
+        if (p.status === "queued") await sendPayouts(p.memberId);
+        else if (!(await check(p.reference))) await s.payments.sendPayout(p);
+      } catch (err) {
+        log.error({ reference: p.reference, err }, "reconcile: payout still open");
+      }
+    }
+    return open.length;
+  }
+
+  return {
+    receive,
+    reconcile,
+    sendPayouts,
+
+    /**
+     * Sends the member a test salary through Flutterwave's test mode and waits for it to be confirmed. If that takes
+     * too long the webhook finishes the job.
+     */
+    async sendTestSalary(member: { id: string; email: string }, amountKobo: bigint) {
+      if (!s.payments.startTestPayIn) throw new AppError("NOT_FOUND");
+      if (
+        (await s.money.salariesSince(member.id, new Date(now().getTime() - 86_400_000))) >= testSalariesPerDay
+      )
+        throw new AppError("RATE_LIMITED", {
+          message: "That's enough test salaries for today. Try again tomorrow.",
+        });
+      const reference = `ps-test-${member.id}-${crypto.randomUUID().slice(0, 8)}`;
+      await s.payments.startTestPayIn({ reference, email: member.email, amountKobo });
+      for (const ms of [4000, 4000, 5000, 6000, 8000, 10_000]) {
+        await wait(ms);
+        const payIn = await s.payments.findPayIn({ reference }).catch(() => null);
+        if (payIn) {
+          await receive(payIn);
+          return { status: "arrived" as const };
+        }
+      }
+      return { status: "on_its_way" as const };
+    },
+
+    async runNow(memberId: string) {
+      if (!(await s.money.runNow(memberId)))
+        throw new AppError("CONFLICT", { message: "There's nothing left for your rules to split." });
+      await sendPayouts(memberId);
+      await changed(memberId);
+    },
+
+    async moveToSalary(memberId: string, input: { walletId: string; amountKobo: bigint; key: string }) {
+      const found = await s.money.moveToSalary(memberId, input).catch((err: unknown) => {
+        if (err instanceof NotEnoughMoney)
+          throw new AppError("VALIDATION_FAILED", { details: [{ field: "money", message: err.message }] });
+        throw err;
+      });
+      if (!found) throw new AppError("NOT_FOUND");
+      await changed(memberId);
+    },
+
+    /**
+     * A signed Flutterwave message. Only its id is used: the payment or transfer is looked up at Flutterwave, so a
+     * made-up amount is never believed. Throwing makes Flutterwave send it again.
+     */
+    async handleEvent(event: { type: string; id: string; reference: string; payload: unknown }) {
+      const key = { provider: s.payments.name, eventId: `${event.type}:${event.id}` };
+      if ((await s.money.recordEvent({ ...key, type: event.type, payload: event.payload })) === "done")
+        return;
+      if (event.type === "charge.completed") {
+        const payIn = await s.payments.findPayIn({ id: event.id });
+        if (payIn) await receive(payIn);
+      } else if (event.type === "transfer.completed")
+        await check(s.payments.payoutReference(event.reference));
+      await s.money.finishEvent(key);
+    },
+
+    /**
+     * The daily check. Credits salaries whose webhook never arrived, finishes open payouts, and makes sure the
+     * ledger still adds up. An account that doesn't is logged as an error for a person to look at, never "fixed".
+     */
+    async dailyCheck() {
+      const payIns = await s.payments.listPayIns(new Date(now().getTime() - 3 * 86_400_000));
+      let failed = 0;
+      for (const payIn of payIns)
+        await receive(payIn).catch((err: unknown) => {
+          failed++;
+          log.error({ providerReference: payIn.providerReference, err }, "daily check: pay-in not processed");
+        });
+      const payouts = await reconcile(10 * 60_000);
+      const brokenAccounts = await s.money.brokenAccounts();
+      if (brokenAccounts.length) log.error({ brokenAccounts }, "daily check: ledger does not add up");
+      return { payIns: payIns.length, failed, payouts, brokenAccounts: brokenAccounts.length };
+    },
+
+    async summary(memberId: string): Promise<MoneySummary> {
+      const m = await s.money.summary(memberId);
+      const salaryKobo = m.latest?.salaryKobo ?? 0n;
+      return {
+        balance: ngn(m.balanceKobo),
+        received: ngn(m.receivedKobo),
+        distributed: ngn(m.distributedKobo),
+        latest: m.latest && {
+          salary: ngn(salaryKobo),
+          allocated: ngn(total(m.latest.parts)),
+          remaining: ngn(salaryKobo - total(m.latest.parts)),
+          receivedAt: m.latest.receivedAt.toISOString(),
+          parts: m.latest.parts.map((p) => part(p, salaryKobo)),
+        },
+        cashFlow: m.cashFlow.map((c) => ({
+          month: c.month,
+          wallet: ngn(c.walletKobo),
+          beneficiary: ngn(c.beneficiaryKobo),
+        })),
+        runNow: { total: ngn(total(m.runNow)), parts: m.runNow.map((p) => part(p, salaryKobo)) },
+      };
+    },
+
+    async transactions(
+      memberId: string,
+      q: {
+        type?: TransactionRow["type"] | undefined;
+        destinationId?: string | undefined;
+        search?: string | undefined;
+        cursor?: string | undefined;
+      },
+    ) {
+      let cursor: [string, string, string] | null = null;
+      if (q.cursor) {
+        const [at = "", seq = "", id = ""] = Buffer.from(q.cursor, "base64url").toString().split("|");
+        if (
+          !/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d+)?[+-]\d\d(:\d\d)?$/.test(at) ||
+          !/^\d$/.test(seq) ||
+          !/^[0-9a-f-]{36}$/.test(id)
+        )
+          throw new AppError("VALIDATION_FAILED", {
+            details: [{ field: "cursor", message: "Start again from the first page." }],
+          });
+        cursor = [at, seq, id];
+      }
+      const { rows, next } = await s.money.transactions(memberId, {
+        limit: pageSize,
+        cursor,
+        ...(q.type ? { type: q.type } : {}),
+        ...(q.destinationId ? { destinationId: q.destinationId } : {}),
+        ...(q.search ? { search: q.search } : {}),
+      });
+      return {
+        data: rows.map(transactionView),
+        nextCursor: next ? Buffer.from(next.join("|")).toString("base64url") : null,
+      };
+    },
+
+    async transaction(memberId: string, id: string) {
+      const { rows } = await s.money.transactions(memberId, { id, limit: 1, cursor: null });
+      if (!rows[0]) throw new AppError("NOT_FOUND");
+      return transactionView(rows[0]);
+    },
+
+    notifications: async (memberId: string) => (await s.money.notifications(memberId)).map(notificationView),
+    markRead: (memberId: string, id: string) => s.money.markRead(memberId, id),
+    realtime: (memberId: string) => s.realtime.access(memberId),
+  };
+}

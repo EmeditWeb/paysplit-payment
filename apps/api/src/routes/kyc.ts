@@ -10,6 +10,7 @@ import {
 } from "@paysplit/contracts";
 import { livenessPrompts, livenessRules } from "@paysplit/domain";
 import { bodyLimit } from "hono/body-limit";
+import { validationHook } from "../errors.js";
 import { normalizeFrame } from "../images.js";
 import { createKyc } from "../kyc.js";
 import type { Services } from "../services.js";
@@ -159,7 +160,7 @@ export function kycRoutes(
   services: Services | undefined,
   opts: { onAccountError?: (err: unknown) => void } = {},
 ) {
-  const app = new OpenAPIHono<MemberEnv>();
+  const app = new OpenAPIHono<MemberEnv>({ defaultHook: validationHook });
   const member = requireMember(services);
   app.use("/kyc", member);
   app.use("/kyc/*", member);

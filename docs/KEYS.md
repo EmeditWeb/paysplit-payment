@@ -72,7 +72,13 @@ payouts. Paystack was dropped in M0 because its test mode would not issue dedica
    Transfers must also be enabled for the API: in Test mode, open **Settings → Business Preferences → Security**,
    and under **Transfer preferences** choose **Enable Transfers via API and Dashboard**. Without it the API answers
    "merchant is not enabled to make transfers". Keep **Collections** on "API and Checkout".
-7. Leave webhooks empty for now. We set them in Milestone 4.
+7. **Webhooks (once the API is deployed).** Make a long random secret and store it with
+   `pnpm secrets:set FLUTTERWAVE_WEBHOOK_HASH`. Then open **Settings → Webhooks** in Flutterwave and enter the same secret as
+   the **Secret hash** and `https://paysplit-api.vercel.app/v1/webhooks/flutterwave` as the URL. Turn on retries.
+   Webhooks can't reach a local machine; the test salary button works there without them.
+8. If payouts stop working on your own machine, your public IP has probably changed. Update it under **IP Whitelisting**.
+9. Test beneficiary accounts: Access Bank (044) `0690000031`, `0690000032`, `0690000040`. Real accounts are "not
+   found" in test mode.
 
 ### 4. Dojah (KYC sandbox) → `DOJAH_APP_ID`, `DOJAH_SECRET_KEY`
 
@@ -82,13 +88,32 @@ payouts. Paystack was dropped in M0 because its test mode would not issue dedica
 4. Open **Developers → Configuration** (sometimes labelled **API Keys**).
 5. Copy the **App ID** and run `pnpm secrets:set DOJAH_APP_ID`.
 6. Copy the **Secret Key** for sandbox (starts with `test_sk_`) and run `pnpm secrets:set DOJAH_SECRET_KEY`.
-7. No widget is needed. PaySplit has its own face check screen and calls Dojah's APIs directly.
+7. Test IDs: BVN `22222222222`, NIN `70123456789`. Real numbers are "not found" in the sandbox.
+8. No widget is needed. PaySplit has its own face check screen and calls Dojah's APIs directly.
 
 `KYC_ENCRYPTION_KEY` is not from any website: it is 32 random bytes generated on your machine and saved with
 `pnpm secrets:set KYC_ENCRYPTION_KEY`. It encrypts BVN and NIN numbers in the database. Losing it makes stored numbers
 unreadable, so the deployed API keeps its own copy in Vercel's encrypted environment variables.
 
-### 5. Vercel (hosting): no key in `.env`
+### 5. Luxand.cloud (face reading) → `LUXAND_API_TOKEN`
+
+Reads each face check picture for real (how many faces, smiling, mouth open). Dojah's sandbox can't, because it
+returns the same canned answer for every picture.
+
+1. Sign up at <https://dashboard.luxand.cloud>. The free plan needs no card and includes 500 requests a month.
+2. Copy the token from <https://dashboard.luxand.cloud/token> and run `pnpm secrets:set LUXAND_API_TOKEN`.
+
+One face check uses 6 requests (3 pictures, 2 readings each), so the free plan covers about 80 face checks a month.
+
+### 6. Ably (live updates) → `ABLY_API_KEY`
+
+1. Sign up at <https://ably.com> (free, no card) and create an app called `paysplit`.
+2. Open its **API Keys** tab and copy a key that can **publish** and **subscribe**.
+3. Run `pnpm secrets:set ABLY_API_KEY` and paste it.
+
+Without it everything works, but an open page only shows changes made elsewhere after a reload.
+
+### 7. Vercel (hosting): no key in `.env`
 
 1. Go to <https://vercel.com/signup> and sign up **with GitHub, using the EmeditWeb account**.
 2. When asked, allow Vercel to access the `EmeditWeb/paysplit-payment` repository (you can choose "Only select repositories").

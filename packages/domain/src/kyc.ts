@@ -99,6 +99,28 @@ export function newChallenge(random: () => number = Math.random): LivenessPrompt
   return order;
 }
 
+/** What a face reader sees in one frame. */
+export type FaceReading = { faceCount: number; smiling: boolean; mouthOpen: boolean };
+/** Whether a frame shows a live person rather than a photo or screen. */
+export type LiveCheck = { live: boolean /** 0 to 100 */; liveProbability: number };
+
+/** Reads faces and expressions from a frame. Implemented by Luxand; tests use fakes. */
+export interface FaceReader {
+  readonly name: "luxand";
+  read(imageBase64: string): Promise<FaceReading>;
+}
+
+/** Everything known about one frame: the face reader's view plus the live-person check. */
+export function combineReading(face: FaceReading, live: LiveCheck): LivenessReading {
+  return {
+    faceDetected: face.faceCount > 0,
+    multipleFaces: face.faceCount > 1,
+    smiling: face.smiling,
+    mouthOpen: face.mouthOpen,
+    ...live,
+  };
+}
+
 export type LivenessReading = {
   faceDetected: boolean;
   multipleFaces: boolean;
@@ -177,8 +199,8 @@ export interface VerificationProvider {
   readonly enforcesNames: boolean;
   /** null when the provider has no record for the number. */
   lookup(input: { method: KycMethod; number: string }): Promise<IdentityRecord | null>;
-  /** Is this frame a single, live person, and what expression does it show? */
-  checkLiveness(imageBase64: string): Promise<LivenessReading>;
+  /** Is this frame a live person rather than a photo or a screen? */
+  checkLiveness(imageBase64: string): Promise<LiveCheck>;
   /** Compares a frame with the photo on the ID record. Confidence is 0 to 100. */
   matchFace(input: { method: KycMethod; number: string; imageBase64: string }): Promise<{
     match: boolean;

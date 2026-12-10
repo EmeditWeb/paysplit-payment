@@ -1,0 +1,94 @@
+import { z } from "zod";
+import { Money } from "./common.js";
+import { PositiveMoney } from "./split.js";
+
+/** Money that has moved: salaries in, splits out, and what is left. */
+
+export const transactionTypes = ["salary", "wallet", "beneficiary"] as const;
+export const TransactionView = z.object({
+  id: z.uuid(),
+  reference: z.string(),
+  type: z.enum(transactionTypes),
+  /** Who it came from, or where it went. */
+  title: z.string(),
+  category: z.string(),
+  /** Positive came into the salary account, negative left it. */
+  money: Money,
+  status: z.enum(["successful", "pending", "failed"]),
+  /** Why a payout failed, in words a member can act on. */
+  reason: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+});
+export type TransactionView = z.infer<typeof TransactionView>;
+
+export const TransactionQuery = z.object({
+  type: z.enum(transactionTypes).optional(),
+  /** Only money to or from this wallet or beneficiary. */
+  destinationId: z.uuid().optional(),
+  search: z.string().trim().max(60).optional(),
+  cursor: z.string().max(200).optional(),
+});
+
+const SplitPart = z.object({
+  type: z.enum(["wallet", "beneficiary"]),
+  name: z.string(),
+  money: Money,
+  basisPoints: z.number().int(),
+});
+
+export const MoneySummary = z.object({
+  /** In the salary account and not yet split. */
+  balance: Money,
+  /** Everything that ever came in, and everything rules have sent on. */
+  received: Money,
+  distributed: Money,
+  /** The newest salary and where it went. null until the first one arrives. */
+  latest: z
+    .object({
+      salary: Money,
+      allocated: Money,
+      remaining: Money,
+      receivedAt: z.iso.datetime(),
+      parts: z.array(SplitPart),
+    })
+    .nullable(),
+  /** The last six months, oldest first. Empty until money has moved. */
+  cashFlow: z.array(z.object({ month: z.iso.date(), wallet: Money, beneficiary: Money })),
+  /** What Run Now would do: active rules that have not yet paid out of the newest salary. */
+  runNow: z.object({ total: Money, parts: z.array(SplitPart) }),
+});
+export type MoneySummary = z.infer<typeof MoneySummary>;
+
+export const NotificationView = z.object({
+  id: z.uuid(),
+  kind: z.enum(["salary", "transfer", "failed", "account"]),
+  title: z.string(),
+  body: z.string(),
+  read: z.boolean(),
+  createdAt: z.iso.datetime(),
+});
+export type NotificationView = z.infer<typeof NotificationView>;
+
+export const TestSalaryInput = z.object({
+  /** At most five million naira, so a typo can't fill the demo with nonsense. */
+  money: PositiveMoney.refine((m) => m.amountMinor >= 10_000, "Send at least ₦100.").refine(
+    (m) => m.amountMinor <= 500_000_000,
+    "Send ₦5,000,000 or less.",
+  ),
+});
+export const TestSalaryResult = z.object({
+  /** arrived: confirmed and split. on_its_way: Flutterwave hasn't confirmed it yet; it lands by webhook. */
+  status: z.enum(["arrived", "on_its_way"]),
+});
+export type TestSalaryResult = z.infer<typeof TestSalaryResult>;
+
+export const WalletMoveInput = z.object({
+  walletId: z.uuid(),
+  money: PositiveMoney,
+  /** Made once per form; sending the same key again never moves the money twice. */
+  key: z.uuid(),
+});
+
+/** Where to listen for "something changed" messages. null when realtime is not set up. */
+export const RealtimeAccess = z.object({ url: z.url() }).nullable();
+export type RealtimeAccess = z.infer<typeof RealtimeAccess>;

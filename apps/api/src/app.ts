@@ -6,11 +6,13 @@ import { cors } from "hono/cors";
 import { type RequestIdVariables, requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
 import type { Env } from "./env.js";
-import { errorCatalogueMarkdown, errorResponse, toAppError } from "./errors.js";
+import { errorCatalogueMarkdown, errorResponse, toAppError, validationHook } from "./errors.js";
 import type { Logger } from "./logger.js";
 import { healthRoutes } from "./routes/health.js";
 import { kycRoutes, livenessPath } from "./routes/kyc.js";
 import { meRoutes } from "./routes/me.js";
+import { moneyRoutes, systemRoutes } from "./routes/money.js";
+import { splitRoutes } from "./routes/split.js";
 import type { Services } from "./services.js";
 
 export type AppEnv = { Variables: RequestIdVariables & { logger: Logger } };
@@ -28,18 +30,7 @@ export type AppDeps = {
 const uploadPaths = new Set(["/v1/me/avatar", livenessPath]);
 
 export function createApp({ env, logger, checkDatabase, services }: AppDeps) {
-  const app = new OpenAPIHono<AppEnv>({
-    // Request validation failures use the standard error shape and list every bad field.
-    defaultHook: (result, c) => {
-      if (!result.success) {
-        const details = result.error.issues.map((i) => ({
-          field: i.path.join(".") || "(root)",
-          message: i.message,
-        }));
-        return errorResponse(c, new AppError("VALIDATION_FAILED", { details }));
-      }
-    },
-  });
+  const app = new OpenAPIHono<AppEnv>({ defaultHook: validationHook });
 
   app.use(
     "*",
@@ -85,9 +76,14 @@ export function createApp({ env, logger, checkDatabase, services }: AppDeps) {
   app.route(
     "/v1",
     kycRoutes(services, {
-      onAccountError: (err) => logger.error({ err }, "kyc: salary account creation failed, member can retry"),
+      onAccountError: (err) =>
+        logger.error({ err }, "kyc: salary account or card creation failed, member can retry"),
     }),
   );
+
+  app.route("/v1", splitRoutes(services));
+  app.route("/v1", moneyRoutes(services, logger));
+  app.route("/v1", systemRoutes(services, env, logger));
 
   app.openAPIRegistry.registerComponent("securitySchemes", "bearer", {
     type: "http",

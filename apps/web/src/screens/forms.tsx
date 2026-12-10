@@ -1,19 +1,11 @@
 "use client";
 
+import { destinationCategories as categories } from "@paysplit/contracts";
 import { Button, Select } from "@paysplit/ui";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { RuleDestination } from "./mobile-rule-destination";
-import { type Field, type FormContract, ScreenForm } from "./shared";
+import { type Field, type FormContract, type FormValues, ScreenForm } from "./shared";
 
-const categories = [
-  "Emergency",
-  "Savings",
-  "Vacation",
-  "Investment",
-  "Food & Drinks",
-  "Family Support",
-  "Housing",
-];
 const bankNames = [
   "Access Bank",
   "First Bank",
@@ -68,23 +60,70 @@ const recipientFields: Field[] = [
   },
 ];
 
+/** Puts saved values into a form's fields. */
+export const withInitial = (fields: readonly Field[], initial: Record<string, string> = {}): Field[] =>
+  fields.map((field) => {
+    const value = initial[field.name];
+    return value === undefined ? field : { ...field, initial: value };
+  });
+
+export type BankOptions = {
+  /** Bank names to choose from. */
+  banks?: readonly string[];
+  /** In test mode, the account the bank lookup knows. Leave out when real accounts are checked. */
+  testAccount?: { bankName: string; accountNumber: string } | undefined;
+};
+
 export function DestinationForm({
   kind,
   onAlternate,
   label = "Save",
+  initial,
+  banks = bankNames,
+  testAccount,
   ...form
-}: FormContract & { kind: "wallet" | "beneficiary"; label?: string; onAlternate?: () => void }) {
-  const [target, setTarget] = useState(true);
-  const fields =
-    kind === "wallet" ? walletFields.filter((field) => field.name !== "target" || target) : recipientFields;
+}: FormContract &
+  BankOptions & {
+    kind: "wallet" | "beneficiary";
+    label?: string;
+    /** Saved values, when editing. */
+    initial?: Record<string, string> | undefined;
+    /** Submits the form to this instead: "save, then create its rule". */
+    onAlternate?: (values: FormValues) => void;
+  }) {
+  const [target, setTarget] = useState(!initial || Boolean(initial.target));
+  const [filled, setFilled] = useState<Record<string, string>>();
+  const alternate = useRef(false);
+  const fields = withInitial(
+    kind === "wallet"
+      ? walletFields.filter((field) => field.name !== "target" || target)
+      : recipientFields.map((field) => (field.name === "bankName" ? { ...field, options: banks } : field)),
+    { ...initial, ...filled },
+  );
   return (
     <ScreenForm
+      key={filled ? "filled" : "empty"}
       fields={fields}
       {...form}
+      onSubmit={(values) => {
+        const submit = alternate.current && onAlternate ? onAlternate : form.onSubmit;
+        alternate.current = false;
+        submit(values);
+      }}
       label={label}
       secondary={
         onAlternate ? (
-          <Button variant="outline" className="paysplit-create-rule-link" onClick={onAlternate}>
+          <Button
+            variant="outline"
+            className="paysplit-create-rule-link"
+            disabled={form.submitting}
+            onClick={(event) => {
+              const element = event.currentTarget.form;
+              if (!element?.reportValidity()) return;
+              alternate.current = true;
+              element.requestSubmit();
+            }}
+          >
             Create Rule
           </Button>
         ) : null
@@ -100,6 +139,17 @@ export function DestinationForm({
           />
           No Targeted Amount
         </label>
+      ) : testAccount ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-700">
+          <p>PaySplit is in test mode, so real accounts won’t be found.</p>
+          <Button
+            variant="outline"
+            disabled={form.submitting || Boolean(filled)}
+            onClick={() => setFilled({ ...testAccount })}
+          >
+            Use test account
+          </Button>
+        </div>
       ) : null}
     </ScreenForm>
   );
@@ -108,15 +158,18 @@ export function DestinationForm({
 export type RuleOptions = {
   wallets: readonly { id: string; name: string }[];
   beneficiaries: readonly { id: string; name: string }[];
+  /** The destination to start with, when the form was opened for one. */
+  destination?: { type: "wallet" | "beneficiary"; id: string } | undefined;
 };
 export function RuleForm({
   wallets,
   beneficiaries,
+  destination,
   label = "Activate Split Rule",
   ...form
 }: FormContract & RuleOptions & { label?: string }) {
-  const [destinationType, setDestinationType] = useState<"wallet" | "beneficiary">("wallet");
-  const [destinationId, setDestinationId] = useState("");
+  const [destinationType, setDestinationType] = useState(destination?.type ?? "wallet");
+  const [destinationId, setDestinationId] = useState(destination?.id ?? "");
   const [destinationError, setDestinationError] = useState("");
   const [allocation, setAllocation] = useState<"money" | "basisPoints">("money");
   const [condition, setCondition] = useState("Every eligible inflow");

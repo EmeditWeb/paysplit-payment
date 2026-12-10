@@ -17,7 +17,7 @@ So the UI, the API and the docs can't drift apart.
 
 - On Vercel each request runs as a short-lived serverless function, so Go's long-running concurrency model gives little advantage.
 - PaySplit's work per salary is small and I/O-bound (a handful of database writes and provider calls). Retries and
-  fan-out are handled by Inngest, not by in-process goroutines.
+  fan-out are handled by the database and safe retries, not by in-process goroutines.
 - A second language would lose the shared schemas above and slow a 7-day build.
 
 Revisit if a single long-running service needs high-throughput processing (e.g. bulk payroll for employers).
@@ -81,6 +81,19 @@ the hosted widget, so the server issues the random instructions and checks every
 Sits behind a `VerificationProvider` interface with a region router, so an international provider can be added as one adapter.
 **Alternatives:** Smile ID, Prembly (Nigeria); Didit, Persona, Stripe Identity (international).
 
+## Face reading: Luxand.cloud 🟡
+
+Dojah's sandbox returns the same canned face result for every picture, so it can't tell whether a member followed an
+instruction. Luxand analyses each frame on the server: number of faces, a happiness score (smile) and mouth points
+(mouth open). It runs behind a `FaceReader` port, so it can be swapped without touching the KYC flow.
+Free plan: 500 requests a month, no card, about 80 face checks.
+
+**Known limit:** its lip points are rough (a closed mouth measured a gap of 26% of the mouth's width), so the
+mouth-open cut-off is set high and tuned from measured numbers in the logs. Pictures are never logged.
+
+**Alternatives:** Amazon Rekognition (needs a Visa, Mastercard or Amex to sign up), MediaPipe (runs only in the
+browser, where a result can be faked), Face++ (privacy concerns for identity photos).
+
 ## Payments: Flutterwave (test mode) 🟡
 
 Covers every money feature we need in one Nigerian sandbox: **permanent virtual accounts** (the salary account),
@@ -92,20 +105,26 @@ to this business ("Dedicated NUBAN is not available"), and the salary account is
 both permanent and temporary virtual accounts in test mode. One provider for pay-ins and payouts also means one set of
 webhooks and one reconciliation.
 
+**Cards:** Flutterwave's virtual card API answers "You cannot create cards at this time" for this test account, in both
+NGN and USD. Members get a labelled test card from our own `CardProvider` adapter until an issuer is available.
+
 **Known constraint:** Flutterwave only accepts transfer calls from whitelisted IP addresses. Vercel functions have no
-fixed outgoing IP, so payouts from production need fixed egress IPs (Vercel's static IP option) or a small relay with
-a fixed IP. This is decided in M4; nothing before M4 sends transfers.
+fixed outgoing IP, so payouts from production need one. Vercel's static IPs cost $100 a month per project. **Recommended:**
+[Fixie](https://usefixie.com/pricing), a proxy with two fixed addresses and a free plan of 500 requests a month. Only
+transfer calls need to go through it, and sending one is a single request. Not set up yet.
 
-## Background jobs and scheduling: Inngest 🟡
+## Background jobs: Vercel Cron
 
-Serverless functions on Vercel can't run long multi-step work. Inngest gives durable steps with automatic retries,
-per-event idempotency, and cron, all on a free tier. Used for: running splits, sending transfers, retrying, the daily
-reconciliation and missed-run check, scheduled reminders and monthly summaries.
+One daily call to `/v1/jobs/daily-check`. The plan had Inngest, for steps that survive a crash. That turned out not to be
+needed: the credit and split are one database transaction, and every payout is claimed once and safe to repeat, so a webhook,
+the daily check or the member's next visit can finish whatever stopped. **Trade-off:** a payout that gets no answer is
+retried on the next visit or the next day, not within minutes.
 
 ## Realtime: Ably 🟡
 
 Project rule: **no client-side polling.** Neon has no built-in realtime, so after each committed change the API publishes
-an event to Ably. Web, admin and (later) Flutter subscribe with short-lived tokens scoped to their own channel.
+an event to Ably. Each member gets an hour-long token that can only listen, and only to their own channel. Messages say
+"something changed" and carry no data. The browser's built-in EventSource does the listening, so no Ably library is shipped.
 **Considered:** Pusher (similar; Ably's capability-scoped tokens fit per-user channels better), Supabase Realtime and
 Convex (both require moving off Neon), server-sent events from Vercel functions (connections time out on serverless).
 

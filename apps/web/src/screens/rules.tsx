@@ -13,6 +13,7 @@ import {
   StatusBadge,
   type TableColumn,
 } from "@paysplit/ui";
+import type { ReactNode } from "react";
 import type { SplitRule } from "./fixtures";
 import { RuleForm, type RuleOptions } from "./forms";
 import { MobileActionSuccess } from "./mobile-action-success";
@@ -49,6 +50,8 @@ export type RulesProps = FormContract &
     onOpen: (dialog: "create" | "detail" | null, rule?: SplitRule) => void;
     onToggle: (id: string, active: boolean) => void;
     onLoadMore?: () => void;
+    /** Shown above the figures when there is money the rules can still split. */
+    banner?: ReactNode;
   };
 
 export function RulesScreen({
@@ -69,6 +72,8 @@ export function RulesScreen({
   errors,
   wallets,
   beneficiaries,
+  destination,
+  banner,
   ...state
 }: RulesProps) {
   const gate = useGate();
@@ -126,6 +131,7 @@ export function RulesScreen({
         }
       >
         <div className="grid gap-4">
+          {banner}
           <div className="hidden gap-4 md:grid md:grid-cols-3">
             <MetricCard label="Monthly Salary Baseline" money={salary} />
             <MetricCard label="Total Allocated" money={allocated} />
@@ -245,6 +251,7 @@ export function RulesScreen({
           <RuleForm
             wallets={wallets}
             beneficiaries={beneficiaries}
+            destination={destination}
             onSubmit={onSubmit}
             submitting={submitting}
             {...(errors ? { errors } : {})}

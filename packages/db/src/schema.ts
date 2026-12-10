@@ -62,6 +62,9 @@ export const members = pgTable(
     lastName: text("last_name").notNull(),
     /** Display only: never triggers a split. Days past the month's end clamp to its last day. */
     payday: integer("payday"),
+    /** The salary source from setup. Expected salary is for previews only; splits use the confirmed pay-in. */
+    employerName: text("employer_name"),
+    expectedSalaryKobo: kobo("expected_salary_kobo"),
     /** ISO country code and E.164 phone number from the KYC profile step. */
     country: text("country"),
     phoneNumber: text("phone_number"),
@@ -70,7 +73,10 @@ export const members = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [check("members_payday_range", sql`${t.payday} between 1 and 31`)],
+  (t) => [
+    check("members_payday_range", sql`${t.payday} between 1 and 31`),
+    check("members_expected_salary_positive", sql`${t.expectedSalaryKobo} > 0`),
+  ],
 );
 
 /**
@@ -131,6 +137,27 @@ export const salaryAccounts = pgTable(
   (t) => [uniqueIndex("salary_accounts_provider_ref").on(t.provider, t.providerReference)],
 );
 
+/**
+ * The member's virtual card. Only what is safe to keep: the full number stays with the card provider and is fetched
+ * when the member asks to see it.
+ */
+export const paymentCards = pgTable("payment_cards", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  memberId: text("member_id")
+    .notNull()
+    .unique()
+    .references(() => members.id),
+  /** "test" cards use published test numbers and can't pay for anything. */
+  provider: text("provider", { enum: ["test"] }).notNull(),
+  providerReference: text("provider_reference").notNull(),
+  brand: text("brand", { enum: ["mastercard"] }).notNull(),
+  cardholderName: text("cardholder_name").notNull(),
+  last4: text("last4").notNull(),
+  expiryMonth: integer("expiry_month").notNull(),
+  expiryYear: integer("expiry_year").notNull(),
+  createdAt: createdAt(),
+});
+
 export const wallets = pgTable(
   "wallets",
   {
@@ -141,6 +168,9 @@ export const wallets = pgTable(
     name: text("name").notNull(),
     category: text("category").notNull(),
     targetKobo: kobo("target_kobo"),
+    accent: text("accent", { enum: ["green", "blue", "purple"] })
+      .notNull()
+      .default("green"),
     description: text("description"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: createdAt(),
@@ -184,6 +214,7 @@ export const splitRules = pgTable(
       .references(() => members.id),
     walletId: uuid("wallet_id").references(() => wallets.id),
     beneficiaryId: uuid("beneficiary_id").references(() => beneficiaries.id),
+    name: text("name").notNull(),
     fixedKobo: kobo("fixed_kobo"),
     basisPoints: integer("basis_points"),
     priority: integer("priority").notNull(),
@@ -306,6 +337,23 @@ export const splitItems = pgTable(
   ],
 );
 
+/** What the bell shows a member. Written with the change it describes. */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id),
+    kind: text("kind", { enum: ["salary", "transfer", "failed", "account"] }).notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("notifications_member").on(t.memberId, t.createdAt)],
+);
+
 /**
  * Ledger accounts, keyed like `salary:<memberId>`, `wallet:<walletId>`, `system:provider_clearing`.
  * net_debit_kobo is a cache kept by a trigger on postings; reconciliation checks it against the postings.
@@ -375,5 +423,7 @@ export type SplitRuleRow = typeof splitRules.$inferSelect;
 export type SalaryPayment = typeof salaryPayments.$inferSelect;
 export type SplitRun = typeof splitRuns.$inferSelect;
 export type SplitItem = typeof splitItems.$inferSelect;
+export type Notification = typeof notifications.$inferSelect;
 export type KycCheck = typeof kycChecks.$inferSelect;
 export type SalaryAccountRow = typeof salaryAccounts.$inferSelect;
+export type PaymentCardRow = typeof paymentCards.$inferSelect;

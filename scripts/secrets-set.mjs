@@ -31,10 +31,19 @@ function ask(question, { hidden = false } = {}) {
         if (s.includes(question)) rl.output.write(question);
       };
     }
+    let answered = false;
     rl.question(question, (answer) => {
+      answered = true;
       rl.close();
       if (hidden) process.stdout.write("\n");
       resolve(answer.trim());
+    });
+    // Ctrl+C or a closed input ends the prompt with no answer instead of leaving the script hanging.
+    rl.on("close", () => {
+      if (!answered) {
+        process.stdout.write("\n");
+        resolve("");
+      }
     });
   });
 }
@@ -44,6 +53,10 @@ if (!key) {
   console.log("\nKeys listed in .env.example:\n");
   for (const k of known) console.log(`  ${alreadySet.has(k) ? "[set]    " : "[missing]"} ${k}`);
   key = await ask("\nWhich key do you want to set? ");
+  if (!key) {
+    console.error("No key chosen. Nothing was saved.");
+    process.exit(1);
+  }
 }
 
 if (!/^[A-Z0-9_]+$/.test(key)) {

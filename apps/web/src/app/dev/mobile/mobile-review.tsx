@@ -49,6 +49,16 @@ const fixture: DashboardData = {
   wallets: page(wallets),
   onboarding: "verified",
   changeBasisPoints: 1800,
+  received: asMoney(85000000),
+  distributed: asMoney(61250000),
+  notifications: transactions.map((t) => ({
+    id: t.id,
+    kind: t.status === "failed" ? "failed" : t.destinationType === "salary" ? "salary" : "transfer",
+    title: t.destinationType === "salary" ? "Salary received" : `Transfer ${t.status}`,
+    body: t.destination,
+    read: false,
+    createdAt: t.createdAt,
+  })),
 };
 
 const authFlows = [

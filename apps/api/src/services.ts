@@ -1,8 +1,24 @@
 import type { OnboardingStage } from "@paysplit/contracts";
-import type { FileRecord, KycCheck, Member, SalaryAccountRow } from "@paysplit/db";
 import type {
+  Beneficiary,
+  FileRecord,
+  KycCheck,
+  Member,
+  Notification,
+  PaymentCardRow,
+  SalaryAccountRow,
+  SplitRuleRow,
+  Wallet,
+} from "@paysplit/db";
+import type {
+  BankDirectory,
+  CardProvider,
+  FaceReader,
+  IssuedCard,
   KycStatus,
   LivenessPrompt,
+  Payments,
+  PayoutResult,
   SalaryAccount,
   SalaryAccountProvider,
   VerificationProvider,
@@ -35,7 +51,22 @@ export type Services = {
   setOnboarding(userId: string, stage: OnboardingStage): Promise<void>;
   kyc: KycStore;
   verification: VerificationProvider;
+  /** Reads faces and expressions in face check frames. */
+  faceReader: FaceReader;
   salaryAccounts: SalaryAccountProvider;
+  split: SplitStore;
+  money: MoneyStore;
+  payments: Payments;
+  /** Tells a member's open pages that something changed. */
+  realtime: {
+    publish(memberId: string): Promise<void>;
+    /** Where the member's browser listens; null when realtime is not set up. */
+    access(memberId: string): Promise<{ url: string } | null>;
+  };
+  banks: BankDirectory;
+  /** In test mode, an account the bank directory knows; real accounts are not found there. null with live keys. */
+  testAccount: { bankCode: string; accountNumber: string } | null;
+  cards: CardProvider;
   idSecrets: IdSecrets;
   storage: {
     put(pathname: string, data: Buffer, contentType: string): Promise<{ url: string }>;
@@ -94,6 +125,160 @@ export type KycStore = {
     create: () => Promise<SalaryAccount>,
   ): Promise<SalaryAccountRow>;
 };
+
+export type WalletWithBalance = Wallet & { balanceKobo: bigint; receivedKobo: bigint; movedBackKobo: bigint };
+export type NamedRule = SplitRuleRow & { destinationName: string; allocatedThisMonthKobo: bigint };
+type WalletValues = Pick<Wallet, "name" | "category" | "targetKobo" | "accent">;
+type BeneficiaryValues = Pick<
+  Beneficiary,
+  "name" | "resolvedAccountName" | "category" | "bankCode" | "bankName" | "accountNumber" | "narration"
+>;
+type RuleValues = Pick<
+  SplitRuleRow,
+  "name" | "walletId" | "beneficiaryId" | "fixedKobo" | "basisPoints" | "priority" | "status"
+>;
+
+/** Updates and deletes return false when the member has no such row. */
+export type SplitStore = {
+  /** The member and which parts of setup exist; null before the profile step. */
+  progress(
+    memberId: string,
+  ): Promise<{ member: Member; hasWallet: boolean; hasBeneficiary: boolean; hasRule: boolean } | null>;
+  saveSalarySource(
+    memberId: string,
+    source: { employerName: string; expectedSalaryKobo: bigint; payday: number },
+  ): Promise<void>;
+  wallets(memberId: string): Promise<WalletWithBalance[]>;
+  createWallet(memberId: string, input: WalletValues): Promise<WalletWithBalance>;
+  updateWallet(memberId: string, id: string, input: WalletValues): Promise<boolean>;
+  beneficiaries(memberId: string): Promise<Beneficiary[]>;
+  createBeneficiary(memberId: string, input: BeneficiaryValues): Promise<Beneficiary>;
+  updateBeneficiary(memberId: string, id: string, input: BeneficiaryValues): Promise<boolean>;
+  /** In the order a split runs them. */
+  rules(memberId: string): Promise<NamedRule[]>;
+  /** Returns the new rule's id. Throws `DestinationHasRule` if the wallet or beneficiary already has one. */
+  createRule(memberId: string, input: RuleValues): Promise<string>;
+  updateRule(
+    memberId: string,
+    id: string,
+    change: Partial<Omit<RuleValues, "walletId" | "beneficiaryId">>,
+  ): Promise<boolean>;
+  /** Throws `RuleHasHistory` if a split has used the rule. */
+  deleteRule(memberId: string, id: string): Promise<boolean>;
+  card(memberId: string): Promise<PaymentCardRow | null>;
+  /** Saves the member's card, or returns the one they already have. */
+  saveCard(
+    memberId: string,
+    provider: CardProvider["name"],
+    cardholderName: string,
+    card: IssuedCard,
+  ): Promise<PaymentCardRow>;
+};
+
+export type SplitPartRow = { type: "wallet" | "beneficiary"; name: string; amountKobo: bigint };
+export type TransactionRow = {
+  id: string;
+  type: "salary" | "wallet" | "beneficiary";
+  title: string;
+  category: string;
+  /** Positive came into the salary account, negative left it. */
+  amountKobo: bigint;
+  status: "successful" | "pending" | "failed";
+  createdAt: Date;
+};
+export type OpenPayout = {
+  reference: string;
+  status: "queued" | "in_flight";
+  memberId: string;
+  amountKobo: bigint;
+  bankCode: string;
+  accountNumber: string;
+  narration: string;
+};
+export type MoneySummaryRow = {
+  balanceKobo: bigint;
+  receivedKobo: bigint;
+  distributedKobo: bigint;
+  latest: { salaryKobo: bigint; receivedAt: Date; parts: SplitPartRow[] } | null;
+  cashFlow: { month: string; walletKobo: bigint; beneficiaryKobo: bigint }[];
+  /** What Run Now would pay. */
+  runNow: SplitPartRow[];
+};
+type EventKey = { provider: Payments["name"]; eventId: string };
+
+/** Every method that moves money does it in one transaction, with the matching ledger entries and bell message. */
+export type MoneyStore = {
+  /** Credits the salary and splits it. A payment that was already received changes nothing. */
+  receiveSalary(payment: {
+    memberId: string;
+    provider: Payments["name"];
+    providerReference: string;
+    amountKobo: bigint;
+    senderName: string | null;
+    receivedAt: Date;
+  }): Promise<"received" | "already_received" | "unknown_member">;
+  /** Splits what is left of the newest salary. false when no rule has anything to do. */
+  runNow(memberId: string): Promise<boolean>;
+  salariesSince(memberId: string, since: Date): Promise<number>;
+  /** Ledger accounts whose cached balance differs from their postings. Should always be empty. */
+  brokenAccounts(): Promise<string[]>;
+  /** Payouts with no final answer yet, oldest first. */
+  openPayouts(filter: {
+    memberId?: string | undefined;
+    untouchedSince?: Date | undefined;
+  }): Promise<OpenPayout[]>;
+  /** Marks a queued payout as being sent. Only one caller gets true. */
+  claimPayout(reference: string, provider: Payments["name"]): Promise<boolean>;
+  /** Records the final answer; a failed payout goes back to the salary. null if it was already settled. */
+  settlePayout(
+    reference: string,
+    result: Pick<PayoutResult, "providerTransferId" | "failureReason"> & { status: "succeeded" | "failed" },
+  ): Promise<{ memberId: string } | null>;
+  /** false when the member has no such wallet. Throws `NotEnoughMoney`. The same key never moves money twice. */
+  moveToSalary(
+    memberId: string,
+    input: { walletId: string; amountKobo: bigint; key: string },
+  ): Promise<boolean>;
+  summary(memberId: string): Promise<MoneySummaryRow>;
+  transactions(
+    memberId: string,
+    query: {
+      limit: number;
+      cursor: [string, string, string] | null;
+      id?: string;
+      type?: TransactionRow["type"];
+      destinationId?: string;
+      search?: string;
+    },
+  ): Promise<{ rows: TransactionRow[]; next: [string, string, string] | null }>;
+  notify(memberId: string, n: Pick<Notification, "kind" | "title" | "body">): Promise<void>;
+  notifications(memberId: string): Promise<Notification[]>;
+  markRead(memberId: string, id: string): Promise<void>;
+  /** Keeps a webhook. "done" when the same one was already dealt with. */
+  recordEvent(event: EventKey & { type: string; payload: unknown }): Promise<"new" | "done">;
+  finishEvent(event: EventKey): Promise<void>;
+};
+
+export class NotEnoughMoney extends Error {
+  constructor() {
+    super("There isn't that much in this wallet.");
+    this.name = "NotEnoughMoney";
+  }
+}
+
+export class DestinationHasRule extends Error {
+  constructor() {
+    super("This destination already has a split rule. Edit that one instead.");
+    this.name = "DestinationHasRule";
+  }
+}
+
+export class RuleHasHistory extends Error {
+  constructor() {
+    super("This rule has already run, so it can't be deleted. Pause it instead.");
+    this.name = "RuleHasHistory";
+  }
+}
 
 export class IdAlreadyApproved extends Error {
   constructor() {

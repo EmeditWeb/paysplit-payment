@@ -1,0 +1,248 @@
+import { timingSafeEqual } from "node:crypto";
+import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
+import {
+  AppError,
+  ErrorBody,
+  listOf,
+  MoneySummary,
+  NotificationView,
+  RealtimeAccess,
+  TestSalaryInput,
+  TestSalaryResult,
+  TransactionQuery,
+  TransactionView,
+  WalletMoveInput,
+} from "@paysplit/contracts";
+import type { Env } from "../env.js";
+import { validationHook } from "../errors.js";
+import type { Logger } from "../logger.js";
+import { createMoney } from "../money.js";
+import type { Services } from "../services.js";
+import { type MemberEnv, requireVerified } from "./session.js";
+
+const security = [{ bearer: [] }];
+const ok = <T extends z.ZodType>(description: string, schema: T) => ({
+  description,
+  content: { "application/json": { schema } },
+});
+const problem = (description: string) => ok(description, ErrorBody);
+const json = <T extends z.ZodType>(schema: T) => ({
+  body: { required: true, content: { "application/json": { schema } } },
+});
+const guarded = { 401: problem("Not signed in"), 403: problem("Identity not verified") };
+const byId = { params: z.object({ id: z.uuid() }) };
+const tags = ["Money"];
+const overdueMs = 60_000;
+
+const routes = {
+  summary: createRoute({
+    method: "get",
+    path: "/money/summary",
+    tags,
+    summary: "Salary balance, the newest split and cash flow",
+    security,
+    responses: { 200: ok("The member's money at a glance", MoneySummary), ...guarded },
+  }),
+  transactions: createRoute({
+    method: "get",
+    path: "/transactions",
+    tags,
+    summary: "Money in and out, newest first",
+    security,
+    request: { query: TransactionQuery },
+    responses: { 200: ok("One page", listOf(TransactionView)), 400: problem("Invalid filter"), ...guarded },
+  }),
+  transaction: createRoute({
+    method: "get",
+    path: "/transactions/{id}",
+    tags,
+    summary: "One transaction",
+    security,
+    request: byId,
+    responses: {
+      200: ok("The transaction", TransactionView),
+      404: problem("No such transaction"),
+      ...guarded,
+    },
+  }),
+  runNow: createRoute({
+    method: "post",
+    path: "/split-runs",
+    tags,
+    summary: "Run Now: split what is left of the newest salary",
+    description:
+      "Runs active rules that have not already paid out of the newest salary, so repeating it never pays a rule twice. The summary's runNow shows what it will do.",
+    security,
+    responses: {
+      200: ok("The money after the run", MoneySummary),
+      409: problem("Nothing to split"),
+      ...guarded,
+    },
+  }),
+  move: createRoute({
+    method: "post",
+    path: "/wallet-moves",
+    tags,
+    summary: "Move money from a wallet back to the salary account",
+    security,
+    request: json(WalletMoveInput),
+    responses: {
+      200: ok("The money after the move", MoneySummary),
+      400: problem("Not enough in the wallet"),
+      404: problem("No such wallet"),
+      ...guarded,
+    },
+  }),
+  testSalary: createRoute({
+    method: "post",
+    path: "/test-salaries",
+    tags,
+    summary: "Send yourself a test salary (test mode only)",
+    description:
+      "Makes a test bank transfer at Flutterwave and waits for it to be confirmed, then splits it. No real money moves. 404 with live keys.",
+    security,
+    request: json(TestSalaryInput),
+    responses: {
+      200: ok("Sent", TestSalaryResult),
+      400: problem("Invalid amount"),
+      404: problem("Not in test mode"),
+      429: problem("Daily limit reached"),
+      ...guarded,
+    },
+  }),
+  notifications: createRoute({
+    method: "get",
+    path: "/notifications",
+    tags: ["Notifications"],
+    summary: "The newest 50 notifications",
+    security,
+    responses: { 200: ok("Newest first", listOf(NotificationView)), ...guarded },
+  }),
+  read: createRoute({
+    method: "post",
+    path: "/notifications/{id}/read",
+    tags: ["Notifications"],
+    summary: "Mark a notification as read",
+    security,
+    request: byId,
+    responses: { 204: { description: "Marked" }, ...guarded },
+  }),
+  realtime: createRoute({
+    method: "get",
+    path: "/realtime",
+    tags,
+    summary: "Where to listen for changes",
+    description: "An address for EventSource, valid for an hour. null when realtime is not set up.",
+    security,
+    responses: { 200: ok("The address", RealtimeAccess), ...guarded },
+  }),
+};
+
+export function moneyRoutes(services: Services | undefined, logger: Logger) {
+  const app = new OpenAPIHono<MemberEnv>({ defaultHook: validationHook });
+  const verified = requireVerified(services);
+  for (const path of [
+    "/money",
+    "/transactions",
+    "/split-runs",
+    "/wallet-moves",
+    "/test-salaries",
+    "/notifications",
+    "/realtime",
+  ]) {
+    app.use(path, verified);
+    app.use(`${path}/*`, verified);
+  }
+  const money = () => createMoney(services as Services, logger);
+
+  return (
+    app
+      // Both first ask the provider about payouts that should have finished by now, in case a webhook never came.
+      .openapi(routes.summary, async (c) => {
+        await money().reconcile(overdueMs, c.get("userId"));
+        return c.json(await money().summary(c.get("userId")), 200);
+      })
+      .openapi(routes.transactions, async (c) => {
+        await money().reconcile(overdueMs, c.get("userId"));
+        return c.json(await money().transactions(c.get("userId"), c.req.valid("query")), 200);
+      })
+      .openapi(routes.transaction, async (c) =>
+        c.json(await money().transaction(c.get("userId"), c.req.valid("param").id), 200),
+      )
+      .openapi(routes.runNow, async (c) => {
+        await money().runNow(c.get("userId"));
+        return c.json(await money().summary(c.get("userId")), 200);
+      })
+      .openapi(routes.move, async (c) => {
+        const { walletId, money: amount, key } = c.req.valid("json");
+        await money().moveToSalary(c.get("userId"), {
+          walletId,
+          key,
+          amountKobo: BigInt(amount.amountMinor),
+        });
+        return c.json(await money().summary(c.get("userId")), 200);
+      })
+      .openapi(routes.testSalary, async (c) =>
+        c.json(
+          await money().sendTestSalary(c.get("member"), BigInt(c.req.valid("json").money.amountMinor)),
+          200,
+        ),
+      )
+      .openapi(routes.notifications, async (c) =>
+        c.json({ data: await money().notifications(c.get("userId")), nextCursor: null }, 200),
+      )
+      .openapi(routes.read, async (c) => {
+        await money().markRead(c.get("userId"), c.req.valid("param").id);
+        return c.body(null, 204);
+      })
+      .openapi(routes.realtime, async (c) => {
+        c.header("Cache-Control", "no-store");
+        return c.json(await money().realtime(c.get("userId")), 200);
+      })
+  );
+}
+
+/** Constant time, so the secret can't be guessed letter by letter. */
+const matches = (given: string | undefined, secret: string | undefined) => {
+  if (!given || !secret) return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(secret);
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+
+const FlutterwaveEvent = z.object({
+  event: z.string().max(60),
+  data: z.object({
+    id: z.union([z.number(), z.string()]).transform(String),
+    reference: z.string().max(200).default(""),
+  }),
+});
+
+/** Calls from other systems. Each proves who it is with a secret instead of a member's session. */
+export function systemRoutes(services: Services | undefined, env: Env, logger: Logger) {
+  const app = new OpenAPIHono();
+  const money = () => {
+    if (!services) throw new AppError("SERVICE_UNAVAILABLE");
+    return createMoney(services, logger);
+  };
+
+  app.post("/webhooks/flutterwave", async (c) => {
+    if (!matches(c.req.header("verif-hash"), env.FLUTTERWAVE_WEBHOOK_HASH))
+      throw new AppError("UNAUTHENTICATED");
+    const payload: unknown = await c.req.json().catch(() => null);
+    const parsed = FlutterwaveEvent.safeParse(payload);
+    // Signed, but not a message we know: accept it so Flutterwave stops repeating it.
+    if (!parsed.success) return c.json({ received: true });
+    const { event, data } = parsed.data;
+    await money().handleEvent({ type: event, id: data.id, reference: data.reference, payload });
+    return c.json({ received: true });
+  });
+
+  // Once a day, called by Vercel: catches anything a webhook missed.
+  app.get("/jobs/daily-check", async (c) => {
+    const secret = env.CRON_SECRET && `Bearer ${env.CRON_SECRET}`;
+    if (!matches(c.req.header("Authorization"), secret)) throw new AppError("UNAUTHENTICATED");
+    return c.json(await money().dailyCheck());
+  });
+  return app;
+}

@@ -113,8 +113,29 @@
 .mask {
   font-size: 4.25cqi;
   letter-spacing: 0.07em;
+  font-variant-numeric: tabular-nums;
   color: #edf2ff;
   white-space: nowrap;
+}
+
+.expiry {
+  font-size: 3.6cqi;
+  letter-spacing: 0.06em;
+  color: #edf2ff;
+  white-space: nowrap;
+}
+
+/* Covers the whole card, so it is easy to tap. */
+.reveal {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  cursor: pointer;
+}
+
+.reveal:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
 }
 
 .cardholder {

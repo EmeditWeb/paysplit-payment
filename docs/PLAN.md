@@ -57,9 +57,9 @@ admin run history · audit log.
                 │  routes → services → domain → ports  │
                 └──┬─────────┬──────────┬──────────┬──┘
                    │         │          │          │
-          Neon Postgres   Inngest   Ably (push)  Resend
-          (Drizzle)     (jobs/cron/ (realtime   (email)
-                         retries)   events)
+          Neon Postgres   Cron      Ably (push)  Resend
+          (Drizzle)     (daily      (realtime   (email)
+                         check)     events)
                    │
         Ports/adapters: PaymentProvider → Flutterwave · VerificationProvider → Dojah
         Region router picks the adapter.  Core never imports a vendor SDK.
@@ -72,7 +72,7 @@ paysplit-payment/
   apps/
     web/        customer Next.js app
     admin/      admin Next.js app
-    api/        Hono API, webhooks, Inngest functions
+    api/        Hono API, webhooks, daily check
   packages/
     domain/     pure TS: allocation engine, money, ledger rules, state machines (no I/O, heavily tested)
     db/         Drizzle schema, migrations, seed
@@ -95,21 +95,21 @@ contract is required by the scope, and it keeps the domain/backend reviewable on
 
 ### Correctness mechanisms
 
-| Risk                       | Mechanism                                                                                                                                 |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Duplicate webhook          | `provider_events` table, UNIQUE(provider, event_id); processing in the same tx as the ledger write                                        |
-| Double split of one salary | `split_executions` UNIQUE(salary_payment_id, kind='auto'); Run Now takes a row lock on the salary account and only sees unallocated funds |
-| Double payout on retry     | Every transfer has an idempotency reference = `execution_id:rule_id`; sent to Flutterwave as `reference`; retries reuse it                |
-| Provider timeout           | Transfer goes to `in_flight` (funds held in `payout_in_flight`); reconcile via verify-transfer before any retry                           |
-| Failed transfer            | Reversal entry moves funds back to salary account; status `failed`, notify                                                                |
-| Concurrency                | `SELECT … FOR UPDATE` on the user's salary ledger account for every allocation tx                                                         |
-| Missed runs                | Daily Inngest cron: find confirmed-but-unsplit salary payments, stuck in-flight transfers, reconciliation diff                            |
+| Risk                       | Mechanism                                                                                                                           |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Duplicate webhook          | `provider_events` table, UNIQUE(provider, event_id); the payment itself is unique too, in the same tx as the ledger write           |
+| Double split of one salary | `split_runs` UNIQUE(salary_payment_id, kind='auto'); Run Now takes a row lock on the salary account and only sees unallocated funds |
+| Double payout on retry     | Every transfer has an idempotency reference = `execution_id:rule_id`; sent to Flutterwave as `reference`; retries reuse it          |
+| Provider timeout           | Transfer goes to `in_flight` (funds held in `payout_in_flight`); reconcile via verify-transfer before any retry                     |
+| Failed transfer            | Reversal entry moves funds back to salary account; status `failed`, notify                                                          |
+| Concurrency                | `SELECT … FOR UPDATE` on the user's salary ledger account for every allocation tx                                                   |
+| Missed runs                | Daily cron: salaries whose webhook never came, stuck transfers, balances that differ from their entries                             |
 
 ### Realtime (no polling rule)
 
 Neon has no built-in realtime, so: after each committed state change the API publishes an event to **Ably**
-(channel `user:{id}`, `admin`). Clients subscribe with an Ably token issued by our API (capability-scoped to their own channel)
-and invalidate the matching TanStack Query keys. No `refetchInterval` anywhere. Flutter has an Ably SDK too.
+(channel `member:{id}`). Clients subscribe with an Ably token issued by our API (capability-scoped to their own channel)
+and reload the page's data. Messages carry no data. No `refetchInterval` anywhere. Flutter has an Ably SDK too.
 
 ---
 
@@ -124,7 +124,7 @@ and invalidate the matching TanStack Query keys. No `refetchInterval` anywhere. 
 | API                   | Hono + `@hono/zod-openapi`                                                                            | OpenAPI generated from the same Zod schemas                                                                           |
 | Auth                  | **Clerk**                                                                                             | email+password, email code verification, MFA, sessions; admin = `role: admin` in Clerk metadata, enforced server-side |
 | DB                    | **Neon** Postgres + **Drizzle ORM**                                                                   | Neon branches for preview/test DBs                                                                                    |
-| Jobs / cron / retries | **Inngest**                                                                                           | durable steps for split + transfer retries + daily reconciliation                                                     |
+| Jobs / cron / retries | **Vercel Cron**: one daily check                                                                      | see "Changes in M4"                                                                                                   |
 | Realtime              | **Ably** (alt: Pusher)                                                                                | see above                                                                                                             |
 | KYC                   | **Dojah** sandbox (BVN/NIN lookup + liveness)                                                         | adapter behind `VerificationProvider`                                                                                 |
 | Payments              | **Flutterwave** test mode (permanent virtual accounts, transfers, bank resolve, webhooks)             | adapter behind `PaymentProvider`                                                                                      |
@@ -156,6 +156,27 @@ those screens as each milestone lands. "Figma screens" in the milestones below m
 | M7  | **Hardening & delivery**    | 7     | Security review, rate limits, a11y pass (WCAG 2.2 AA), empty/loading/error states, data export, Playwright E2E of the full journey, README, TOOL-CHOICES.md, demo video script.                                                                                                           |
 | M8  | **Mobile (later)**          | later | Flutter app on the same OpenAPI contract + Ably.                                                                                                                                                                                                                                          |
 
+**Changes in M3**
+
+- Added: a virtual test Mastercard per member (asked for on 2026-12-10). Flutterwave refuses to issue cards in test mode.
+- Left out of setup: the "link a bank account" and "link a debit card" screens. PaySplit is paid into, so it needs
+  neither, and it must not collect card PINs.
+- Not supported yet: the rule form's "minimum amount", "specific sender" and "monthly target" options. The app says so
+  instead of saving a rule that would ignore them.
+- For M7: limit how often a member can look up account names.
+
+**Changes in M4**
+
+- Added: a **Send test salary** button in the member's account details, in test mode only (asked for on 2026-12-10). The plan
+  had a test pay-in only in the admin app.
+- Brought forward from M5: the bell, the transaction list with search and paging, receipts on screen, and the dashboard
+  figures. Without them there was no way to see that money had moved. PDF and email receipts stay in M5.
+- Inngest is not used. The credit and split are one database transaction and each payout is safe to repeat, so one
+  daily Vercel Cron job covers what is left. Fewer moving parts and no extra keys. It can come back for M5's scheduled emails.
+- The daily check compares balances with ledger entries. It does not compare with Flutterwave's own balance: in test mode
+  payouts are pretend, so the two can't match.
+- Flutterwave's fees are PaySplit's cost and are not in the ledger yet.
+
 Audit at the end of every milestone: `/ponytail-audit` (or `/code-review`) on the milestone diff, fix findings, then push.
 
 ---
@@ -163,10 +184,10 @@ Audit at the end of every milestone: `/ponytail-audit` (or `/code-review`) on th
 ## 5. Risks to retire in M0
 
 1. **Salary virtual account in test mode**: (a) ✅ Flutterwave creates permanent virtual accounts (Paystack refused, so the
-   plan switched to Flutterwave on 2026-12-09). (b) Still open for M4: simulate an inbound credit that fires the real
-   webhook. (c) ✅ Payouts work from a whitelisted IP once API transfers are enabled; production needs a fixed outgoing IP (M4).
+   plan switched to Flutterwave on 2026-12-09). (b) ✅ A test bank transfer completes by itself in test mode and is
+   confirmed by lookup. The real webhook can only be tried once the API is deployed. (c) ✅ Payouts work from a whitelisted IP once API transfers are enabled; production needs a fixed outgoing IP (M4).
 2. **Dojah liveness in sandbox**: confirm the widget/selfie endpoint returns test results; otherwise pair Dojah lookup with Smile ID sandbox liveness.
-3. **Vercel functions + long work**: all multi-step money work runs in Inngest steps, not in the request.
+3. **Vercel functions + long work**: every step of money work is saved before the next, so a request that stops half way is finished by the webhook, the daily check or the next visit.
 4. **Neon serverless transactions**: use the Neon `Pool` (WebSocket) driver for interactive transactions + row locks.
 
 ### Spike results (2026-12-09, scripts in `scripts/spikes/`)
@@ -190,7 +211,8 @@ Audit at the end of every milestone: `/ponytail-audit` (or `/code-review`) on th
 
 - ~~Git host~~: done. GitHub, EmeditWeb/paysplit-payment (private).
 - ~~API rules~~: done. 8 API patterns are in CLAUDE.md (local only, git-ignored).
-- Realtime provider: Ably (recommended) vs Pusher.
+- ~~Realtime provider~~: done. Ably, free plan.
+- Fixed outgoing address for live payouts: Fixie's free plan is recommended over Vercel static IPs ($100 a month).
 - ~~Figma file access~~: done. Screen-by-screen node map and tokens in `docs/FIGMA.md`.
 - Icons: use the `iconsax-react` package (same icon set as the Figma Icons page) instead of exporting SVGs.
 - 404 and error/empty screens are not in Figma: we design them in the same system.

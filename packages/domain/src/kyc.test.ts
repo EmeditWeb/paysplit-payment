@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canSubmitIdentity,
+  combineReading,
   decideLiveness,
   type FrameResult,
   followsPrompt,
@@ -61,6 +62,27 @@ const goodFrames = (confidence = 99): FrameResult[] => [
   { prompt: "neutral", reading: reading(), match: true, confidence },
   { prompt: "mouth_open", reading: reading({ mouthOpen: true }), match: true, confidence },
 ];
+
+describe("combineReading", () => {
+  it("takes faces and expressions from the face reader and liveness from the live check", () => {
+    expect(
+      combineReading({ faceCount: 2, smiling: true, mouthOpen: false }, { live: true, liveProbability: 97 }),
+    ).toEqual({
+      faceDetected: true,
+      multipleFaces: true,
+      smiling: true,
+      mouthOpen: false,
+      live: true,
+      liveProbability: 97,
+    });
+    expect(
+      combineReading({ faceCount: 0, smiling: false, mouthOpen: false }, { live: false, liveProbability: 3 }),
+    ).toMatchObject({
+      faceDetected: false,
+      multipleFaces: false,
+    });
+  });
+});
 
 describe("newChallenge", () => {
   it("asks for every prompt once, in a random order", () => {

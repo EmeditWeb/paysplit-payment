@@ -1,0 +1,252 @@
+import type { MoneySummary, NotificationView } from "@paysplit/contracts";
+import { beforeEach, describe, expect, it } from "vitest";
+import { createApp } from "../app.js";
+import { loadEnv } from "../env.js";
+import { createLogger } from "../logger.js";
+import { createMoney, testSalariesPerDay } from "../money.js";
+import { fakeServices } from "../test-fakes.js";
+
+const hash = "a-long-webhook-secret-hash";
+const cron = "a-long-cron-secret-value";
+const env = loadEnv({
+  LOG_LEVEL: "silent",
+  NODE_ENV: "test",
+  FLUTTERWAVE_WEBHOOK_HASH: hash,
+  CRON_SECRET: cron,
+});
+const logger = createLogger("silent");
+let fake: ReturnType<typeof fakeServices>;
+let app: ReturnType<typeof createApp>;
+
+const signedIn = { Authorization: "Bearer good" };
+const call = (method: string, path: string, body?: unknown, headers: Record<string, string> = signedIn) =>
+  app.request(`/v1${path}`, {
+    method,
+    headers: { ...headers, ...(body ? { "Content-Type": "application/json" } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+const ngn = (n: number) => ({ amountMinor: n * 100, currency: "NGN" });
+const service = () => createMoney(fake.services, logger, { wait: async () => {} });
+const ada = { id: "user_1", email: "a@example.com" };
+const payout = (over = {}) => ({
+  reference: "r1",
+  status: "queued" as const,
+  memberId: "user_1",
+  amountKobo: 100n,
+  bankCode: "044",
+  accountNumber: "0690000031",
+  narration: "Rent",
+  ...over,
+});
+
+beforeEach(async () => {
+  fake = fakeServices();
+  app = createApp({ env, logger, services: fake.services });
+  await fake.services.kyc.saveProfile(
+    { ...ada, firstName: "Ada", lastName: "Okafor", publicMetadata: {} },
+    { country: "NG", phoneNumber: "+2348031234567" },
+  );
+  const m = fake.members.get("user_1");
+  if (m) fake.members.set("user_1", { ...m, kycStatus: "approved" });
+});
+
+describe("who gets in", () => {
+  it.each([
+    ["GET", "/money/summary"],
+    ["GET", "/transactions"],
+    ["GET", `/transactions/${crypto.randomUUID()}`],
+    ["POST", "/split-runs"],
+    ["POST", "/wallet-moves"],
+    ["POST", "/test-salaries"],
+    ["GET", "/notifications"],
+    ["POST", `/notifications/${crypto.randomUUID()}/read`],
+    ["GET", "/realtime"],
+  ])("%s %s needs a signed-in, verified member", async (method, path) => {
+    expect((await call(method, path, undefined, {})).status).toBe(401);
+    expect((await call(method, path, undefined, { Authorization: "Bearer other" })).status).toBe(403);
+  });
+});
+
+describe("test salary", () => {
+  it("arrives, credits the member who asked, and tells their pages", async () => {
+    expect(await service().sendTestSalary(ada, 500_000n)).toEqual({ status: "arrived" });
+    expect(fake.money.salaries).toMatchObject([{ memberId: "user_1", amountKobo: 500_000n }]);
+    expect(fake.money.published).toEqual(["user_1"]);
+  });
+
+  it("says it is on its way when the provider is slow", async () => {
+    fake.services.payments = { ...fake.services.payments, findPayIn: async () => null };
+    expect(await service().sendTestSalary(ada, 500_000n)).toEqual({ status: "on_its_way" });
+  });
+
+  it("does not exist with live keys", async () => {
+    const { startTestPayIn: _, ...live } = fake.services.payments;
+    fake.services.payments = live;
+    expect((await call("POST", "/test-salaries", { money: ngn(5000) })).status).toBe(404);
+  });
+
+  it("has a daily limit and sensible amounts", async () => {
+    expect((await call("POST", "/test-salaries", { money: ngn(99) })).status).toBe(400);
+    expect((await call("POST", "/test-salaries", { money: ngn(5_000_001) })).status).toBe(400);
+    for (let i = 0; i < testSalariesPerDay; i++)
+      fake.money.salaries.push({ memberId: "user_1", providerReference: `${i}`, amountKobo: 1n });
+    expect((await call("POST", "/test-salaries", { money: ngn(5000) })).status).toBe(429);
+  });
+});
+
+describe("Flutterwave webhook", () => {
+  const send = (body: unknown, given: string | null = hash) =>
+    call("POST", "/webhooks/flutterwave", body, given === null ? {} : { "verif-hash": given });
+  const payIn = async (reference: string) => {
+    await fake.services.payments.startTestPayIn?.({ reference, email: ada.email, amountKobo: 700_000n });
+    const found = await fake.services.payments.findPayIn({ reference });
+    return { event: "charge.completed", data: { id: found?.providerReference, amount: 1 } };
+  };
+
+  it("refuses a missing or wrong signature", async () => {
+    const event = await payIn("ps-acct-user_1");
+    expect((await send(event, null)).status).toBe(401);
+    expect((await send(event, "wrong")).status).toBe(401);
+    expect((await send(event, `${hash.slice(0, -1)}x`)).status).toBe(401);
+    expect(fake.money.salaries).toEqual([]);
+  });
+
+  it("refuses everything when no secret is set", async () => {
+    const { FLUTTERWAVE_WEBHOOK_HASH: _, ...unset } = env;
+    app = createApp({ env: unset, logger, services: fake.services });
+    expect((await send(await payIn("ps-acct-user_1"), "")).status).toBe(401);
+  });
+
+  it("credits the amount Flutterwave confirms, not the one in the message, and only once", async () => {
+    const event = await payIn("ps-acct-user_1");
+    expect((await send(event)).status).toBe(200);
+    expect((await send(event)).status).toBe(200);
+    expect(fake.money.salaries).toMatchObject([{ memberId: "user_1", amountKobo: 700_000n }]);
+  });
+
+  it("ignores payments Flutterwave doesn't know, other references and unknown messages", async () => {
+    expect((await send({ event: "charge.completed", data: { id: 1 } })).status).toBe(200);
+    expect((await send(await payIn("someone-else"))).status).toBe(200);
+    expect((await send({ hello: 1 })).status).toBe(200);
+    expect(fake.money.salaries).toEqual([]);
+  });
+
+  it("can be sent again after a failure half way", async () => {
+    const event = await payIn("ps-acct-user_1");
+    const { receiveSalary } = fake.services.money;
+    fake.services.money.receiveSalary = async () => {
+      throw new Error("database down");
+    };
+    expect((await send(event)).status).toBe(500);
+    fake.services.money.receiveSalary = receiveSalary;
+    expect((await send(event)).status).toBe(200);
+    expect(fake.money.salaries).toHaveLength(1);
+  });
+
+  it("settles a payout from the provider's answer, not the message", async () => {
+    fake.money.payouts.push(payout({ accountNumber: "0690000002" }));
+    await service().sendPayouts("user_1");
+    expect(fake.money.settled).toEqual([]);
+    const event = { event: "transfer.completed", data: { id: 9, reference: "r1", status: "FAILED" } };
+    expect((await send(event)).status).toBe(200);
+    expect(fake.money.settled).toMatchObject([{ reference: "r1", result: { status: "succeeded" } }]);
+  });
+});
+
+describe("payouts", () => {
+  /** Counts what is sent, and can be unavailable. */
+  const watch = () => {
+    const { sendPayout } = fake.services.payments;
+    const seen = { references: [] as string[], down: false };
+    fake.services.payments = {
+      ...fake.services.payments,
+      sendPayout: async (p) => {
+        seen.references.push(p.reference);
+        if (seen.down) throw new Error("timeout");
+        return sendPayout(p);
+      },
+    };
+    return seen;
+  };
+
+  it("are sent once even when two requests race", async () => {
+    const seen = watch();
+    fake.money.payouts.push(payout());
+    await Promise.all([service().sendPayouts("user_1"), service().sendPayouts("user_1")]);
+    expect(seen.references).toEqual(["r1"]);
+  });
+
+  it("stay open after an unclear answer, then are sent again under the same reference", async () => {
+    const seen = watch();
+    seen.down = true;
+    fake.money.payouts.push(payout());
+    await service().sendPayouts("user_1");
+    expect(fake.money.settled).toEqual([]);
+    seen.down = false;
+    await service().reconcile(0);
+    await service().reconcile(0);
+    expect(seen.references).toEqual(["r1", "r1"]);
+    expect(fake.money.settled).toMatchObject([{ reference: "r1", result: { status: "succeeded" } }]);
+  });
+
+  it("are finished by the daily job, which needs its secret", async () => {
+    fake.money.payouts.push(payout());
+    const run = (headers: Record<string, string>) => call("GET", "/jobs/daily-check", undefined, headers);
+    expect((await run({})).status).toBe(401);
+    expect((await run({ Authorization: "Bearer nope" })).status).toBe(401);
+    expect(await (await run({ Authorization: `Bearer ${cron}` })).json()).toMatchObject({ payouts: 1 });
+    expect(fake.money.settled).toHaveLength(1);
+  });
+
+  it("the daily job credits a salary whose webhook never came, once, and reports a broken ledger", async () => {
+    const payIn = { reference: "ps-acct-user_1", email: ada.email, amountKobo: 700_000n };
+    await fake.services.payments.startTestPayIn?.(payIn);
+    await service().dailyCheck();
+    fake.money.broken.push("salary:user_1");
+    expect(await service().dailyCheck()).toEqual({ payIns: 1, failed: 0, payouts: 0, brokenAccounts: 1 });
+    expect(fake.money.salaries).toHaveLength(1);
+  });
+});
+
+describe("the member's own actions", () => {
+  it("Run Now has nothing to do without a salary", async () => {
+    expect((await call("POST", "/split-runs")).status).toBe(409);
+    await service().sendTestSalary(ada, 500_000n);
+    const res = await call("POST", "/split-runs");
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as MoneySummary).balance.amountMinor).toBe(500_000);
+  });
+
+  it("moving more than the wallet holds explains why", async () => {
+    const w = await fake.services.split.createWallet("user_1", {
+      name: "W",
+      category: "Savings",
+      targetKobo: null,
+      accent: "green",
+    });
+    const move = { walletId: w.id, money: ngn(10), key: crypto.randomUUID() };
+    const res = await call("POST", "/wallet-moves", move);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: { details: [{ field: "money" }] } });
+    fake.money.walletKobo = 1000n;
+    expect((await call("POST", "/wallet-moves", move)).status).toBe(200);
+    expect((await call("POST", "/wallet-moves", { ...move, walletId: crypto.randomUUID() })).status).toBe(
+      404,
+    );
+  });
+
+  it("refuses a page cursor it didn't make", async () => {
+    const bad = Buffer.from("2026-01-01'; drop table x|0|1").toString("base64url");
+    expect((await call("GET", `/transactions?cursor=${bad}`)).status).toBe(400);
+  });
+
+  it("setup changes show in the bell and can be read", async () => {
+    await call("POST", "/wallets", { name: "Trip", category: "Vacation" });
+    const list = async () =>
+      ((await (await call("GET", "/notifications")).json()) as { data: NotificationView[] }).data;
+    const [n] = await list();
+    expect(n).toMatchObject({ kind: "account", title: "Wallet created", read: false });
+    expect((await call("POST", `/notifications/${n?.id}/read`)).status).toBe(204);
+    expect((await list())[0]?.read).toBe(true);
+  });
+});

@@ -1,10 +1,34 @@
 import { createClerkClient, verifyToken } from "@clerk/backend";
+import {
+  isClerkAPIResponseError,
+  TokenVerificationErrorReason as Reason,
+  TokenVerificationError,
+} from "@clerk/backend/errors";
+import { AppError } from "@paysplit/contracts";
 import { and, type Db, eq, files } from "@paysplit/db";
 import { del, put } from "@vercel/blob";
 import { createKycStore } from "./kyc-store.js";
+import { createMoneyStore } from "./money-store.js";
 import type { Services } from "./services.js";
+import { createSplitStore } from "./split-store.js";
 
 const yearInSeconds = 60 * 60 * 24 * 365;
+
+/** Reasons that mean the token itself is no good. Anything else is a problem reaching Clerk, not a signed-out member. */
+const badSession = new Set<string>([
+  Reason.TokenExpired,
+  Reason.TokenInvalid,
+  Reason.TokenInvalidAlgorithm,
+  Reason.TokenInvalidAuthorizedParties,
+  Reason.TokenInvalidIssuer,
+  Reason.TokenInvalidSignature,
+  Reason.TokenNotActiveYet,
+  Reason.TokenIatInTheFuture,
+  Reason.JWKKidMismatch,
+]);
+
+/** Still refuses the request, but as "try again", and keeps the real reason for the log. */
+const unavailable = (cause: unknown) => Object.assign(new AppError("SERVICE_UNAVAILABLE"), { cause });
 
 export function createServices(
   opts: {
@@ -12,7 +36,18 @@ export function createServices(
     clerkSecretKey: string;
     blobToken: string;
     authorizedParties: string[];
-  } & Pick<Services, "verification" | "salaryAccounts" | "idSecrets">,
+  } & Pick<
+    Services,
+    | "verification"
+    | "faceReader"
+    | "salaryAccounts"
+    | "banks"
+    | "payments"
+    | "realtime"
+    | "testAccount"
+    | "cards"
+    | "idSecrets"
+  >,
 ): Services {
   const clerk = createClerkClient({ secretKey: opts.clerkSecretKey });
   return {
@@ -24,8 +59,9 @@ export function createServices(
           authorizedParties: opts.authorizedParties,
         });
         return claims.sub;
-      } catch {
-        return null;
+      } catch (err) {
+        if (err instanceof TokenVerificationError && badSession.has(err.reason)) return null;
+        throw unavailable(err);
       }
     },
     async getMember(userId) {
@@ -38,12 +74,21 @@ export function createServices(
           email: user.primaryEmailAddress?.emailAddress ?? "",
           publicMetadata: user.publicMetadata,
         };
-      } catch {
-        return null;
+      } catch (err) {
+        if (isClerkAPIResponseError(err) && err.status === 404) return null;
+        throw unavailable(err);
       }
     },
     verification: opts.verification,
+    faceReader: opts.faceReader,
     salaryAccounts: opts.salaryAccounts,
+    split: createSplitStore(opts.db),
+    banks: opts.banks,
+    money: createMoneyStore(opts.db),
+    payments: opts.payments,
+    realtime: opts.realtime,
+    testAccount: opts.testAccount,
+    cards: opts.cards,
     idSecrets: opts.idSecrets,
     kyc: createKycStore(opts.db),
     async setOnboarding(userId, stage) {

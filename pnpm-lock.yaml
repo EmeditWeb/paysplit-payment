@@ -115,6 +115,9 @@ importers:
       '@paysplit/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@paysplit/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@paysplit/ui':
         specifier: workspace:*
         version: link:../../packages/ui

@@ -1,11 +1,29 @@
 // In-memory stand-ins for Clerk, Neon, Blob, Dojah and Flutterwave that record what the routes did. Tests only.
 import { randomBytes } from "node:crypto";
 import type { OnboardingStage } from "@paysplit/contracts";
-import type { FileRecord, KycCheck, Member, SalaryAccountRow } from "@paysplit/db";
-import type { IdentityRecord, LivenessReading } from "@paysplit/domain";
+import type {
+  Beneficiary,
+  FileRecord,
+  KycCheck,
+  Member,
+  Notification,
+  PaymentCardRow,
+  SalaryAccountRow,
+  SplitRuleRow,
+} from "@paysplit/db";
+import type { IdentityRecord, LivenessReading, PayoutResult } from "@paysplit/domain";
 import { createSimulatedProvider } from "./providers/simulated.js";
+import { createTestCards } from "./providers/test-card.js";
 import { createIdSecrets } from "./secrets.js";
-import { IdAlreadyApproved, type Services } from "./services.js";
+import {
+  DestinationHasRule,
+  IdAlreadyApproved,
+  NotEnoughMoney,
+  type OpenPayout,
+  RuleHasHistory,
+  type Services,
+  type WalletWithBalance,
+} from "./services.js";
 
 export const testIds = { bvn: "22222222222", nin: "70123456789" } as const;
 
@@ -27,7 +45,28 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
   const members = new Map<string, Member>();
   const checks: KycCheck[] = [];
   const accounts = new Map<string, SalaryAccountRow>();
-  const calls = { lookup: 0, liveness: 0, match: 0, createAccount: 0 };
+  const wallets: WalletWithBalance[] = [];
+  const beneficiaries: Beneficiary[] = [];
+  const rules: SplitRuleRow[] = [];
+  /** Rules a split has used, so they can't be deleted. */
+  const usedRules = new Set<string>();
+  const cards = new Map<string, PaymentCardRow>();
+  const stamps = () => ({ id: crypto.randomUUID(), createdAt: new Date(), updatedAt: new Date() });
+  const mine = <T extends { memberId: string }>(list: T[], memberId: string) =>
+    list.filter((x) => x.memberId === memberId);
+  const patch = <T extends { id: string; memberId: string }>(
+    list: T[],
+    memberId: string,
+    id: string,
+    change: object,
+  ) => {
+    const row = list.find((x) => x.id === id && x.memberId === memberId);
+    if (row) Object.assign(row, change);
+    return !!row;
+  };
+  const calls = { lookup: 0, faceRead: 0, liveness: 0, match: 0, createAccount: 0 };
+  // The face reader takes the next queued reading; the live check for the same frame reports its live part.
+  let current = liveReading();
   /** What Dojah says about each frame, in the order the frames are checked. Defaults to a live neutral face. */
   const readings: LivenessReading[] = [];
   const control = {
@@ -42,6 +81,17 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
     accountProviderDown: false,
   };
   const simulated = createSimulatedProvider();
+  /** Records what the money service asked for. The real store's rules are tested against Postgres. */
+  const money = {
+    salaries: [] as { memberId: string; providerReference: string; amountKobo: bigint }[],
+    payouts: [] as OpenPayout[],
+    settled: [] as { reference: string; result: Pick<PayoutResult, "status"> }[],
+    events: new Map<string, boolean>(),
+    notifications: [] as Notification[],
+    published: [] as string[],
+    broken: [] as string[],
+    walletKobo: 0n,
+  };
   const users: Record<string, { firstName: string; lastName: string }> = {
     user_1: { firstName: "Ada", lastName: "Okafor" },
     user_2: { firstName: "Bola", lastName: "Ade" },
@@ -96,11 +146,20 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
       },
       checkLiveness: async () => {
         calls.liveness++;
-        return readings.shift() ?? liveReading();
+        return { live: current.live, liveProbability: current.liveProbability };
       },
       matchFace: async () => {
         calls.match++;
         return { match: control.matchConfidence >= 50, confidence: control.matchConfidence };
+      },
+    },
+    faceReader: {
+      name: "luxand",
+      read: async () => {
+        calls.faceRead++;
+        current = readings.shift() ?? liveReading();
+        const faceCount = !current.faceDetected ? 0 : current.multipleFaces ? 2 : 1;
+        return { faceCount, smiling: current.smiling, mouthOpen: current.mouthOpen };
       },
     },
     salaryAccounts: {
@@ -109,6 +168,164 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
         calls.createAccount++;
         if (control.accountProviderDown) throw new Error("provider down");
         return simulated.createSalaryAccount(input);
+      },
+    },
+    banks: simulated,
+    payments: simulated,
+    realtime: {
+      publish: async (memberId) => {
+        money.published.push(memberId);
+      },
+      access: async (memberId) => ({ url: `https://realtime.test/${memberId}` }),
+    },
+    money: {
+      receiveSalary: async (p) => {
+        if (!members.has(p.memberId)) return "unknown_member";
+        if (money.salaries.some((x) => x.providerReference === p.providerReference))
+          return "already_received";
+        money.salaries.push(p);
+        return "received";
+      },
+      runNow: async (memberId) => money.salaries.some((p) => p.memberId === memberId),
+      salariesSince: async (memberId) => money.salaries.filter((p) => p.memberId === memberId).length,
+      brokenAccounts: async () => money.broken,
+      openPayouts: async ({ memberId }) =>
+        money.payouts.filter((p) => !memberId || p.memberId === memberId).map((p) => ({ ...p })),
+      claimPayout: async (reference) => {
+        const p = money.payouts.find((x) => x.reference === reference && x.status === "queued");
+        if (p) p.status = "in_flight";
+        return !!p;
+      },
+      settlePayout: async (reference, result) => {
+        const at = money.payouts.findIndex((p) => p.reference === reference && p.status === "in_flight");
+        const [p] = at < 0 ? [] : money.payouts.splice(at, 1);
+        if (!p) return null;
+        money.settled.push({ reference, result });
+        return { memberId: p.memberId };
+      },
+      moveToSalary: async (memberId, { walletId, amountKobo }) => {
+        if (!mine(wallets, memberId).some((w) => w.id === walletId)) return false;
+        if (amountKobo > money.walletKobo) throw new NotEnoughMoney();
+        return true;
+      },
+      summary: async (memberId) => {
+        const salary = money.salaries.findLast((p) => p.memberId === memberId);
+        return {
+          balanceKobo: salary?.amountKobo ?? 0n,
+          receivedKobo: salary?.amountKobo ?? 0n,
+          distributedKobo: 0n,
+          latest: salary ? { salaryKobo: salary.amountKobo, receivedAt: new Date(), parts: [] } : null,
+          cashFlow: [],
+          runNow: [],
+        };
+      },
+      transactions: async () => ({ rows: [], next: null }),
+      notify: async (memberId, n) => {
+        money.notifications.push({
+          ...n,
+          id: crypto.randomUUID(),
+          memberId,
+          readAt: null,
+          createdAt: new Date(),
+        });
+      },
+      notifications: async (memberId) => mine(money.notifications, memberId),
+      markRead: async (memberId, id) => {
+        patch(money.notifications, memberId, id, { readAt: new Date() });
+      },
+      recordEvent: async ({ provider, eventId }) => {
+        const key = `${provider}:${eventId}`;
+        if (money.events.get(key)) return "done";
+        money.events.set(key, false);
+        return "new";
+      },
+      finishEvent: async ({ provider, eventId }) => {
+        money.events.set(`${provider}:${eventId}`, true);
+      },
+    },
+    testAccount: { bankCode: "044", accountNumber: "0690000031" },
+    cards: createTestCards(),
+    split: {
+      progress: async (memberId) => {
+        const member = members.get(memberId);
+        if (!member) return null;
+        return {
+          member,
+          hasWallet: mine(wallets, memberId).length > 0,
+          hasBeneficiary: mine(beneficiaries, memberId).length > 0,
+          hasRule: mine(rules, memberId).length > 0,
+        };
+      },
+      saveSalarySource: async (memberId, source) => {
+        const m = members.get(memberId);
+        if (m) members.set(memberId, { ...m, ...source });
+      },
+      wallets: async (memberId) => mine(wallets, memberId),
+      createWallet: async (memberId, input) => {
+        const row = {
+          ...stamps(),
+          memberId,
+          ...input,
+          description: null,
+          archivedAt: null,
+          balanceKobo: 0n,
+          receivedKobo: 0n,
+          movedBackKobo: 0n,
+        };
+        wallets.push(row);
+        return row;
+      },
+      updateWallet: async (memberId, id, input) => patch(wallets, memberId, id, input),
+      beneficiaries: async (memberId) => mine(beneficiaries, memberId),
+      createBeneficiary: async (memberId, input) => {
+        const row = { ...stamps(), memberId, ...input, archivedAt: null };
+        beneficiaries.push(row);
+        return row;
+      },
+      updateBeneficiary: async (memberId, id, input) => patch(beneficiaries, memberId, id, input),
+      rules: async (memberId) =>
+        mine(rules, memberId)
+          .sort((a, b) => a.priority - b.priority)
+          .map((r) => ({
+            ...r,
+            allocatedThisMonthKobo: 0n,
+            destinationName:
+              [...wallets, ...beneficiaries].find((d) => d.id === (r.walletId ?? r.beneficiaryId))?.name ??
+              "",
+          })),
+      createRule: async (memberId, input) => {
+        if (
+          rules.some(
+            (r) =>
+              (input.walletId && r.walletId === input.walletId) ||
+              (input.beneficiaryId && r.beneficiaryId === input.beneficiaryId),
+          )
+        )
+          throw new DestinationHasRule();
+        const row = { ...stamps(), memberId, ...input };
+        rules.push(row);
+        return row.id;
+      },
+      updateRule: async (memberId, id, change) => patch(rules, memberId, id, change),
+      deleteRule: async (memberId, id) => {
+        const at = rules.findIndex((r) => r.id === id && r.memberId === memberId);
+        if (at < 0) return false;
+        if (usedRules.has(id)) throw new RuleHasHistory();
+        rules.splice(at, 1);
+        return true;
+      },
+      card: async (memberId) => cards.get(memberId) ?? null,
+      saveCard: async (memberId, provider, cardholderName, card) => {
+        const row = cards.get(memberId) ?? {
+          id: crypto.randomUUID(),
+          memberId,
+          provider,
+          cardholderName,
+          createdAt: new Date(),
+          ...card,
+        };
+        cards.set(memberId, row);
+        return row;
       },
     },
     idSecrets: createIdSecrets(randomBytes(32).toString("base64")),
@@ -126,6 +343,8 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
           firstName: m.firstName,
           lastName: m.lastName,
           payday: existing?.payday ?? null,
+          employerName: existing?.employerName ?? null,
+          expectedSalaryKobo: existing?.expectedSalaryKobo ?? null,
           kycStatus: existing?.kycStatus ?? "not_started",
           kycUpdatedAt: existing?.kycUpdatedAt ?? null,
           createdAt: existing?.createdAt ?? new Date(),
@@ -209,6 +428,9 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
     members,
     checks,
     accounts,
+    cards,
+    money,
+    usedRules,
     calls,
     readings,
     control,

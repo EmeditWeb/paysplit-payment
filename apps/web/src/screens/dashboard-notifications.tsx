@@ -1,9 +1,9 @@
 "use client";
 
-import { EmptyState, formatMoney } from "@paysplit/ui";
+import type { NotificationView } from "@paysplit/contracts";
+import { EmptyState } from "@paysplit/ui";
 import Image from "next/image";
 import { useState } from "react";
-import type { Transaction } from "./fixtures";
 import { focus, formatDate } from "./shared";
 
 const filters = [
@@ -11,13 +11,6 @@ const filters = [
   { key: "unread", label: "Unread" },
   { key: "read", label: "Read" },
 ] as const;
-
-function notificationTitle(transaction: Transaction) {
-  if (transaction.destinationType === "salary" && transaction.status === "successful")
-    return "Salary received";
-  const status = transaction.status === "successful" ? "completed" : transaction.status;
-  return `${transaction.destinationType === "wallet" ? "Wallet activity" : "Transfer"} ${status}`;
-}
 
 const dayKey = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Africa/Lagos",
@@ -27,20 +20,24 @@ const dayKey = new Intl.DateTimeFormat("en-CA", {
 });
 
 export function DashboardNotifications({
-  transactions,
+  notifications,
   referenceDate,
+  onRead,
 }: {
-  transactions: readonly Transaction[];
+  notifications: readonly NotificationView[];
   referenceDate: string;
+  onRead?: ((id: string) => void) | undefined;
 }) {
   const today = new Date(referenceDate);
   const yesterday = new Date(today.getTime() - 86_400_000);
   const todayKey = dayKey.format(today);
   const yesterdayKey = dayKey.format(yesterday);
   const [filter, setFilter] = useState<(typeof filters)[number]["key"]>("all");
-  const [read, setRead] = useState<ReadonlySet<string>>(() => new Set());
-  const groups = new Map<string, Transaction[]>();
-  for (const item of [...transactions].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))) {
+  const [read, setRead] = useState<ReadonlySet<string>>(
+    () => new Set(notifications.filter((n) => n.read).map((n) => n.id)),
+  );
+  const groups = new Map<string, NotificationView[]>();
+  for (const item of notifications) {
     if (filter !== "all" && read.has(item.id) !== (filter === "read")) continue;
     const key = dayKey.format(new Date(item.createdAt));
     const date = key === todayKey ? "Today" : key === yesterdayKey ? "Yesterday" : formatDate(item.createdAt);
@@ -73,22 +70,17 @@ export function DashboardNotifications({
             <ul className="grid gap-3">
               {items.map((item) => {
                 const unread = !read.has(item.id);
-                const icon =
-                  item.status === "failed"
-                    ? "failed"
-                    : item.destinationType === "salary"
-                      ? "salary"
-                      : "transfer";
+                const icon = item.kind === "account" ? "transfer" : item.kind;
                 return (
                   <li key={item.id}>
                     <button
                       type="button"
                       className={`grid min-h-[69px] w-full grid-cols-[1.875rem_minmax(0,1fr)_0.5rem] items-center gap-3 rounded-xl bg-surface px-3 py-3 text-left ${focus}`}
-                      onClick={() =>
-                        setRead((current) =>
-                          current.has(item.id) ? current : new Set([...current, item.id]),
-                        )
-                      }
+                      onClick={() => {
+                        if (read.has(item.id)) return;
+                        setRead(new Set([...read, item.id]));
+                        onRead?.(item.id);
+                      }}
                     >
                       <Image
                         src={`/app-design/activity-${icon}.svg`}
@@ -98,11 +90,9 @@ export function DashboardNotifications({
                         unoptimized
                       />
                       <span className="min-w-0">
-                        <span className="block text-base leading-5 font-medium">
-                          {notificationTitle(item)}
-                        </span>
+                        <span className="block text-base leading-5 font-medium">{item.title}</span>
                         <span className="mt-1 block text-sm text-gray-700 [overflow-wrap:anywhere]">
-                          {item.destination} · {formatMoney(item.money)}
+                          {item.body}
                         </span>
                       </span>
                       {unread ? (

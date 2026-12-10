@@ -9,6 +9,8 @@ export type Transaction = {
   money: Money;
   status: "successful" | "pending" | "failed" | "retrying";
   destinationType: "wallet" | "beneficiary" | "salary";
+  /** Why it failed, when it did. */
+  reason?: string | null;
 };
 export type Wallet = {
   id: string;
@@ -19,6 +21,9 @@ export type Wallet = {
   basisPoints: number;
   createdAt: string;
   tone: "blue" | "green" | "purple";
+  /** Everything splits have put in, and everything moved back to the salary account. */
+  received?: Money;
+  movedBack?: Money;
 };
 export type Beneficiary = {
   id: string;
@@ -27,7 +32,8 @@ export type Beneficiary = {
   accountNumber: string;
   category: string;
   createdAt: string;
-  nextSplitAt: string;
+  /** null until an active rule pays this beneficiary. */
+  nextSplitAt: string | null;
   active: boolean;
   narrative: string;
 };
