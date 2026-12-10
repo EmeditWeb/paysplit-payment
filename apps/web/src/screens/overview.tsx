@@ -107,20 +107,39 @@ export function DashboardScreen({
       onNotifications={() => setModal("notifications")}
     >
       <ScreenContent {...state} emptyTitle="No dashboard activity yet">
-        <div className="grid gap-5">
+        <div className="grid gap-4 md:gap-5">
           {data.onboarding !== "verified" ? (
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-primary-100 bg-primary-50 p-5 max-md:order-2">
-              <div className="flex items-center gap-4">
-                <Image src="/screens/kyc.png" width={56} height={56} alt="" unoptimized />
-                <div>
-                  <h2 className="font-semibold">Complete Onboarding</h2>
-                  <p className="text-sm text-gray-700">
-                    Verify your account to unlock splitting and get a dedicated account number.
-                  </p>
+            <>
+              <button
+                type="button"
+                onClick={() => setModal("onboarding")}
+                className="order-2 flex min-h-12 w-full items-center gap-3 rounded-[16px] border border-primary-100 bg-primary-50 px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-primary-600 md:hidden"
+              >
+                <Image src="/screens/kyc.png" width={24} height={30} alt="" unoptimized />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-primary-700">Complete Onboarding</span>
+                  <span className="mt-1 block text-xs leading-tight">
+                    Verify your account to unlock splitting and get a dedicated account number
+                  </span>
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="mr-1 size-2 shrink-0 rotate-45 border-t border-r text-primary-600"
+                />
+              </button>
+              <div className="hidden flex-wrap items-center justify-between gap-4 rounded-[20px] border border-primary-100 bg-primary-50 p-5 md:flex">
+                <div className="flex items-center gap-4">
+                  <Image src="/screens/kyc.png" width={56} height={56} alt="" unoptimized />
+                  <div>
+                    <h2 className="font-semibold">Complete Onboarding</h2>
+                    <p className="text-sm text-gray-700">
+                      Verify your account to unlock splitting and get a dedicated account number.
+                    </p>
+                  </div>
                 </div>
+                <Button onClick={() => setModal("onboarding")}>Complete your account setup</Button>
               </div>
-              <Button onClick={() => setModal("onboarding")}>Complete your account setup</Button>
-            </div>
+            </>
           ) : null}
           <DashboardMetrics data={data} onProfile={() => setModal("profile")} />
           <div className="grid gap-4 max-md:order-3 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)]">

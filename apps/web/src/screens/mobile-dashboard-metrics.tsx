@@ -1,16 +1,43 @@
-import { formatMoney, formatPercent, MetricCard } from "@paysplit/ui";
-import type { ReactNode } from "react";
+import { formatPercent, MetricCard } from "@paysplit/ui";
+import { type ReactNode, useState } from "react";
+import { dashboardMoney } from "./dashboard-financials";
 import { MobilePager } from "./mobile-app-frame";
 import type { DashboardData } from "./overview";
 import { focus, formatDate, Panel } from "./shared";
 
-function MobileMetric({ title, value, children }: { title: string; value: string; children: ReactNode }) {
+function MobileMetric({
+  title,
+  value,
+  children,
+  privateBalance,
+}: {
+  title: string;
+  value: string;
+  children: ReactNode;
+  privateBalance?: boolean;
+}) {
+  const [hidden, setHidden] = useState(false);
   return (
-    <article className="grid h-full min-h-[139px] min-w-0 content-between gap-1.5 rounded-[20px] border border-border bg-surface px-3 pt-3 pb-2.5 shadow-sm">
+    <article className="grid h-full min-h-[139px] min-w-0 content-between gap-1.5 rounded-[20px] border border-primary-100 bg-surface px-3 pt-3 pb-2.5">
       <h3 className="text-sm font-medium">{title}</h3>
-      <p className="text-[clamp(1.625rem,8vw,2rem)] leading-tight font-semibold tabular-nums [overflow-wrap:anywhere]">
-        {value}
-      </p>
+      <div className="flex items-center gap-1">
+        <p className="min-w-0 text-[clamp(1.625rem,8vw,2rem)] leading-tight font-semibold tabular-nums [overflow-wrap:anywhere]">
+          {hidden ? "••••" : value}
+        </p>
+        {privateBalance ? (
+          <button
+            type="button"
+            className={`grid size-11 shrink-0 place-items-center rounded-full ${focus}`}
+            aria-label={hidden ? "Show salary balance" : "Hide salary balance"}
+            onClick={() => setHidden(!hidden)}
+          >
+            <span
+              aria-hidden="true"
+              className="size-5 bg-current [mask:url(/app-design/dashboard-balance-eye.svg)_center/contain_no-repeat]"
+            />
+          </button>
+        ) : null}
+      </div>
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-2 text-xs text-field-hint">
         {children}
       </div>
@@ -32,9 +59,13 @@ export function DashboardMetrics({ data, onProfile }: { data: DashboardData; onP
       key: "balance",
       label: "salary account balance",
       content: (
-        <MobileMetric title="Salary Account Balance" value={formatMoney(data.balance)}>
+        <MobileMetric title="Salary Account Balance" value={dashboardMoney(data.balance)} privateBalance>
           <span className="min-w-0 [overflow-wrap:anywhere]">{detail}</span>
-          <button type="button" onClick={onProfile} className={`min-h-12 text-primary-700 ${focus}`}>
+          <button
+            type="button"
+            onClick={onProfile}
+            className={`min-h-11 text-primary-700 underline underline-offset-2 ${focus}`}
+          >
             View Account Details
           </button>
         </MobileMetric>
@@ -44,7 +75,7 @@ export function DashboardMetrics({ data, onProfile }: { data: DashboardData; onP
       key: "wallets",
       label: "wallet balance",
       content: (
-        <MobileMetric title="Total in Wallets" value={formatMoney(data.walletBalance)}>
+        <MobileMetric title="Total in Wallets" value={dashboardMoney(data.walletBalance)}>
           <span>Active Wallets</span>
           <span>{data.wallets.data.length}</span>
         </MobileMetric>
@@ -54,7 +85,7 @@ export function DashboardMetrics({ data, onProfile }: { data: DashboardData; onP
       key: "allocation",
       label: "split allocation",
       content: (
-        <MobileMetric title="Split Allocation" value={formatMoney(data.allocated)}>
+        <MobileMetric title="Split Allocation" value={dashboardMoney(data.allocated)}>
           <span>Allocation Rate</span>
           <span className="font-medium text-primary-700">{formatPercent(allocationRate)} of Salary</span>
         </MobileMetric>
@@ -73,7 +104,7 @@ export function DashboardMetrics({ data, onProfile }: { data: DashboardData; onP
   ];
 
   return (
-    <div className="min-w-0 max-md:relative max-md:z-10 max-md:-mt-9 max-md:px-3">
+    <div className="min-w-0 max-md:relative max-md:z-10 max-md:-mt-9">
       <MobilePager label="Salary summary" slides={slides} stableHeight />
       <div className="hidden gap-4 md:grid md:grid-cols-2 xl:grid-cols-[minmax(0,1.45fr)_repeat(3,minmax(0,1fr)]">
         <MetricCard label="Salary Account Balance" money={data.balance} detail={detail} onView={onProfile} />

@@ -170,53 +170,89 @@ export function MobilePager({
 }) {
   const [selected, setSelected] = useState(0);
   const swipe = useRef<{ x: number; y: number } | null>(null);
+  const track = useRef<HTMLDivElement>(null);
   const index = Math.min(selected, slides.length - 1);
   const slide = slides[index];
   if (!slide) return null;
+  function showSlide(page: number) {
+    const scroller = track.current;
+    const target = scroller?.children.item(page) as HTMLElement | null;
+    if (scroller && target) {
+      scroller.scrollTo({
+        left: target.offsetLeft,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      });
+    } else {
+      setSelected(page);
+    }
+  }
   return (
     <section aria-label={label} className="min-w-0 md:hidden">
-      <div
-        className={stableHeight ? "grid touch-pan-y" : "touch-pan-y"}
-        onTouchStart={(event) => {
-          const touch = event.touches[0];
-          if (touch) swipe.current = { x: touch.clientX, y: touch.clientY };
-        }}
-        onTouchEnd={(event) => {
-          const start = swipe.current;
-          const touch = event.changedTouches[0];
-          swipe.current = null;
-          if (!start || !touch) return;
-          const dx = touch.clientX - start.x;
-          if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(touch.clientY - start.y)) return;
-          setSelected(Math.max(0, Math.min(slides.length - 1, index + (dx < 0 ? 1 : -1))));
-        }}
-      >
-        {stableHeight
-          ? slides.map((item, page) => (
-              <div
-                key={item.key}
-                className={`col-start-1 row-start-1 min-w-0 ${page === index ? "" : "invisible"}`}
-                inert={page !== index}
-              >
-                {item.content}
-              </div>
-            ))
-          : slide.content}
-      </div>
+      {stableHeight ? (
+        <div
+          ref={track}
+          className="relative -mr-4 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pr-4"
+          style={{ scrollbarWidth: "none" }}
+          onScroll={(event) => {
+            const scroller = event.currentTarget;
+            const closest = Array.from(scroller.children).reduce(
+              (nearest, card, page) =>
+                Math.abs((card as HTMLElement).offsetLeft - scroller.scrollLeft) <
+                Math.abs((scroller.children[nearest] as HTMLElement).offsetLeft - scroller.scrollLeft)
+                  ? page
+                  : nearest,
+              0,
+            );
+            setSelected(closest);
+          }}
+        >
+          {slides.map((item, page) => (
+            <div
+              key={item.key}
+              className="min-w-0 shrink-0 basis-[calc(100%-1rem)] snap-start"
+              inert={page !== index}
+            >
+              {item.content}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div
+          className="touch-pan-y"
+          onTouchStart={(event) => {
+            const touch = event.touches[0];
+            if (touch) swipe.current = { x: touch.clientX, y: touch.clientY };
+          }}
+          onTouchEnd={(event) => {
+            const start = swipe.current;
+            const touch = event.changedTouches[0];
+            swipe.current = null;
+            if (!start || !touch) return;
+            const dx = touch.clientX - start.x;
+            if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(touch.clientY - start.y)) return;
+            setSelected(Math.max(0, Math.min(slides.length - 1, index + (dx < 0 ? 1 : -1))));
+          }}
+        >
+          {slide.content}
+        </div>
+      )}
       {slides.length > 1 ? (
-        <fieldset className="flex flex-wrap items-center justify-center" aria-label={`${label} pages`}>
+        <fieldset
+          className={`flex flex-wrap items-center justify-center ${stableHeight ? "-mb-3" : ""}`}
+          aria-label={`${label} pages`}
+        >
           {slides.map((item, page) => (
             <button
               key={item.key}
               type="button"
               aria-label={`Show ${item.label}`}
               aria-pressed={index === page}
-              onClick={() => setSelected(page)}
+              onClick={() => showSlide(page)}
               className={`grid size-11 place-items-center rounded-full ${focus}`}
             >
               <span
                 aria-hidden="true"
-                className={`h-1 rounded-full ${index === page ? "w-7 bg-primary-600" : "w-2 bg-gray-300"}`}
+                className={`h-1 rounded-full ${index === page ? "w-7 bg-charcoal" : "w-2 bg-gray-300"}`}
               />
             </button>
           ))}
