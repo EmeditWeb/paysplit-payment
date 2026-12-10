@@ -1,6 +1,6 @@
 "use client";
 
-import type { CursorPage } from "@paysplit/ui";
+import { type CursorPage, Toast } from "@paysplit/ui";
 import { useState } from "react";
 import { type AuthFlow, AuthScreen } from "@/screens/auth";
 import {
@@ -313,24 +313,32 @@ function ReviewScreen({
     );
   if (screen === "settings")
     return (
-      <SettingsScreen
-        {...state}
-        {...form}
-        profile={profile}
-        salaryAccount={salaryAccount}
-        wallets={page(wallets)}
-        devices={page(devices)}
-        tab={tab}
-        onTabChange={setTab}
-        onRevoke={(id) => setDevices((previous) => previous.filter((device) => device.id !== id))}
-        preferences={preferences}
-        onPreferenceChange={(key, checked) => setPreferences((previous) => ({ ...previous, [key]: checked }))}
-        openAccount={accountOpen}
-        onAccountChange={setAccountOpen}
-        tier="Tier 2"
-        onPhotoChange={noAction}
-        photoUploading={false}
-      />
+      <>
+        <SettingsScreen
+          {...state}
+          {...form}
+          status={status === "success" ? "default" : status}
+          profile={profile}
+          salaryAccount={salaryAccount}
+          wallets={page(wallets)}
+          devices={page(devices)}
+          tab={tab}
+          onTabChange={setTab}
+          onRevoke={(id) => setDevices((previous) => previous.filter((device) => device.id !== id))}
+          preferences={preferences}
+          onPreferenceChange={(key, checked) =>
+            setPreferences((previous) => ({ ...previous, [key]: checked }))
+          }
+          openAccount={accountOpen}
+          onAccountChange={setAccountOpen}
+          tier="Tier 2"
+          onPhotoChange={noAction}
+          photoUploading={false}
+        />
+        {status === "success" ? (
+          <Toast tone="success" title="Changes saved" onDismiss={() => setStatus("default")} />
+        ) : null}
+      </>
     );
   if (screen === "analytics") return <AnalyticsScreen {...state} data={fixture} onExport={succeeded} />;
   return (

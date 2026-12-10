@@ -332,6 +332,7 @@ export function ComponentGallery() {
               title={title}
               description={description}
               open={openToasts.includes(tone)}
+              durationMs={0}
               onDismiss={() => setOpenToasts(openToasts.filter((item) => item !== tone))}
             />
           ))}
