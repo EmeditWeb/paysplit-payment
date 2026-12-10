@@ -119,6 +119,12 @@ export default function MobileReviewIndex() {
         <h1 className="text-2xl font-semibold">PaySplit App Design review</h1>
         <p className="mt-2 text-sm text-gray-700">Sample data for comparing the phone and web layouts.</p>
       </div>
+      <Link
+        href="/dev/security"
+        className="flex min-h-12 w-fit items-center rounded text-sm font-medium text-primary-700 focus-visible:outline-2 focus-visible:outline-primary-600"
+      >
+        Review two-factor authentication, biometrics and sign-in challenges
+      </Link>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {sections.map(({ name, screen, entries }) => (
           <section key={name} className="min-w-0 rounded-2xl border border-border bg-surface p-4">

@@ -14,6 +14,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { BiometricsScreen, type BiometricsScreenProps } from "./biometrics-screen";
 import type { Account, Wallet } from "./fixtures";
 import {
   MobileAccountDetails,
@@ -21,9 +22,10 @@ import {
   MobileNotificationPreferences,
   MobileProfileDetails,
 } from "./mobile-profile-panels";
-import { MobileSettingsMenu } from "./mobile-settings-menu";
+import { MobileSettingsMenu, ProfileMenuIcon } from "./mobile-settings-menu";
 import { useProfileIdentity } from "./profile-identity";
 import { ProfilePhotoButton } from "./profile-photo-button";
+import { securityOutline } from "./security-ui";
 import {
   Details,
   type Field,
@@ -37,6 +39,7 @@ import {
   WebFrame,
 } from "./shared";
 import { ThemeToggle } from "./theme-toggle";
+import { TwoFactorScreen, type TwoFactorScreenProps } from "./two-factor-screen";
 import { UsernameField } from "./username-field";
 
 const tabs = [
@@ -46,6 +49,11 @@ const tabs = [
   { key: "devices", label: "Devices" },
   { key: "salary", label: "Salary income source" },
 ] as const;
+const securitySections = {
+  "two-factor": { label: "Two-factor authentication", icon: "mfa" },
+  biometrics: { label: "Biometrics", icon: "biometrics" },
+};
+export type SecuritySection = keyof typeof securitySections;
 export type SettingsTab = (typeof tabs)[number]["key"];
 const mobileTitles: Record<SettingsTab, string> = {
   profile: "Profile Details",
@@ -83,6 +91,7 @@ export type SettingsProps = FormContract &
     tier: string;
     onPhotoChange: (file: File) => void;
     photoUploading: boolean;
+    securitySettings?: { twoFactor?: TwoFactorScreenProps; biometrics?: BiometricsScreenProps };
   };
 const security: Field[] = [
   {
@@ -126,13 +135,13 @@ export function SettingsScreen({
   tier,
   onPhotoChange,
   photoUploading,
+  securitySettings,
   ...state
 }: SettingsProps) {
   const member = useMember();
   const identity = useProfileIdentity();
-  const [action, setAction] = useState<"logout" | "logout-others" | "delete" | "security" | Device | null>(
-    null,
-  );
+  const [action, setAction] = useState<"logout" | "logout-others" | "delete" | Device | null>(null);
+  const [securitySection, setSecuritySection] = useState<SecuritySection | null>(null);
   const [actionError, setActionError] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
@@ -206,11 +215,9 @@ export function SettingsScreen({
       ? "Delete Account"
       : action === "logout-others"
         ? "Log Out Other Devices"
-        : action === "security"
-          ? "Account security"
-          : typeof action === "object" && action
-            ? "Remove device"
-            : "Logout";
+        : typeof action === "object" && action
+          ? "Remove device"
+          : "Logout";
   return (
     <div className="paysplit-profile-screen">
       <WebFrame
@@ -255,7 +262,7 @@ export function SettingsScreen({
               onUsername={openUsername}
               onLogout={() => openAction("logout")}
               onDelete={() => openAction("delete")}
-              onSecurity={() => openAction("security")}
+              onSecurity={setSecuritySection}
             />
           ) : null}
           <div
@@ -454,6 +461,20 @@ export function SettingsScreen({
                   ) : (
                     <p className="text-sm text-field-hint">Password</p>
                   )}
+                  <div className="grid gap-2 border-t border-border pt-3 sm:flex sm:flex-wrap">
+                    {(Object.keys(securitySections) as SecuritySection[]).map((section) => (
+                      <Button
+                        key={section}
+                        variant="outline"
+                        size="sm"
+                        className={securityOutline}
+                        onClick={() => setSecuritySection(section)}
+                      >
+                        <ProfileMenuIcon name={securitySections[section].icon} />
+                        {securitySections[section].label}
+                      </Button>
+                    ))}
+                  </div>
                 </Panel>
                 <Panel
                   title="Device Management"
@@ -574,6 +595,22 @@ export function SettingsScreen({
             </div>
           </Modal>
           <Modal
+            open={securitySection !== null}
+            onClose={() => setSecuritySection(null)}
+            title={securitySection ? securitySections[securitySection].label : "Security"}
+            mobilePage
+            mobileToolbar
+            width={500}
+          >
+            {securitySection === "two-factor" && securitySettings?.twoFactor ? (
+              <TwoFactorScreen {...securitySettings.twoFactor} />
+            ) : securitySection === "biometrics" && securitySettings?.biometrics ? (
+              <BiometricsScreen {...securitySettings.biometrics} />
+            ) : securitySection ? (
+              <p className="text-sm text-field-hint">Coming soon.</p>
+            ) : null}
+          </Modal>
+          <Modal
             open={action !== null}
             onClose={() => !actionBusy && setAction(null)}
             title={actionTitle}
@@ -582,7 +619,7 @@ export function SettingsScreen({
                 <Link href="/contact" className="inline-flex min-h-12 items-center text-primary-700">
                   Request account closure
                 </Link>
-              ) : action === "security" ? null : (
+              ) : (
                 <Button
                   disabled={actionBusy || (action === "logout" && !identity.onSignOut)}
                   onClick={() => void confirmAction()}
@@ -597,11 +634,9 @@ export function SettingsScreen({
                 ? "Request account closure so PaySplit can review your account and any remaining funds."
                 : action === "logout-others"
                   ? "This signs out every other device. You stay signed in on this one."
-                  : action === "security"
-                    ? "2 Factor Authentication and Biometrics are coming soon."
-                    : typeof action === "object" && action
-                      ? `Sign out ${action.name}?`
-                      : "Sign out of PaySplit on this device?"}
+                  : typeof action === "object" && action
+                    ? `Sign out ${action.name}?`
+                    : "Sign out of PaySplit on this device?"}
             </p>
             {actionError ? (
               <p role="alert" className="mt-2 text-sm text-danger">

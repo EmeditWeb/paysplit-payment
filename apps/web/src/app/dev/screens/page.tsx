@@ -82,6 +82,7 @@ const groups = [
       ["Create split rule", "/split-rules?action=create"],
       ["Profile", "/settings"],
       ["Security", "/settings?tab=security"],
+      ["Security flows and states", "/dev/security"],
       ["Devices", "/settings?tab=devices"],
       ["Notifications", "/settings?tab=notifications"],
       ["Salary details", "/settings?tab=salary"],

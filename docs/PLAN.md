@@ -179,7 +179,7 @@ those screens as each milestone lands. "Figma screens" in the milestones below m
 - Signing out a device or changing a password asks the member to confirm it's them, in our own window. Clerk requires this
   ten minutes after the last check.
 - Planned (asked for on 2026-12-10): 2FA with an authenticator app, and signing in with a fingerprint or face (passkeys). Clerk does the checking, our own
-  screens replace its window. Until those screens are ready the two menu items say "coming soon". Clerk's free plan allows
+  screens replace its window. The screens are built but not connected to Clerk yet, so the menu items and the sign-in button say "coming soon". Clerk's free plan allows
   both only with development keys; real users would need its paid plan.
 - Added: a 9-digit account ID for every member and a username they choose (asked for on 2026-12-10). Staff can look a member
   up by account ID through the API (`GET /v1/members/{accountId}`); the admin screen for it comes in M6.

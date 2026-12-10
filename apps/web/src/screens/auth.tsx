@@ -7,6 +7,12 @@ import { useCompletionSound } from "./completion-sound";
 import LandingScreen from "./landing";
 import { MobileSetupSteps } from "./mobile-setup-flow";
 import {
+  BiometricSignInAction,
+  type BiometricSignInActionProps,
+  SignInChallengeScreen,
+  type SignInChallengeScreenProps,
+} from "./security-challenges";
+import {
   ActionLink,
   type Field,
   type FormContract,
@@ -119,8 +125,16 @@ const mobileLabels: Partial<Record<AuthFlow, string>> = {
   "reset-password": "Continue",
 };
 
-type AuthScreenProps = FormContract &
-  ScreenState & { flow: AuthFlow; email?: string; name?: string; onClose: () => void; onResend: () => void };
+export type AuthScreenProps = FormContract &
+  ScreenState & {
+    flow: AuthFlow;
+    email?: string;
+    name?: string;
+    onClose: () => void;
+    onResend: () => void;
+    biometricSignIn?: BiometricSignInActionProps;
+    signInChallenge?: Omit<SignInChallengeScreenProps, "open">;
+  };
 export function AuthScreen({
   flow,
   email: address,
@@ -130,10 +144,15 @@ export function AuthScreen({
   onSubmit,
   errors,
   submitting,
+  biometricSignIn,
+  signInChallenge,
   ...state
 }: AuthScreenProps) {
   const screen = screens[flow];
   useCompletionSound(flow === "welcome" && state.status !== "error" && state.status !== "loading");
+  if (flow === "sign-in" && signInChallenge) {
+    return <SignInChallengeScreen open {...signInChallenge} />;
+  }
   const isEntryForm = flow === "sign-in" || flow === "sign-up";
   return (
     <div
@@ -146,7 +165,11 @@ export function AuthScreen({
       </div>
       <Modal
         open
-        className={flow === "welcome" ? "paysplit-confirmed-dialog" : "paysplit-desktop-auth-dialog"}
+        className={
+          flow === "welcome"
+            ? "paysplit-confirmed-dialog"
+            : `paysplit-desktop-auth-dialog${isEntryForm ? " max-md:[&_.paysplit-dialog-heading>button]:hidden max-md:[&_.paysplit-dialog-heading>div:first-child]:left-4" : ""}`
+        }
         mobilePage
         mobileIcon={flow === "welcome"}
         {...(flow === "verify-email" ? { mobileTitle: "Check Your Email" } : {})}
@@ -259,6 +282,11 @@ export function AuthScreen({
                   </div>
                 ) : null}
               </ScreenForm>
+              {flow === "sign-in" ? (
+                <BiometricSignInAction
+                  {...(biometricSignIn ?? { support: "unavailable", onSignIn: () => undefined })}
+                />
+              ) : null}
               {flow === "sign-up" ? (
                 <nav className="mt-3 flex flex-wrap justify-center gap-x-4" aria-label="PaySplit policies">
                   <Link

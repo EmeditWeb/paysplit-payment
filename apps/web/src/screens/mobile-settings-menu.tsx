@@ -2,7 +2,7 @@ import { Avatar } from "@paysplit/ui";
 import Link from "next/link";
 import { useState } from "react";
 import { useProfileIdentity } from "./profile-identity";
-import type { Profile, SettingsTab } from "./settings";
+import type { Profile, SecuritySection, SettingsTab } from "./settings";
 import { focus } from "./shared";
 
 export function ProfileMenuIcon({ name, danger = false }: { name: string; danger?: boolean }) {
@@ -67,7 +67,7 @@ export function MobileSettingsMenu({
   onAccountDetails: () => void;
   onLogout: () => void;
   onDelete: () => void;
-  onSecurity: (feature: "2 Factor Authentication" | "Biometrics") => void;
+  onSecurity: (feature: SecuritySection) => void;
 }) {
   const name = [profile.firstName, profile.lastName].filter(Boolean).join(" ");
   const { accountId, username } = useProfileIdentity();
@@ -144,12 +144,12 @@ export function MobileSettingsMenu({
           rows={[
             { label: "Change Password", icon: "security", action: () => onSelect("security") },
             {
-              label: "2 Factor Authentication",
+              label: "Two-factor authentication",
               icon: "mfa",
-              action: () => onSecurity("2 Factor Authentication"),
+              action: () => onSecurity("two-factor"),
             },
             { label: "Device Management", icon: "devices", action: () => onSelect("devices") },
-            { label: "Biometrics", icon: "biometrics", action: () => onSecurity("Biometrics") },
+            { label: "Biometrics", icon: "biometrics", action: () => onSecurity("biometrics") },
           ]}
         />
       </section>
