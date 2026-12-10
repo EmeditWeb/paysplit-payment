@@ -12,6 +12,9 @@ const colors = {
   green: "var(--color-charcoal)",
   gray: "var(--color-gray-150)",
 };
+const ringRadius = 88.6;
+const ringWidth = 10.8;
+const arcGap = 260;
 const panelStyle = "min-w-0 rounded-[20px] border border-border bg-surface px-3 py-4 md:px-5";
 
 export function SalaryPartition({ parts, remaining }: { parts: readonly Partition[]; remaining: Money }) {
@@ -37,7 +40,14 @@ export function SalaryPartition({ parts, remaining }: { parts: readonly Partitio
       </div>
       <div className="relative mx-auto grid size-[min(12.5rem,100%)] aspect-square place-items-center">
         <svg viewBox="0 0 200 200" className="absolute inset-0 size-full" aria-hidden="true">
-          <circle cx="100" cy="100" r="84" fill="none" stroke="var(--color-gray-100)" strokeWidth="18" />
+          <circle
+            cx="100"
+            cy="100"
+            r={ringRadius}
+            fill="none"
+            stroke="var(--color-gray-100)"
+            strokeWidth={ringWidth}
+          />
           {arcs
             .filter(({ length }) => length > 0)
             .map(({ label, tone, length, offset: position }) => (
@@ -45,14 +55,14 @@ export function SalaryPartition({ parts, remaining }: { parts: readonly Partitio
                 key={label}
                 cx="100"
                 cy="100"
-                r="84"
+                r={ringRadius}
                 fill="none"
                 stroke={colors[tone]}
-                strokeWidth="18"
+                strokeWidth={ringWidth}
                 pathLength="10000"
                 strokeLinecap="round"
-                strokeDasharray={`${Math.max(1, length - 380)} 10000`}
-                strokeDashoffset={-position - 190}
+                strokeDasharray={`${Math.max(1, length - arcGap)} 10000`}
+                strokeDashoffset={-position - arcGap / 2}
                 transform="rotate(-90 100 100)"
               />
             ))}

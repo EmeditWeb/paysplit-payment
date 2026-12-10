@@ -512,10 +512,6 @@
     border-bottom: 0;
   }
 
-  .paysplit-profile-screen .paysplit-app-frame > main {
-    padding-top: 1.5rem;
-  }
-
   .paysplit-profile-account-dialog[open] > .paysplit-dialog-heading {
     background: transparent;
   }
