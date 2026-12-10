@@ -1,4 +1,5 @@
 import { Avatar, Button, formatMoney, Input, StatusBadge } from "@paysplit/ui";
+import Link from "next/link";
 import type { Account } from "./fixtures";
 import { ProfileMenuIcon } from "./mobile-settings-menu";
 import { useProfileIdentity } from "./profile-identity";
@@ -25,7 +26,7 @@ export function MobileProfileDetails({
 }) {
   const { firstName, lastName, email, phoneNumber, employerName, monthlySalary, payday } = profile;
   const fullName = [firstName, lastName].filter(Boolean).join(" ");
-  const { accountId } = useProfileIdentity();
+  const { accountId, canSetMobileNumber } = useProfileIdentity();
   const field: Field = { name: "fullName", label: "Full Name", initial: fullName, autoComplete: "name" };
   return (
     <div className="paysplit-mobile-profile-form grid gap-4 md:hidden">
@@ -64,26 +65,29 @@ export function MobileProfileDetails({
             });
         }}
       >
-        <Input label="Account ID" value={accountId ?? ""} placeholder="Unavailable" readOnly />
-        <Input label="Email address" value={email} placeholder="Not set" readOnly />
-        <Input label="Mobile Phone Number" value={phoneNumber} placeholder="Not set" readOnly />
-        <Input label="Employer" value={employerName} placeholder="Not set" readOnly />
+        <Input label="Account ID" value={accountId ?? ""} placeholder="Unavailable" readOnly tabIndex={-1} />
+        <Input label="Email address" value={email} placeholder="Not set" readOnly tabIndex={-1} />
+        <Input label="Mobile phone number" value={phoneNumber} placeholder="Not set" readOnly tabIndex={-1} />
+        {canSetMobileNumber && !phoneNumber ? (
+          <Link
+            href="/kyc"
+            className={`flex min-h-11 w-fit items-center rounded-sm text-sm text-primary-700 ${focus}`}
+          >
+            Set mobile number
+          </Link>
+        ) : null}
+        <Input label="Employer" value={employerName} placeholder="Not set" readOnly tabIndex={-1} />
         <Input
           label="Monthly Salary Amount"
           value={monthlySalary.amountMinor ? formatMoney(monthlySalary) : ""}
           placeholder="Not set"
           readOnly
+          tabIndex={-1}
         />
-        <Input
-          label="Expected Payday"
-          value={payday ?? ""}
-          placeholder="Not set"
-          readOnly
-          onClick={onSalary}
-        />
+        <Input label="Expected Payday" value={payday ?? ""} placeholder="Not set" readOnly tabIndex={-1} />
       </ScreenForm>
       <Button variant="outline" onClick={onSalary}>
-        Salary income source
+        {employerName ? "Change salary income source" : "Set salary income source"}
       </Button>
     </div>
   );

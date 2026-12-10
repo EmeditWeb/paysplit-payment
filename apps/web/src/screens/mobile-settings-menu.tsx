@@ -53,6 +53,7 @@ export function MobileSettingsMenu({
   profile,
   avatarUrl,
   onSelect,
+  onUsername,
   onAccountDetails,
   onLogout,
   onDelete,
@@ -61,6 +62,7 @@ export function MobileSettingsMenu({
   profile: Profile;
   avatarUrl: string | null;
   onSelect: (tab: SettingsTab) => void;
+  onUsername: () => void;
   onAccountDetails: () => void;
   onLogout: () => void;
   onDelete: () => void;
@@ -83,11 +85,19 @@ export function MobileSettingsMenu({
             <span className="block text-sm font-semibold [overflow-wrap:anywhere]">
               {name || "Your profile"}
             </span>
-            <span className="block text-sm text-field-hint [overflow-wrap:anywhere]">
-              {username ? `@${username}` : "Set your username"}
-            </span>
           </span>
           <ProfileMenuIcon name="details" />
+        </button>
+        <button
+          type="button"
+          aria-label={username ? "Edit username" : "Set your username"}
+          onClick={onUsername}
+          className={`flex min-h-12 items-center justify-between gap-2 rounded-sm border-t border-border text-left text-sm ${focus}`}
+        >
+          <span>Username</span>
+          <span className="text-primary-700 [overflow-wrap:anywhere]">
+            {username ? `@${username}` : "Set your username"}
+          </span>
         </button>
         <div className="flex min-h-12 items-center gap-2 border-t border-border text-xs">
           <span className="shrink-0 text-field-hint">Account ID</span>

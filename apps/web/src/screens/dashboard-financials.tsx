@@ -53,7 +53,7 @@ export function SalaryPartition({
           href="/split-rules"
           className={`flex min-h-11 items-center gap-2 text-sm text-primary-700 ${focus}`}
         >
-          <span className="underline underline-offset-2">See Rules</span>
+          <span>See Rules</span>
           <span aria-hidden="true" className="mr-1 size-2 rotate-45 border-t border-r" />
         </Link>
       </div>
@@ -169,6 +169,11 @@ const series = [
   { key: "beneficiary", label: "Recipient/Beneficiaries", tone: "green" },
 ] as const;
 const ticks = [3, 2, 1, 0, -1, -2, -3];
+const periodDate = new Intl.DateTimeFormat("en-NG", { month: "long", year: "numeric", timeZone: "UTC" });
+
+function changeText(change: number | null) {
+  return change === null ? "N/A" : `${change > 0 ? "+" : ""}${formatPercent(change)}`;
+}
 
 function CashPlot({
   periods,
@@ -186,6 +191,7 @@ function CashPlot({
   if (!current) return null;
 
   const previous = periods[selected - 1] ?? previousPeriod;
+  const selectedDate = current.month ? periodDate.format(new Date(current.month)) : current.label;
   const maximum = Math.max(
     1,
     ...periods.flatMap((period) => series.map(({ key }) => Math.abs(period[key].amountMinor))),
@@ -284,7 +290,12 @@ function CashPlot({
                 max={periods.length - 1}
                 step={1}
                 value={selected}
-                aria-valuetext={`${current.label}: ${amounts.map(({ label, value }) => `${label} ${value}`).join(", ")}`}
+                aria-valuetext={`${selectedDate}: ${amounts
+                  .map(
+                    ({ label, value, change }) =>
+                      `${label} ${value}, ${change === null ? "no previous month activity" : `${changeText(change)} from last month`}`,
+                  )
+                  .join("; ")}`}
                 onChange={(event) => setPosition(event.currentTarget.valueAsNumber)}
                 className="h-full w-full cursor-ew-resize touch-pan-y appearance-none bg-transparent opacity-0"
               />
@@ -296,7 +307,7 @@ function CashPlot({
             className="pointer-events-none absolute top-[28%] z-30 w-[min(8.25rem,43%)] rounded-lg border border-border bg-surface px-1.5 py-1.5 shadow-sm sm:px-2"
             style={tooltipPosition}
           >
-            <p className="mb-1 text-[10px] leading-tight font-semibold sm:text-xs">{current.label}</p>
+            <p className="mb-1 text-[10px] leading-tight font-semibold sm:text-xs">{selectedDate}</p>
             {amounts.map(({ key, tone, value, change }) => (
               <div
                 key={key}
@@ -305,12 +316,13 @@ function CashPlot({
                 <span className="size-1.5 self-center rounded-full" style={{ background: colors[tone] }} />
                 <span className="min-w-0 flex flex-wrap items-baseline gap-x-1 font-medium tabular-nums [overflow-wrap:anywhere]">
                   {value}
-                  {change === null ? null : (
-                    <span className={change < 0 ? "text-danger" : "text-success"}>
-                      {change > 0 ? "+" : ""}
-                      {formatPercent(change)}
-                    </span>
-                  )}
+                  <span
+                    className={
+                      change === null ? "text-field-hint" : change < 0 ? "text-danger" : "text-success"
+                    }
+                  >
+                    {changeText(change)}
+                  </span>
                 </span>
               </div>
             ))}

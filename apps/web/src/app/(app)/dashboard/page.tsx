@@ -18,10 +18,19 @@ export default async function Page() {
   ]);
   // Never show a zero balance because something failed to load.
   if (verified && !(split && money)) return <LiveUnavailable title="Dashboard" active="/dashboard" />;
+  const data = dashboardData(member, kyc, split, money);
+  if (money) {
+    data.cashFlow = money.summary.cashFlow.map(({ month, wallet, beneficiary }, index) => ({
+      label: data.cashFlow[index]?.label ?? month,
+      month,
+      wallet,
+      beneficiary,
+    }));
+  }
   const setup = split?.setup;
   return (
     <LiveDashboard
-      data={dashboardData(member, kyc, split, money)}
+      data={data}
       // Only offered in test mode, and only once there are rules to run.
       testSalary={
         setup?.testAccount && setup.nextStep === "complete" ? setup.salarySource?.monthlySalary : undefined
