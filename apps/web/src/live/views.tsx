@@ -349,7 +349,8 @@ export function LiveSettings({
   const [confirmIdentity, guard] = useConfirmIdentity();
 
   const loadSessions = useCallback(async () => {
-    if (user) setSessions(await user.getSessions());
+    // Clerk keeps the first list it loads, so devices signed out since then are still in it.
+    if (user) setSessions((await user.getSessions()).filter((item) => item.status === "active"));
   }, [user]);
   useEffect(() => {
     if (tab === "devices") void loadSessions();
@@ -459,7 +460,7 @@ export function LiveSettings({
                     : "Something went wrong.",
               );
             });
-          await loadSessions();
+          setSessions((now) => now.filter((item) => item.id !== id));
           show({ tone: "success", title: "Device signed out" });
         }}
         preferences={preferences}

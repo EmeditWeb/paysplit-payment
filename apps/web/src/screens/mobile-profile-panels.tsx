@@ -159,11 +159,12 @@ export function MobileNotificationPreferences({
 export function MobileDevices({
   devices,
   onRemove,
-  onLogoutAll,
+  onLogoutOthers,
 }: {
   devices: readonly Device[];
   onRemove: (device: Device) => void;
-  onLogoutAll: () => void;
+  /** Left out when this is the only device. */
+  onLogoutOthers: (() => void) | undefined;
 }) {
   const ordered = [...devices].sort((a, b) => Number(b.current) - Number(a.current));
   return (
@@ -205,13 +206,15 @@ export function MobileDevices({
       ) : (
         <p className="text-sm text-field-hint">No active devices to display.</p>
       )}
-      <button
-        type="button"
-        onClick={onLogoutAll}
-        className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border border-danger bg-surface px-3 text-sm font-medium text-danger ${focus}`}
-      >
-        <ProfileMenuIcon name="delete" danger /> Log Out All Devices
-      </button>
+      {onLogoutOthers ? (
+        <button
+          type="button"
+          onClick={onLogoutOthers}
+          className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border border-danger bg-surface px-3 text-sm font-medium text-danger ${focus}`}
+        >
+          <ProfileMenuIcon name="delete" danger /> Log Out Other Devices
+        </button>
+      ) : null}
     </div>
   );
 }

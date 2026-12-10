@@ -130,7 +130,9 @@ export function SettingsScreen({
 }: SettingsProps) {
   const member = useMember();
   const identity = useProfileIdentity();
-  const [action, setAction] = useState<"logout" | "logout-all" | "delete" | "security" | Device | null>(null);
+  const [action, setAction] = useState<"logout" | "logout-others" | "delete" | "security" | Device | null>(
+    null,
+  );
   const [actionError, setActionError] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
@@ -174,6 +176,10 @@ export function SettingsScreen({
     // Keep focus within the tap event so phones can open their keyboard.
     document.getElementById(mobileUsernameId)?.focus();
   };
+  // Until we know which device this is, offer none, so it can never be signed out by mistake.
+  const otherDevices = devices.data.some((device) => device.current)
+    ? devices.data.filter((device) => !device.current)
+    : [];
   const openAction = (next: NonNullable<typeof action>) => {
     setActionError("");
     setAction(next);
@@ -181,9 +187,9 @@ export function SettingsScreen({
   async function confirmAction() {
     setActionBusy(true);
     try {
-      if (action === "logout-all") {
-        for (const device of devices.data) if (!device.current) await onRevoke(device.id);
-        await identity.onSignOut?.();
+      if (action === "logout-others") {
+        // This device always stays signed in.
+        for (const device of otherDevices) await onRevoke(device.id);
       } else if (action === "logout") await identity.onSignOut?.();
       else if (action && typeof action === "object") await onRevoke(action.id);
       setAction(null);
@@ -198,8 +204,8 @@ export function SettingsScreen({
   const actionTitle =
     action === "delete"
       ? "Delete Account"
-      : action === "logout-all"
-        ? "Log Out All Devices"
+      : action === "logout-others"
+        ? "Log Out Other Devices"
         : action === "security"
           ? "Account security"
           : typeof action === "object" && action
@@ -452,11 +458,15 @@ export function SettingsScreen({
                 <Panel
                   title="Device Management"
                   actions={
-                    tab === "devices" ? null : (
+                    tab !== "devices" ? (
                       <Button size="sm" variant="outline" onClick={() => onTabChange("devices")}>
                         View devices
                       </Button>
-                    )
+                    ) : otherDevices.length ? (
+                      <Button size="sm" variant="outline" onClick={() => openAction("logout-others")}>
+                        Log out other devices
+                      </Button>
+                    ) : null
                   }
                 >
                   {tab === "devices" ? (
@@ -531,7 +541,7 @@ export function SettingsScreen({
                   <MobileDevices
                     devices={devices.data}
                     onRemove={openAction}
-                    onLogoutAll={() => openAction("logout-all")}
+                    onLogoutOthers={otherDevices.length ? () => openAction("logout-others") : undefined}
                   />
                 )}
                 {tab === "salary" ? (
@@ -574,9 +584,7 @@ export function SettingsScreen({
                 </Link>
               ) : action === "security" ? null : (
                 <Button
-                  disabled={
-                    actionBusy || ((action === "logout" || action === "logout-all") && !identity.onSignOut)
-                  }
+                  disabled={actionBusy || (action === "logout" && !identity.onSignOut)}
                   onClick={() => void confirmAction()}
                 >
                   {actionBusy ? "Please wait…" : "Confirm"}
@@ -587,8 +595,8 @@ export function SettingsScreen({
             <p className="text-sm text-field-hint">
               {action === "delete"
                 ? "Request account closure so PaySplit can review your account and any remaining funds."
-                : action === "logout-all"
-                  ? "This signs you out on this device and removes all other active sessions."
+                : action === "logout-others"
+                  ? "This signs out every other device. You stay signed in on this one."
                   : action === "security"
                     ? "2 Factor Authentication and Biometrics are coming soon."
                     : typeof action === "object" && action

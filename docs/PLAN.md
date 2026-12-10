@@ -175,6 +175,7 @@ those screens as each milestone lands. "Figma screens" in the milestones below m
   pdfkit instead of `@react-pdf/renderer`: it is smaller and does not bring React into the API. Emails wait for the Resend key.
 - M5, saved but not acted on yet: the email, push, SMS and security switches. Only salary and split updates change what the
   member sees today. Failed transfers are always shown.
+- "Log out other devices" never signs out the device in use. Wanted next: a main device that other devices can't sign out.
 - Signing out a device or changing a password asks the member to confirm it's them, in our own window. Clerk requires this
   ten minutes after the last check.
 - Planned (asked for on 2026-12-10): 2FA with an authenticator app, and signing in with a fingerprint or face (passkeys). Clerk does the checking, our own
