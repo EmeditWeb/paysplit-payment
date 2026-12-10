@@ -84,19 +84,6 @@ export const Me = z.object({
 });
 export type Me = z.infer<typeof Me>;
 
-/** What staff see when they look a member up. */
-export const MemberSummary = z.object({
-  id: z.string(),
-  accountId: AccountId,
-  username: z.string().nullable(),
-  firstName: z.string(),
-  lastName: z.string(),
-  email: z.string(),
-  kycStatus: z.string(),
-  createdAt: z.iso.datetime(),
-});
-export type MemberSummary = z.infer<typeof MemberSummary>;
-
 // Only https URLs from a Vercel Blob public store count; anything else in metadata is ignored.
 const blobUrl = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\//;
 

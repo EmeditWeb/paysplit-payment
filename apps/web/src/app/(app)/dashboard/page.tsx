@@ -23,9 +23,7 @@ export default async function Page() {
     <LiveDashboard
       data={dashboardData(member, kyc, split, money)}
       // Only offered in test mode, and only once there are rules to run.
-      testSalary={
-        setup?.testAccount && setup.nextStep === "complete" ? setup.salarySource?.monthlySalary : undefined
-      }
+      testSalary={!!setup?.testAccount && setup.nextStep === "complete"}
     />
   );
 }

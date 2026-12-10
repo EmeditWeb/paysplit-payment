@@ -8,6 +8,7 @@ import { secureHeaders } from "hono/secure-headers";
 import type { Env } from "./env.js";
 import { errorCatalogueMarkdown, errorResponse, toAppError, validationHook } from "./errors.js";
 import type { Logger } from "./logger.js";
+import { adminRoutes } from "./routes/admin.js";
 import { healthRoutes } from "./routes/health.js";
 import { kycRoutes, livenessPath } from "./routes/kyc.js";
 import { meRoutes } from "./routes/me.js";
@@ -73,13 +74,10 @@ export function createApp({ env, logger, checkDatabase, services }: AppDeps) {
 
   app.route("/v1", healthRoutes({ version: env.APP_VERSION, checkDatabase, payoutProxy: env.PAYOUT_PROXY }));
   app.route("/v1", meRoutes(services));
-  app.route(
-    "/v1",
-    kycRoutes(services, {
-      onAccountError: (err) =>
-        logger.error({ err }, "kyc: salary account or card creation failed, member can retry"),
-    }),
-  );
+  const onAccountError = (err: unknown) =>
+    logger.error({ err }, "kyc: a step after approval failed, it is tried again on the member's next visit");
+  app.route("/v1", kycRoutes(services, { onAccountError }));
+  app.route("/v1", adminRoutes(services, logger, { onAccountError }));
 
   app.route("/v1", splitRoutes(services));
   app.route("/v1", moneyRoutes(services, logger));

@@ -125,6 +125,7 @@ Use these URLs so links work once everything is connected.
 | `/sign-in`              | Admin Login 6640:7833      |
 | `/`                     | Admin Dashboard 6464:17770 |
 | `/users`, `/users/[id]` | Manage Users               |
+| `/salaries`, `/audit`   | No frame yet               |
 | `/settings`             | Settings 6464:20118        |
 
 Modals stay modals (a component with `open` and `onClose` props), not routes.

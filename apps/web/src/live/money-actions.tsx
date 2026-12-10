@@ -45,7 +45,7 @@ function useAction() {
 }
 
 /** Test mode only: pays the member a salary that isn't real money, through the same path a real one takes. */
-export function TestSalary({ suggested }: { suggested: Money }) {
+export function TestSalary() {
   const { run, busy, notice, show } = useAction();
   const [open, setOpen] = useState(false);
   async function submit(values: FormValues) {
@@ -83,7 +83,7 @@ export function TestSalary({ suggested }: { suggested: Money }) {
               name: "money",
               label: "Amount (₦)",
               format: "money",
-              initial: (suggested.amountMinor / 100).toFixed(2),
+              placeholder: "e.g. 850,000",
             },
           ]}
         />

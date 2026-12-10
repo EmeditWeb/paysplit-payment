@@ -182,7 +182,7 @@ those screens as each milestone lands. "Figma screens" in the milestones below m
   screens replace its window. The screens are built but not connected to Clerk yet, so the menu items and the sign-in button say "coming soon". Clerk's free plan allows
   both only with development keys; real users would need its paid plan.
 - Added: a 9-digit account ID for every member and a username they choose (asked for on 2026-12-10). Staff can look a member
-  up by account ID through the API (`GET /v1/members/{accountId}`); the admin screen for it comes in M6.
+  up by account ID in the admin search.
   New members are offered free usernames. Wanted later: finding another member, and sending them money, by username.
 - Changed: the expected payday is picked from a grid of days instead of typed (asked for on 2026-12-10).
 - Inngest is not used. The credit and split are one database transaction and each payout is safe to repeat, so one
@@ -190,6 +190,14 @@ those screens as each milestone lands. "Figma screens" in the milestones below m
 - The daily check compares balances with ledger entries. It does not compare with Flutterwave's own balance: in test mode
   payouts are pretend, so the two can't match.
 - Flutterwave's fees are PaySplit's cost and are not in the ledger yet.
+
+**Changes in M6**
+
+- Only admins can decide a verification, and never their own. Support staff can look but not decide or send test salaries.
+- Added: "Ask for another try", next to approve and reject. The member gets one more face check before a person is asked again.
+- Run history is the Salaries page: every confirmed salary with what its split did.
+- Face check pictures are not stored, so a reviewer sees the scores and the number of tries, not the face.
+- The audit log holds what staff did. Members' own rule changes and payouts are already in their history and the ledger.
 
 Audit at the end of every milestone: `/ponytail-audit` (or `/code-review`) on the milestone diff, fix findings, then push.
 

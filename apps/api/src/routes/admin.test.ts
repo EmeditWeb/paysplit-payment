@@ -1,0 +1,187 @@
+import type { AdminMemberDetail, KycState } from "@paysplit/contracts";
+import { beforeEach, describe, expect, it } from "vitest";
+import { createApp } from "../app.js";
+import { loadEnv } from "../env.js";
+import { createLogger } from "../logger.js";
+import { fakeServices, testIds } from "../test-fakes.js";
+
+const env = loadEnv({ LOG_LEVEL: "silent", NODE_ENV: "test" });
+let fake: ReturnType<typeof fakeServices>;
+let app: ReturnType<typeof createApp>;
+
+// "good" is user_1, the member of staff in these tests. user_2 is the member being looked at.
+const call = (method: string, path: string, body?: unknown, token = "good") =>
+  app.request(`/v1${path}`, {
+    method,
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+const money = { amountMinor: 500_000, currency: "NGN" };
+const decide = (body: unknown, id = "user_2") => call("POST", `/admin/members/${id}/kyc-decision`, body);
+const status = () => fake.members.get("user_2")?.kycStatus;
+
+/** A member whose ID number was found and who is now waiting for a person. */
+async function waiting(id: "user_1" | "user_2") {
+  const member = await fake.services.getMember(id);
+  if (!member) throw new Error("no such fake member");
+  await fake.services.kyc.saveProfile(member, { country: "NG", phoneNumber: "+2348031234567" });
+  await fake.services.kyc.startCheck({
+    memberId: id,
+    method: "bvn",
+    idNumberMasked: "222****2222",
+    idNumberHash: `hash-${id}`,
+    idNumberEncrypted: fake.services.idSecrets.encrypt(testIds.bvn),
+    nameMatched: true,
+    status: "pending_review",
+    reason: "We couldn't complete your face check, so a person will review it.",
+  });
+}
+
+beforeEach(async () => {
+  fake = fakeServices();
+  fake.control.role = "admin";
+  app = createApp({ env, logger: createLogger("silent"), services: fake.services });
+  await waiting("user_2");
+});
+
+describe("who gets in", () => {
+  const reads = [
+    "/admin/summary",
+    "/admin/members",
+    "/admin/members/user_2",
+    "/admin/salaries",
+    "/admin/audit-log",
+  ];
+  const writes: [string, unknown][] = [
+    ["/admin/members/user_2/kyc-decision", { decision: "approve" }],
+    ["/admin/members/user_2/test-salaries", { money }],
+  ];
+
+  it("turns away visitors and members", async () => {
+    fake.control.role = "customer";
+    for (const path of reads) {
+      expect((await call("GET", path, undefined, "")).status).toBe(401);
+      expect((await call("GET", path)).status).toBe(403);
+    }
+    for (const [path, body] of writes) {
+      expect((await call("POST", path, body, "")).status).toBe(401);
+      expect((await call("POST", path, body)).status).toBe(403);
+    }
+    expect(status()).toBe("pending_review");
+  });
+
+  it("lets support look but not decide or pay", async () => {
+    fake.control.role = "support";
+    for (const path of reads) expect((await call("GET", path)).status).toBe(200);
+    for (const [path, body] of writes) expect((await call("POST", path, body)).status).toBe(403);
+    expect(status()).toBe("pending_review");
+    expect(fake.audit).toEqual([]);
+  });
+});
+
+describe("a member's details", () => {
+  it("shows the check with every number masked", async () => {
+    const res = await call("GET", "/admin/members/user_2");
+    const text = await res.text();
+    expect(JSON.parse(text) as AdminMemberDetail).toMatchObject({
+      member: { id: "user_2", name: "Bola Ade", kycStatus: "pending_review" },
+      kyc: { method: "bvn", maskedIdNumber: "222****2222" },
+    });
+    expect(text).not.toContain(testIds.bvn);
+    expect(text).not.toContain("8031234567");
+    expect((await call("GET", "/admin/members/nobody")).status).toBe(404);
+  });
+
+  it("refuses a made-up cursor", async () => {
+    expect((await call("GET", "/admin/members?cursor=abc")).status).toBe(400);
+    expect((await call("GET", "/admin/members?status=everyone")).status).toBe(400);
+  });
+});
+
+describe("deciding a verification", () => {
+  it("approving unlocks the app, makes the salary account and is written down", async () => {
+    expect((await decide({ decision: "approve" })).status).toBe(204);
+    expect(status()).toBe("approved");
+    expect(fake.onboarding.get("user_2")).toBe("setup");
+    expect(fake.accounts.has("user_2")).toBe(true);
+    expect(fake.audit).toEqual([
+      {
+        actorId: "user_1",
+        actorName: "Ada Okafor",
+        action: "kyc_approved",
+        memberId: "user_2",
+        detail: null,
+      },
+    ]);
+    expect(fake.money.notifications).toMatchObject([{ memberId: "user_2", title: "Identity verified" }]);
+  });
+
+  it("stays approved when the bank is down, and the member's next visit finishes the rest", async () => {
+    fake.control.accountProviderDown = true;
+    const setOnboarding = fake.services.setOnboarding;
+    fake.services.setOnboarding = async () => {
+      throw new Error("Clerk is down");
+    };
+    // The reply itself may fail while Clerk is down, but the decision is kept.
+    await decide({ decision: "approve" });
+    expect(status()).toBe("approved");
+    fake.services.setOnboarding = setOnboarding;
+    const state = (await (await call("GET", "/kyc", undefined, "other")).json()) as KycState;
+    expect(state.status).toBe("approved");
+    expect(fake.onboarding.get("user_2")).toBe("setup");
+  });
+
+  it("rejecting or asking for another try needs a reason, which the member sees", async () => {
+    expect((await decide({ decision: "reject" })).status).toBe(400);
+    expect((await decide({ decision: "retry", reason: " no " })).status).toBe(400);
+    expect((await decide({ decision: "retry", reason: "Please use better light." })).status).toBe(204);
+    const state = (await (await call("GET", "/kyc", undefined, "other")).json()) as KycState;
+    expect(state).toMatchObject({ status: "action_required", reason: "Please use better light." });
+    expect(fake.onboarding.has("user_2")).toBe(false);
+    expect(fake.accounts.has("user_2")).toBe(false);
+    expect(fake.audit).toMatchObject([{ action: "kyc_retry_asked", detail: "Please use better light." }]);
+  });
+
+  it("can be decided only once", async () => {
+    expect((await decide({ decision: "reject", reason: "The ID is not theirs." })).status).toBe(204);
+    expect((await decide({ decision: "approve" })).status).toBe(409);
+    expect(status()).toBe("rejected");
+    expect(fake.audit).toHaveLength(1);
+  });
+
+  it("no one can approve themselves", async () => {
+    await waiting("user_1");
+    expect((await decide({ decision: "approve" }, "user_1")).status).toBe(403);
+    expect(fake.members.get("user_1")?.kycStatus).toBe("pending_review");
+  });
+});
+
+describe("a test salary from staff", () => {
+  const pay = () => call("POST", "/admin/members/user_2/test-salaries", { money });
+
+  it("only goes to a verified member with a salary account", async () => {
+    expect((await pay()).status).toBe(409);
+    expect(fake.audit).toEqual([]);
+    expect((await call("POST", "/admin/members/nobody/test-salaries", { money })).status).toBe(404);
+  });
+
+  it("reaches the member, not the member of staff, and is written down", async () => {
+    await decide({ decision: "approve" });
+    const res = await pay();
+    expect(await res.json()).toMatchObject({ status: "arrived", split: { salary: money } });
+    expect(fake.money.salaries).toMatchObject([{ memberId: "user_2", amountKobo: 500_000n }]);
+    expect(fake.audit.at(-1)).toMatchObject({ action: "test_salary_started", actorId: "user_1" });
+    expect(fake.audit.at(-1)?.detail).toContain("5,000.00");
+  }, 15_000);
+
+  it("does not exist with live keys", async () => {
+    await decide({ decision: "approve" });
+    const { startTestPayIn: _, ...live } = fake.services.payments;
+    fake.services.payments = live;
+    expect((await pay()).status).toBe(404);
+    expect(fake.audit.map((a) => a.action)).toEqual(["kyc_approved"]);
+  });
+});

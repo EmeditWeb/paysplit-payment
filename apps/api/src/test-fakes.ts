@@ -18,6 +18,7 @@ import { createIdSecrets } from "./secrets.js";
 import {
   DestinationHasRule,
   IdAlreadyApproved,
+  type NewAudit,
   NotEnoughMoney,
   type OpenPayout,
   RuleHasHistory,
@@ -52,6 +53,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
   /** Rules a split has used, so they can't be deleted. */
   const usedRules = new Set<string>();
   const cards = new Map<string, PaymentCardRow>();
+  const audit: NewAudit[] = [];
   const stamps = () => ({ id: crypto.randomUUID(), createdAt: new Date(), updatedAt: new Date() });
   const mine = <T extends { memberId: string }>(list: T[], memberId: string) =>
     list.filter((x) => x.memberId === memberId);
@@ -153,8 +155,27 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
         [...members.values()].flatMap((m) =>
           m.username && usernames.includes(m.username) ? m.username : [],
         ),
-      findByAccountId: async (accountId) =>
-        [...members.values()].find((m) => m.accountId === accountId) ?? null,
+    },
+    /** Paging and search are tested against Postgres. */
+    admin: {
+      summary: async () => ({ total: members.size, verified: 0, inReview: 0, receivedKobo: 0n }),
+      members: async ({ id }) => ({
+        rows: [...members.values()]
+          .filter((m) => !id || m.id === id)
+          .map((m) => ({
+            ...m,
+            avatarUrl: null,
+            receivedKobo: 0n,
+            bankName: accounts.get(m.id)?.bankName ?? null,
+            lastFour: accounts.get(m.id)?.accountNumber.slice(-4) ?? null,
+          })),
+        next: null,
+      }),
+      salaries: async () => ({ rows: [], next: null }),
+      auditLog: async () => ({ rows: [], next: null }),
+      recordAudit: async (entry) => {
+        audit.push(entry);
+      },
     },
     setAvatarUrl: async (id, url) => {
       avatarUrls.set(id, url);
@@ -444,6 +465,14 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
         });
         setMemberStatus(memberId, r.status);
       },
+      recordReview: async (checkId, memberId, r, entry) => {
+        const c = checks.find((x) => x.id === checkId);
+        if (!c || members.get(memberId)?.kycStatus !== "pending_review") return false;
+        Object.assign(c, r);
+        setMemberStatus(memberId, r.status);
+        audit.push(entry);
+        return true;
+      },
       provisionAccount: async (memberId, provider, create) => {
         const existing = accounts.get(memberId);
         if (existing) return existing;
@@ -469,6 +498,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
     members,
     checks,
     accounts,
+    audit,
     cards,
     money,
     usedRules,

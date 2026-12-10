@@ -103,9 +103,10 @@ requires a staff account. [Staff portal](https://paysplit-admin.vercel.app)
 
 - Platform KPIs: registered, verified and unverified users, total confirmed salary.
 - User search and full user detail: KYC, salary account, wallets, beneficiaries, rules, runs.
-- KYC review queue: members whose face check needs a person, with approve and reject (audited).
-- **Test pay-ins:** send a sandbox salary to an eligible user and watch the split happen live.
-- Audit log of sensitive actions.
+- KYC review queue: members whose face check needs a person, with approve, reject or ask for another try (audited).
+- **Test pay-ins:** send a sandbox salary to an eligible user and see how their rules split it.
+- Every confirmed salary and what its split did.
+- Audit log of what staff did. Entries can't be changed or deleted.
 
 ---
 
@@ -119,9 +120,9 @@ Each milestone ends with tests passing, a code audit, fixes, and an update to th
 | M1  | Money core: allocation engine, double-entry ledger, state machines                            | ✅       |
 | M2  | Onboarding and KYC: profile, BVN/NIN + liveness, eligibility guard, salary account            | ✅       |
 | M3  | Destinations and rules: setup checklist, wallets, beneficiaries, split rules, test card       | ✅       |
-| M4  | Pay-in to payout: webhooks, auto split, Run Now, transfers, retries, reconciliation, realtime | 🟡       |
+| M4  | Pay-in to payout: webhooks, auto split, Run Now, transfers, retries, reconciliation, realtime | ✅       |
 | M5  | Visibility: dashboard, analytics, history, receipts, statements, notifications, devices       | 🟡       |
-| M6  | Admin dashboard                                                                               | ⬜       |
+| M6  | Admin dashboard                                                                               | ✅       |
 | M7  | Hardening: security review, accessibility, error states, end-to-end tests, docs               | ⬜       |
 | M8  | Mobile app (Flutter) on the same API                                                          | ⬜ later |
 
@@ -277,7 +278,7 @@ The `details` array is optional and can include field-level validation errors. H
 | Destinations and rules     | `/v1/wallets`, `/v1/banks`, `/v1/beneficiaries`, `/v1/split-rules`                                                               |
 | Money and activity         | `/v1/money/summary`, `/v1/transactions`, `/v1/transactions/{id}/receipt`, `/v1/statements`, `/v1/split-runs`, `/v1/wallet-moves` |
 | Notifications and realtime | `/v1/notifications`, `/v1/realtime`                                                                                              |
-| Staff                      | `/v1/members/{accountId}`                                                                                                        |
+| Staff                      | `/v1/admin/summary`, `/v1/admin/members`, `/v1/admin/salaries`, `/v1/admin/audit-log`                                            |
 
 [Interactive API reference](https://paysplit-api.vercel.app/docs) · [Deployed OpenAPI JSON](https://paysplit-api.vercel.app/v1/openapi.json)
 
@@ -442,7 +443,8 @@ with a separate branch for previews (arrives with the database key).
   direct `?action=` links cannot open those forms. The shipped money and setup endpoints enforce their KYC requirements on the server.
 - Secrets live only in environment variables, never in client code or the repo.
 - BVN, NIN and account numbers are masked in the UI and never written to logs.
-- Sensitive actions (rule changes, payouts, KYC events, sign-ins, admin actions) go to an audit log.
+- What staff do (KYC decisions and test salaries) goes to an audit log the database refuses to change or delete. Only
+  admins can decide a verification, and never their own. Support staff can only look.
 - Input is validated with Zod at the API edge. KYC lookups and sandbox salary pay-ins have per-member limits.
 - Webhooks are signature-checked before they are processed.
 

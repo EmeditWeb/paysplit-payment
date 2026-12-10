@@ -10,6 +10,7 @@ export const permissions = {
   "users:read": ["support", "admin"],
   "split-runs:read": ["support", "admin"],
   "audit-log:read": ["support", "admin"],
+  "kyc:review": ["admin"],
   "pay-ins:create": ["admin"],
   "roles:manage": ["admin"],
   "settings:manage": ["admin"],

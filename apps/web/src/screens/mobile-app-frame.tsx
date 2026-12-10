@@ -251,7 +251,7 @@ export function MobilePager({
               aria-label={`Show ${item.label}`}
               aria-pressed={index === page}
               onClick={() => showSlide(page)}
-              className={`grid size-11 place-items-center rounded-full ${focus}`}
+              className={`grid h-11 place-items-center rounded-sm px-1 ${focus}`}
             >
               <span
                 aria-hidden="true"

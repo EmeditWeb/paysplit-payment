@@ -65,7 +65,6 @@ describe("account IDs and usernames", () => {
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ username }),
     });
-  const look = (accountId: string) => app.request(`/v1/members/${accountId}`, { headers: auth });
 
   it("gives a new sign-up an account ID on their first page, and keeps it", async () => {
     await app.request("/v1/kyc", { headers: auth });
@@ -119,16 +118,6 @@ describe("account IDs and usernames", () => {
     });
     for (const bad of [{ whatsapp: true }, { email: "yes" }, []])
       expect((await choosePrefs(bad)).status).toBe(400);
-  });
-
-  it("lets staff find a member by account ID, and nobody else", async () => {
-    await me("other");
-    expect((await look("100000001")).status).toBe(403);
-    expect((await app.request("/v1/members/100000001")).status).toBe(401);
-    fake.control.role = "support";
-    expect(await (await look("100000001")).json()).toMatchObject({ id: "user_2", firstName: "Bola" });
-    expect((await look("999999999")).status).toBe(404);
-    expect((await look("user_2")).status).toBe(400);
   });
 });
 

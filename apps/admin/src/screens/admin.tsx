@@ -1,5 +1,12 @@
 "use client";
 
+import type {
+  AdminMember,
+  AdminMemberDetail,
+  AdminSalary,
+  AdminSummary,
+  AuditEntry,
+} from "@paysplit/contracts";
 import {
   Avatar,
   Brand,
@@ -23,7 +30,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { createContext, type FormEvent, type ReactNode, useContext, useState } from "react";
-import type { Activity, Employee } from "./types";
+import { type Activity, type Kyc, verificationOf } from "./types";
 
 export type Status = "default" | "loading" | "empty" | "error" | "success";
 export type State = { status: Status; message?: string; onRetry: () => void };
@@ -38,9 +45,10 @@ const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 const links = [
   { href: "/", label: "Overview" },
   { href: "/users", label: "Manage Users" },
+  { href: "/salaries", label: "Salaries" },
+  { href: "/audit", label: "Audit Log" },
   { href: "/settings", label: "Settings" },
 ];
-export type Summary = { total: number; verified: number; pending: number; paid: Money };
 
 /** The signed-in staff member, shown in the header and on the settings page. */
 export type Staff = { name: string; avatarUrl: string | null; roleLabel: string };
@@ -74,14 +82,14 @@ function Frame({
           </Link>
           <nav
             aria-label="Admin navigation"
-            className="col-span-2 row-start-2 grid grid-cols-3 md:col-span-1 md:col-start-2 md:row-start-1 md:flex"
+            className="col-span-2 row-start-2 grid grid-cols-5 md:col-span-1 md:col-start-2 md:row-start-1 md:flex"
           >
             {links.map(({ href, label }) => (
               <Link
                 key={href}
                 href={href}
                 aria-current={href === active ? "page" : undefined}
-                className={`flex min-h-12 items-center justify-center border-b-2 px-2 text-center text-sm md:h-[63px] md:px-3 ${focus} ${href === active ? "border-primary-500 font-semibold" : "border-transparent hover:bg-gray-50"}`}
+                className={`flex min-h-12 items-center justify-center border-b-2 px-1 text-center text-xs md:h-[63px] md:px-3 md:text-sm ${focus} ${href === active ? "border-primary-500 font-semibold" : "border-transparent hover:bg-gray-50"}`}
               >
                 {label}
               </Link>
@@ -208,7 +216,7 @@ function Tabs<T extends string>({
     </fieldset>
   );
 }
-function Stats({ summary, includePaid }: { summary: Summary; includePaid?: boolean }) {
+function Stats({ summary, includePaid }: { summary: AdminSummary; includePaid?: boolean }) {
   const totals = [
     { label: "Total Users", value: summary.total, detail: "Enrolled Employees" },
     {
@@ -218,18 +226,23 @@ function Stats({ summary, includePaid }: { summary: Summary; includePaid?: boole
         ? `${formatPercent(Math.round((summary.verified * 10_000) / summary.total))} verification rate`
         : "KYC complete",
     },
-    { label: "Pending Verification", value: summary.pending, detail: "Pending compliance ID review" },
+    {
+      label: "Waiting for Review",
+      value: summary.inReview,
+      detail: summary.inReview ? "Open the review list" : "No one needs a decision",
+      href: "/users?status=review",
+    },
   ];
   return (
     <div className={`grid gap-4 sm:grid-cols-2 ${includePaid ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
       {totals.map((item) => (
-        <StaffMetric key={item.label} label={item.label} value={item.value} detail={item.detail} />
+        <StaffMetric key={item.label} {...item} />
       ))}
       {includePaid ? (
         <StaffMetric
           label="Total Salary Paid"
-          value={formatMoney(summary.paid)}
-          detail="Disbursed to employees"
+          value={formatMoney(summary.salaryReceived)}
+          detail="Confirmed into salary accounts"
         />
       ) : null}
     </div>
@@ -240,10 +253,12 @@ function StaffMetric({
   label,
   value,
   detail,
+  href,
 }: {
   label: string;
   value: ReactNode;
   detail?: string | undefined;
+  href?: string;
 }) {
   return (
     <article className="flex min-h-[168px] min-w-0 flex-col rounded-[20px] bg-linear-to-b from-primary-50 to-canvas p-5">
@@ -252,13 +267,31 @@ function StaffMetric({
         <p className="text-[clamp(1.25rem,2vw,2rem)] leading-tight font-semibold tabular-nums [overflow-wrap:anywhere]">
           {value}
         </p>
-        {detail ? <p className="mt-1 text-xs text-field-hint">{detail}</p> : null}
+        {detail ? (
+          <p className="mt-1 text-xs text-field-hint">
+            {href ? (
+              <Link href={href} className={`text-primary-700 hover:underline ${focus}`}>
+                {detail}
+              </Link>
+            ) : (
+              detail
+            )}
+          </p>
+        ) : null}
       </div>
     </article>
   );
 }
 
-const tones = { verified: "success", pending: "pending", unverified: "neutral" } as const;
+const tones = { verified: "success", "in review": "pending", unverified: "neutral" } as const;
+function Verification({ status }: { status: AdminMember["kycStatus"] }) {
+  const label = verificationOf(status);
+  return (
+    <StatusBadge tone={tones[label]}>
+      <span className="capitalize">{label}</span>
+    </StatusBadge>
+  );
+}
 const firstColumns = [
   {
     key: "employee",
@@ -276,30 +309,125 @@ const firstColumns = [
   {
     key: "verification",
     label: "KYC Verification",
-    render: ({ verification }) => (
-      <StatusBadge tone={tones[verification]}>
-        <span className="capitalize">{verification}</span>
-      </StatusBadge>
-    ),
+    render: ({ kycStatus }) => <Verification status={kycStatus} />,
   },
   { key: "date", label: "Date Joined", render: ({ createdAt }) => date(createdAt) },
-] as const satisfies readonly TableColumn<Employee>[];
+] as const satisfies readonly TableColumn<AdminMember>[];
 const activityColumns: TableColumn<Activity>[] = [
   { key: "reference", label: "Reference", render: ({ reference }) => reference },
-  { key: "destination", label: "Destination", render: ({ destination }) => destination },
+  { key: "destination", label: "Destination", render: ({ title }) => title },
   { key: "category", label: "Category", render: ({ category }) => category },
   { key: "date", label: "Date", render: ({ createdAt }) => date(createdAt) },
   {
     key: "status",
     label: "Status",
     render: ({ status }) => (
-      <StatusBadge tone={status === "failed" ? "danger" : status}>
+      <StatusBadge tone={status === "failed" ? "danger" : status === "successful" ? "success" : "pending"}>
         <span className="capitalize">{status}</span>
       </StatusBadge>
     ),
   },
   { key: "money", label: "Amount", render: ({ money }) => formatMoney(money) },
 ];
+const splitLabels = {
+  pending: ["Payouts on the way", "pending"],
+  successful: ["Split", "success"],
+  partially_completed: ["Partly split", "pending"],
+  failed: ["Failed", "danger"],
+} as const;
+const salaryColumns: TableColumn<AdminSalary>[] = [
+  { key: "reference", label: "Reference", render: ({ reference }) => reference },
+  {
+    key: "employee",
+    label: "Employee",
+    primary: true,
+    render: ({ member }) => (
+      <Link
+        className={`inline-flex min-h-11 items-center text-primary-700 ${focus}`}
+        href={`/users/${member.id}`}
+      >
+        {member.name}
+      </Link>
+    ),
+  },
+  { key: "date", label: "Date", render: ({ receivedAt }) => date(receivedAt) },
+  {
+    key: "split",
+    label: "Split",
+    render: ({ split }) =>
+      split ? (
+        <StatusBadge tone={splitLabels[split.status][1]}>{splitLabels[split.status][0]}</StatusBadge>
+      ) : (
+        "No rules ran"
+      ),
+  },
+  {
+    key: "allocated",
+    label: "Sent on by rules",
+    render: ({ split }) => (split ? formatMoney(split.allocated) : "None"),
+  },
+  { key: "money", label: "Amount", render: ({ money }) => formatMoney(money) },
+];
+const auditLabels = {
+  kyc_approved: "Approved verification",
+  kyc_rejected: "Rejected verification",
+  kyc_retry_asked: "Asked for another try",
+  test_salary_started: "Started a test salary",
+} as const satisfies Record<AuditEntry["action"], string>;
+const timeOf = new Intl.DateTimeFormat("en-NG", {
+  timeZone: "Africa/Lagos",
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+const auditColumns: TableColumn<AuditEntry>[] = [
+  { key: "date", label: "When", render: ({ createdAt }) => timeOf.format(new Date(createdAt)) },
+  { key: "actor", label: "Who", render: ({ actor }) => actor },
+  { key: "action", label: "What", primary: true, render: ({ action }) => auditLabels[action] },
+  {
+    key: "member",
+    label: "Member",
+    render: ({ member }) => (
+      <Link
+        className={`inline-flex min-h-11 items-center text-primary-700 ${focus}`}
+        href={`/users/${member.id}`}
+      >
+        {member.name}
+      </Link>
+    ),
+  },
+  { key: "detail", label: "Detail", render: ({ detail }) => detail ?? "None" },
+];
+
+type Paged<T> = { rows: CursorPage<T>; onLoadMore: () => void; loadingMore: boolean };
+export function AdminSalaries(props: Paged<AdminSalary>) {
+  return (
+    <Frame active="/salaries" title="Salaries">
+      <Panel title="All Salary Payments">
+        <DataTable
+          label="All salary payments"
+          columns={salaryColumns}
+          {...props}
+          emptyState={<EmptyState title="No salary payments yet" />}
+        />
+      </Panel>
+    </Frame>
+  );
+}
+export function AdminAuditLog(props: Paged<AuditEntry>) {
+  return (
+    <Frame active="/audit" title="Audit Log">
+      <Panel title="What staff did">
+        <DataTable
+          label="Audit log"
+          columns={auditColumns}
+          {...props}
+          emptyState={<EmptyState title="Nothing has been recorded yet" />}
+        />
+      </Panel>
+    </Frame>
+  );
+}
+
 function OverviewSearch({
   label,
   value,
@@ -329,15 +457,14 @@ export function AdminOverview({
   createdAt,
   summary,
   users,
-  activity,
-  ...state
-}: State & {
+  salaries,
+}: {
   greeting: string;
   name: string;
   createdAt: string;
-  summary: Summary;
-  users: CursorPage<Employee>;
-  activity: CursorPage<Activity>;
+  summary: AdminSummary;
+  users: CursorPage<AdminMember>;
+  salaries: CursorPage<AdminSalary>;
 }) {
   const [userSearch, setUserSearch] = useState("");
   const [salarySearch, setSalarySearch] = useState("");
@@ -347,61 +474,67 @@ export function AdminOverview({
       `${name} ${email}`.toLowerCase().includes(userSearch.trim().toLowerCase()),
     ),
   };
-  const visibleActivity = {
-    ...activity,
-    data: activity.data.filter(({ reference, destination }) =>
-      `${reference} ${destination}`.toLowerCase().includes(salarySearch.trim().toLowerCase()),
+  const visibleSalaries = {
+    ...salaries,
+    data: salaries.data.filter(({ reference, member }) =>
+      `${reference} ${member.name}`.toLowerCase().includes(salarySearch.trim().toLowerCase()),
     ),
   };
   return (
     <Frame active="/" title={`${greeting}, ${name}!`} subtitle={date(createdAt)}>
-      <Content {...state}>
-        <div className="grid gap-5">
-          <Stats summary={summary} includePaid />
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Panel
-              title="Recent Users"
-              actions={
-                <OverviewSearch label="Search recent users" value={userSearch} onChange={setUserSearch} />
-              }
-            >
-              <DataTable
-                label="Recent users"
-                columns={firstColumns}
-                rows={visibleUsers}
-                emptyState={<EmptyState title="No recent users found" />}
+      <div className="grid gap-5">
+        <Stats summary={summary} includePaid />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Panel
+            title="Recent Users"
+            actions={
+              <OverviewSearch label="Search recent users" value={userSearch} onChange={setUserSearch} />
+            }
+          >
+            <DataTable
+              label="Recent users"
+              columns={firstColumns}
+              rows={visibleUsers}
+              emptyState={<EmptyState title="No recent users found" />}
+            />
+            <div className="flex justify-end">
+              <Link
+                href="/users"
+                className={`inline-flex min-h-11 items-center text-sm text-primary-700 ${focus}`}
+              >
+                View Full List
+              </Link>
+            </div>
+          </Panel>
+          <Panel
+            title="Recent Salary Payment"
+            actions={
+              <OverviewSearch
+                label="Search salary payments"
+                value={salarySearch}
+                onChange={setSalarySearch}
               />
-              <div className="flex justify-end">
-                <Link
-                  href="/users"
-                  className={`inline-flex min-h-11 items-center text-sm text-primary-700 ${focus}`}
-                >
-                  View Full List
-                </Link>
-              </div>
-            </Panel>
-            <Panel
-              title="Recent Salary Payment"
-              actions={
-                <OverviewSearch
-                  label="Search salary payments"
-                  value={salarySearch}
-                  onChange={setSalarySearch}
-                />
+            }
+          >
+            <DataTable
+              label="Recent salary payments"
+              columns={salaryColumns.filter(({ key }) => key !== "allocated")}
+              rows={visibleSalaries}
+              emptyState={
+                <EmptyState title={salarySearch ? "No matching payments" : "No salary payments yet"} />
               }
-            >
-              <DataTable
-                label="Recent salary payments"
-                columns={activityColumns.filter(({ key }) => key !== "category")}
-                rows={visibleActivity}
-                emptyState={
-                  <EmptyState title={salarySearch ? "No matching payments" : "No salary payments yet"} />
-                }
-              />
-            </Panel>
-          </div>
+            />
+            <div className="flex justify-end">
+              <Link
+                href="/salaries"
+                className={`inline-flex min-h-11 items-center text-sm text-primary-700 ${focus}`}
+              >
+                View Full List
+              </Link>
+            </div>
+          </Panel>
         </div>
-      </Content>
+      </div>
     </Frame>
   );
 }
@@ -410,40 +543,41 @@ const userFilters = [
   { key: "all", label: "All" },
   { key: "verified", label: "Verified" },
   { key: "unverified", label: "Unverified" },
+  { key: "review", label: "In review" },
 ] as const;
 export type UserFilter = (typeof userFilters)[number]["key"];
-type UserScreenProps = State & {
-  users: CursorPage<Employee>;
-  summary: Summary;
-  filter: UserFilter;
-  query: string;
-  selected: Employee | null;
-  submitting: boolean;
-  errors?: Record<string, string>;
-  onQuery: (query: string) => void;
-  onFilter: (filter: UserFilter) => void;
-  onPay: (id: string, money: Money) => void;
-  onSelect: (id: string | null) => void;
-  onLoadMore: () => void;
-};
+/** A test salary needs a verified member with an account to pay into. The API checks this too. */
+export const canBePaid = (member: AdminMember) =>
+  member.kycStatus === "approved" && member.salaryAccount !== null;
+
 export function AdminUsers({
   users,
   summary,
   filter,
   query,
-  selected,
   onQuery,
   onFilter,
   onPay,
-  onSelect,
   onLoadMore,
-  submitting,
-  errors,
-  ...state
-}: UserScreenProps) {
-  const columns: TableColumn<Employee>[] = [
+  loadingMore,
+  children,
+}: {
+  users: CursorPage<AdminMember>;
+  summary: AdminSummary;
+  filter: UserFilter;
+  query: string;
+  onQuery: (query: string) => void;
+  onFilter: (filter: UserFilter) => void;
+  /** Left out when this member of staff can't send test salaries. */
+  onPay: ((member: AdminMember) => void) | undefined;
+  onLoadMore: () => void;
+  loadingMore: boolean;
+  /** The test salary window. */
+  children?: ReactNode;
+}) {
+  const columns: TableColumn<AdminMember>[] = [
     firstColumns[0],
-    { key: "country", label: "Country", render: ({ country }) => country },
+    { key: "country", label: "Country", render: ({ country }) => country ?? "Not given" },
     firstColumns[2],
     firstColumns[1],
     {
@@ -459,88 +593,64 @@ export function AdminUsers({
           "Pending"
         ),
     },
-    { key: "paid", label: "Total Amount Paid", render: ({ paid }) => formatMoney(paid) },
-    { key: "payday", label: "Pay Date", render: ({ payday }) => payday },
-    { key: "salary", label: "Salary Amount", render: ({ salary }) => formatMoney(salary) },
     {
-      key: "action",
-      label: "Action",
-      render: ({ id, verification, salaryAccount }) => (
-        <Button
-          size="sm"
-          disabled={verification !== "verified" || !salaryAccount}
-          onClick={() => onSelect(id)}
-        >
-          Pay salary
-        </Button>
-      ),
+      key: "paid",
+      label: "Total Amount Paid",
+      render: ({ salaryReceived }) => formatMoney(salaryReceived),
     },
+    { key: "payday", label: "Pay Date", render: ({ payday }) => payday ?? "Not set" },
+    {
+      key: "salary",
+      label: "Salary Amount",
+      render: ({ expectedSalary }) => (expectedSalary ? formatMoney(expectedSalary) : "Not set"),
+    },
+    ...(onPay
+      ? [
+          {
+            key: "action",
+            label: "Action",
+            render: (member: AdminMember) => (
+              <Button size="sm" disabled={!canBePaid(member)} onClick={() => onPay(member)}>
+                Pay salary
+              </Button>
+            ),
+          },
+        ]
+      : []),
   ];
   return (
     <Frame active="/users" title="Users">
-      <Content {...state}>
-        <div className="grid gap-5">
-          <Stats summary={summary} />
-          <Panel
-            title="All Employees"
-            actions={
-              <>
-                <label className="flex items-center">
-                  <span className="sr-only">Search users</span>
-                  <input
-                    className={`h-11 max-w-full rounded-sm border border-border px-3 text-sm ${focus}`}
-                    type="search"
-                    placeholder="Search users"
-                    value={query}
-                    onChange={(event) => onQuery(event.currentTarget.value)}
-                  />
-                </label>
-                <Tabs items={userFilters} value={filter} onChange={onFilter} label="Verification status" />
-              </>
-            }
-          >
-            <DataTable
-              label="All employees"
-              columns={columns}
-              rows={users}
-              onLoadMore={onLoadMore}
-              emptyState={<EmptyState title="No matching employees" />}
-            />
-          </Panel>
-        </div>
-        <Modal
-          open={selected !== null}
-          onClose={() => onSelect(null)}
-          title="Initiate test pay-in"
-          description="Review the eligible employee and salary amount before continuing."
+      <div className="grid gap-5">
+        <Stats summary={summary} />
+        <Panel
+          title="All Employees"
           actions={
-            selected ? (
-              <>
-                <Button variant="outline" onClick={() => onSelect(null)}>
-                  Cancel
-                </Button>
-                <Button
-                  disabled={submitting || selected.verification !== "verified" || !selected.salaryAccount}
-                  onClick={() => onPay(selected.id, selected.salary)}
-                >
-                  {submitting ? "Submitting…" : "Pay salary"}
-                </Button>
-              </>
-            ) : null
+            <>
+              <label className="flex items-center">
+                <span className="sr-only">Search users</span>
+                <input
+                  className={`h-11 max-w-full rounded-sm border border-border px-3 text-sm ${focus}`}
+                  type="search"
+                  placeholder="Name, email or account ID"
+                  value={query}
+                  onChange={(event) => onQuery(event.currentTarget.value)}
+                />
+              </label>
+              <Tabs items={userFilters} value={filter} onChange={onFilter} label="Verification status" />
+            </>
           }
         >
-          {selected ? (
-            <Details
-              items={[
-                { label: "Employee", value: selected.name },
-                { label: "Salary", value: formatMoney(selected.salary) },
-                { label: "Bank", value: selected.salaryAccount?.bankName ?? "Pending" },
-              ]}
-            />
-          ) : null}
-          {errors?.money ? <p className="mt-2 text-sm text-danger">{errors.money}</p> : null}
-        </Modal>
-      </Content>
+          <DataTable
+            label="All employees"
+            columns={columns}
+            rows={users}
+            onLoadMore={onLoadMore}
+            loadingMore={loadingMore}
+            emptyState={<EmptyState title="No matching employees" />}
+          />
+        </Panel>
+      </div>
+      {children}
     </Frame>
   );
 }
@@ -553,190 +663,220 @@ export const userTabs = [
   { key: "details", label: "Profile & Verification" },
 ] as const;
 export type DetailTab = (typeof userTabs)[number]["key"];
-type WalletSummary = { name: string; category: string; money: Money; basisPoints: number };
-type UserRule = {
-  id: string;
-  name: string;
-  method: { money: Money } | { basisPoints: number };
-  allocated: Money;
-  createdAt: string;
-};
-type UserBeneficiary = { id: string; name: string; bank: string; lastFour: string; category: string };
+type UserRule = AdminMemberDetail["rules"][number];
+type UserBeneficiary = AdminMemberDetail["beneficiaries"][number];
+const all = <T,>(data: T[]): CursorPage<T> => ({ data, nextCursor: null });
+const kycFacts = (kyc: Kyc, maskedPhone: string | null) => [
+  { label: "Phone number", value: maskedPhone ?? "Not given" },
+  ...(kyc
+    ? [
+        { label: "ID checked", value: `${kyc.method.toUpperCase()} ${kyc.maskedIdNumber}` },
+        {
+          label: "Name matches the ID",
+          value: kyc.nameMatched === null ? "Not checked in the sandbox" : kyc.nameMatched ? "Yes" : "No",
+        },
+        { label: "Face check tries", value: kyc.faceAttempts },
+        {
+          label: "Weakest face match",
+          value: kyc.faceMatch === null ? "No face check yet" : `${Math.round(kyc.faceMatch)}%`,
+        },
+        ...(kyc.reason ? [{ label: "Last message to the member", value: kyc.reason }] : []),
+        ...(kyc.decidedAt ? [{ label: "Decided", value: timeOf.format(new Date(kyc.decidedAt)) }] : []),
+      ]
+    : [{ label: "ID checked", value: "Not started" }]),
+];
 export function AdminUserDetail({
-  user,
+  detail: { member: user, kyc, maskedPhone, wallets, beneficiaries, rules, transactions },
   tab,
   onTab,
-  activity,
-  wallets,
-  splitRules,
-  beneficiaries,
-  ...state
-}: State & {
-  user: Employee;
+  actions,
+  children,
+}: {
+  detail: AdminMemberDetail;
   tab: DetailTab;
   onTab: (tab: DetailTab) => void;
-  activity: CursorPage<Activity>;
-  wallets: CursorPage<WalletSummary>;
-  splitRules: CursorPage<UserRule>;
-  beneficiaries: CursorPage<UserBeneficiary>;
+  /** Beside the member's name. */
+  actions?: ReactNode;
+  /** Above the tabs: the review panel when this member is waiting for a decision. */
+  children?: ReactNode;
 }) {
   const ruleColumns: TableColumn<UserRule>[] = [
     { key: "name", label: "Rule Name", render: ({ name }) => name },
     {
       key: "method",
       label: "Method",
-      render: ({ method }) =>
-        "money" in method ? formatMoney(method.money) : formatPercent(method.basisPoints),
+      render: ({ allocation }) =>
+        "money" in allocation ? formatMoney(allocation.money) : formatPercent(allocation.basisPoints),
     },
     { key: "date", label: "Date Created", render: ({ createdAt }) => date(createdAt) },
-    { key: "amount", label: "Allocated This Month", render: ({ allocated }) => formatMoney(allocated) },
+    { key: "destination", label: "Goes to", render: ({ destination }) => destination.name },
+    { key: "status", label: "Status", render: ({ status }) => <span className="capitalize">{status}</span> },
+    {
+      key: "amount",
+      label: "Allocated This Month",
+      render: ({ allocatedThisMonth }) => formatMoney(allocatedThisMonth),
+    },
   ];
   const recipientColumns: TableColumn<UserBeneficiary>[] = [
     { key: "name", label: "Recipient / Entity", render: ({ name }) => name },
-    { key: "bank", label: "Bank Name", render: ({ bank }) => bank },
+    { key: "bank", label: "Bank Name", render: ({ bankName }) => bankName },
     { key: "account", label: "Account Number", render: ({ lastFour }) => `•••••${lastFour}` },
     { key: "category", label: "Category", render: ({ category }) => category },
   ];
   return (
     <Frame active="/users" title="Users" subtitle={user.name}>
-      <Content {...state}>
-        <div className="grid gap-5">
-          <section className="flex min-h-[149px] flex-wrap items-center gap-4 rounded-[20px] bg-gray-50 p-5 md:px-7">
-            <Avatar src={user.avatarUrl} name={user.name} size={72} />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-2xl font-semibold [overflow-wrap:anywhere]">{user.name}</h2>
-                <StatusBadge tone={tones[user.verification]}>
-                  <span className="capitalize">{user.verification}</span>
-                </StatusBadge>
-              </div>
-              <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-field-hint">
-                <span className="[overflow-wrap:anywhere]">{user.email}</span>
-                <span>Country: {user.country || "Unavailable"}</span>
-                <span>Joined: {date(user.createdAt)}</span>
-              </p>
+      <div className="grid gap-5">
+        <section className="flex min-h-[149px] flex-wrap items-center gap-4 rounded-[20px] bg-gray-50 p-5 md:px-7">
+          <Avatar src={user.avatarUrl} name={user.name} size={72} />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-2xl font-semibold [overflow-wrap:anywhere]">{user.name}</h2>
+              <Verification status={user.kycStatus} />
             </div>
-          </section>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StaffMetric
-              label="Active Wallet"
-              value={wallets.data.length}
-              detail={
-                wallets.data.length
-                  ? `Cumulative balance: ${formatMoney({ amountMinor: wallets.data.reduce((total, wallet) => total + wallet.money.amountMinor, 0), currency: "NGN" })}`
-                  : undefined
-              }
-            />
-            <StaffMetric label="Saved Beneficiaries" value={beneficiaries.data.length} />
-            <StaffMetric label="Active Split Rule" value={splitRules.data.length} />
-            <StaffMetric
-              label="Expected Salary Date"
-              value={user.payday > 0 ? `Day ${user.payday} of the month` : "Not set"}
-            />
+            <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-field-hint">
+              <span className="[overflow-wrap:anywhere]">{user.email}</span>
+              <span>Account ID: {user.accountId}</span>
+              {user.username ? <span>@{user.username}</span> : null}
+              <span>Country: {user.country ?? "Not given"}</span>
+              <span>Joined: {date(user.createdAt)}</span>
+            </p>
           </div>
-          <Tabs items={userTabs} value={tab} onChange={onTab} label="Employee details" />
-          <div key={tab} className="paysplit-swap grid min-w-0 gap-5">
-            {tab === "activity" ? (
-              <Panel title="Financial Activity">
-                <DataTable label="Financial activity" columns={activityColumns} rows={activity} />
-              </Panel>
-            ) : null}
-            {tab === "rules" ? (
-              <Panel title="All Split Rules">
-                <DataTable label="All split rules" columns={ruleColumns} rows={splitRules} />
-              </Panel>
-            ) : null}
-            {tab === "wallets" ? (
-              <>
-                <div className="grid gap-4 sm:grid-cols-3">
-                  {wallets.data.map((wallet) => {
-                    const category = wallet.category.trim().toLowerCase();
-                    const tone =
-                      category === "vacation"
-                        ? { card: "from-success-bg", icon: "bg-success" }
-                        : category === "emergency"
-                          ? { card: "from-danger-bg", icon: "bg-danger" }
-                          : category === "investment"
-                            ? { card: "from-violet-600/15", icon: "bg-violet-600" }
-                            : { card: "from-primary-50", icon: "bg-primary-600" };
-                    return (
-                      <article
-                        key={wallet.name}
-                        className={`min-w-0 rounded-[20px] bg-linear-to-b to-surface p-5 ${tone.card}`}
-                      >
-                        <div className="mb-5 flex flex-wrap items-start justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <span
-                              className={`grid size-11 shrink-0 place-items-center rounded-lg ${tone.icon}`}
-                            >
-                              <WalletSymbol category={wallet.category} />
-                            </span>
-                            <div className="min-w-0">
-                              <h3 className="text-sm font-semibold [overflow-wrap:anywhere]">
-                                {wallet.name}
-                              </h3>
-                              <p className="text-xs text-field-hint">{wallet.category}</p>
-                            </div>
-                          </div>
-                          <p className="text-xl font-semibold tabular-nums [overflow-wrap:anywhere]">
-                            {formatMoney(wallet.money)}
-                          </p>
-                        </div>
-                        <progress
-                          className="w-full accent-primary-600"
-                          max={10000}
-                          value={Math.min(10000, wallet.basisPoints)}
-                          aria-label={`${wallet.name} target progress`}
-                        />
-                        <p className="mt-1 text-right text-xs">{formatPercent(wallet.basisPoints)}</p>
-                      </article>
-                    );
-                  })}
-                </div>
-                <Panel title="All Wallet Activity">
-                  <DataTable label="Wallet activity" columns={activityColumns} rows={activity} />
-                </Panel>
-              </>
-            ) : null}
-            {tab === "beneficiaries" ? (
-              <Panel title="All Beneficiaries">
-                <DataTable label="All beneficiaries" columns={recipientColumns} rows={beneficiaries} />
-              </Panel>
-            ) : null}
-            {tab === "details" ? (
-              <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)]">
-                <Panel title="Account Details">
-                  <Details
-                    items={[
-                      {
-                        label: "Account Number",
-                        value: user.salaryAccount ? `••••••${user.salaryAccount.lastFour}` : "Pending",
-                      },
-                      { label: "Account Name", value: user.name },
-                      { label: "Bank Name", value: user.salaryAccount?.bankName ?? "Pending" },
-                      { label: "Salary Amount", value: formatMoney(user.salary) },
-                    ]}
-                  />
-                </Panel>
-                <Panel title="KYC Verification Checklist">
-                  <Details
-                    items={[
-                      {
-                        label: "Overall verification",
-                        value: (
-                          <StatusBadge tone={tones[user.verification]}>
-                            <span className="capitalize">{user.verification}</span>
-                          </StatusBadge>
-                        ),
-                      },
-                    ]}
-                  />
-                </Panel>
-              </div>
-            ) : null}
-          </div>
+          {actions ? <div className="md:ml-auto">{actions}</div> : null}
+        </section>
+        {children}
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StaffMetric
+            label="Active Wallet"
+            value={wallets.length}
+            detail={
+              wallets.length
+                ? `Cumulative balance: ${formatMoney({ amountMinor: wallets.reduce((total, wallet) => total + wallet.balance.amountMinor, 0), currency: "NGN" })}`
+                : undefined
+            }
+          />
+          <StaffMetric label="Saved Beneficiaries" value={beneficiaries.length} />
+          <StaffMetric
+            label="Active Split Rule"
+            value={rules.filter((rule) => rule.status === "active").length}
+          />
+          <StaffMetric
+            label="Expected Salary Date"
+            value={user.payday ? `Day ${user.payday} of the month` : "Not set"}
+          />
         </div>
-      </Content>
+        <Tabs items={userTabs} value={tab} onChange={onTab} label="Employee details" />
+        <div key={tab} className="paysplit-swap grid min-w-0 gap-5">
+          {tab === "activity" ? (
+            <Panel title="Financial Activity">
+              <DataTable label="Financial activity" columns={activityColumns} rows={all(transactions)} />
+            </Panel>
+          ) : null}
+          {tab === "rules" ? (
+            <Panel title="All Split Rules">
+              <DataTable label="All split rules" columns={ruleColumns} rows={all(rules)} />
+            </Panel>
+          ) : null}
+          {tab === "wallets" ? (
+            <>
+              <div className="grid gap-4 sm:grid-cols-3">
+                {wallets.map((wallet) => {
+                  const progress = wallet.target
+                    ? Math.round((wallet.balance.amountMinor * 10_000) / wallet.target.amountMinor)
+                    : null;
+                  const category = wallet.category.trim().toLowerCase();
+                  const tone =
+                    category === "vacation"
+                      ? { card: "from-success-bg", icon: "bg-success" }
+                      : category === "emergency"
+                        ? { card: "from-danger-bg", icon: "bg-danger" }
+                        : category === "investment"
+                          ? { card: "from-violet-600/15", icon: "bg-violet-600" }
+                          : { card: "from-primary-50", icon: "bg-primary-600" };
+                  return (
+                    <article
+                      key={wallet.id}
+                      className={`min-w-0 rounded-[20px] bg-linear-to-b to-surface p-5 ${tone.card}`}
+                    >
+                      <div className="mb-5 flex flex-wrap items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className={`grid size-11 shrink-0 place-items-center rounded-lg ${tone.icon}`}
+                          >
+                            <WalletSymbol category={wallet.category} />
+                          </span>
+                          <div className="min-w-0">
+                            <h3 className="text-sm font-semibold [overflow-wrap:anywhere]">{wallet.name}</h3>
+                            <p className="text-xs text-field-hint">{wallet.category}</p>
+                          </div>
+                        </div>
+                        <p className="text-xl font-semibold tabular-nums [overflow-wrap:anywhere]">
+                          {formatMoney(wallet.balance)}
+                        </p>
+                      </div>
+                      {progress === null ? (
+                        <p className="text-right text-xs">No target set</p>
+                      ) : (
+                        <>
+                          <progress
+                            className="w-full accent-primary-600"
+                            max={10000}
+                            value={Math.min(10000, progress)}
+                            aria-label={`${wallet.name} target progress`}
+                          />
+                          <p className="mt-1 text-right text-xs">{formatPercent(progress)}</p>
+                        </>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+              <Panel title="All Wallet Activity">
+                <DataTable
+                  label="Wallet activity"
+                  columns={activityColumns}
+                  rows={all(transactions.filter(({ type }) => type === "wallet"))}
+                />
+              </Panel>
+            </>
+          ) : null}
+          {tab === "beneficiaries" ? (
+            <Panel title="All Beneficiaries">
+              <DataTable label="All beneficiaries" columns={recipientColumns} rows={all(beneficiaries)} />
+            </Panel>
+          ) : null}
+          {tab === "details" ? (
+            <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)]">
+              <Panel title="Account Details">
+                <Details
+                  items={[
+                    {
+                      label: "Account Number",
+                      value: user.salaryAccount ? `••••••${user.salaryAccount.lastFour}` : "Pending",
+                    },
+                    { label: "Account Name", value: user.name },
+                    { label: "Bank Name", value: user.salaryAccount?.bankName ?? "Pending" },
+                    {
+                      label: "Salary Amount",
+                      value: user.expectedSalary ? formatMoney(user.expectedSalary) : "Not set",
+                    },
+                  ]}
+                />
+              </Panel>
+              <Panel title="KYC Verification Checklist">
+                <Details
+                  items={[
+                    {
+                      label: "Overall verification",
+                      value: <Verification status={user.kycStatus} />,
+                    },
+                    ...kycFacts(kyc, maskedPhone),
+                  ]}
+                />
+              </Panel>
+            </div>
+          ) : null}
+        </div>
+      </div>
     </Frame>
   );
 }

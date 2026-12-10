@@ -52,10 +52,5 @@ export function createAccountStore(db: Db): AccountStore {
         .where(inArray(members.username, usernames));
       return rows.flatMap((row) => row.username ?? []);
     },
-
-    async findByAccountId(accountId) {
-      const [row] = await db.select().from(members).where(eq(members.accountId, accountId)).limit(1);
-      return row ?? null;
-    },
   };
 }

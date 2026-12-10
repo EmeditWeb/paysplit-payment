@@ -139,7 +139,8 @@ export function createSplit(s: Services, opts: { now?: () => Date } = {}) {
     targetKobo: input.target ? BigInt(input.target.amountMinor) : null,
     accent: input.accent,
   });
-  const wallets = async (member: ClerkMember) => (await s.split.wallets(member.id)).map(walletView);
+  const wallets = async (member: Pick<ClerkMember, "id">) =>
+    (await s.split.wallets(member.id)).map(walletView);
 
   async function createWallet(member: ClerkMember, input: z.infer<typeof WalletInput>) {
     if ((await s.split.wallets(member.id)).length >= maxDestinations)
@@ -217,7 +218,7 @@ export function createSplit(s: Services, opts: { now?: () => Date } = {}) {
     return (await beneficiaries(member)).find((b) => b.id === id) as BeneficiaryView;
   }
 
-  const rules = async (member: ClerkMember) => (await s.split.rules(member.id)).map(ruleView);
+  const rules = async (member: Pick<ClerkMember, "id">) => (await s.split.rules(member.id)).map(ruleView);
   const ruleById = async (member: ClerkMember, id: string) => {
     const rule = (await rules(member)).find((r) => r.id === id);
     if (!rule) throw new AppError("NOT_FOUND");

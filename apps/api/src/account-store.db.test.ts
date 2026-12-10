@@ -1,6 +1,7 @@
 import { createDb, members } from "@paysplit/db";
 import { describe, expect, it } from "vitest";
 import { createAccountStore } from "./account-store.js";
+import { createAdminStore } from "./admin-store.js";
 
 const url = process.env.DATABASE_URL;
 
@@ -24,7 +25,15 @@ describe.skipIf(!url)("accounts in Postgres", { timeout: 30_000 }, () => {
         expect(first.accountId).toMatch(/^[1-9]\d{8}$/);
         expect(again.accountId).toBe(first.accountId);
         expect((await store.ensure(bola)).accountId).not.toBe(first.accountId);
-        expect((await store.findByAccountId(first.accountId))?.id).toBe(ada.id);
+        // Staff find a member by the ID they quote.
+        const search = (text: string) =>
+          createAdminStore(tx as unknown as typeof db).members({
+            limit: 5,
+            after: null,
+            status: "all",
+            search: text,
+          });
+        expect((await search(first.accountId)).rows.map((m) => m.id)).toEqual([ada.id]);
 
         const name = `t${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
         expect(await store.setUsername(ada.id, name)).toBe(true);

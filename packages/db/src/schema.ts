@@ -349,6 +349,33 @@ export const splitItems = pgTable(
   ],
 );
 
+export const auditActions = [
+  "kyc_approved",
+  "kyc_rejected",
+  "kyc_retry_asked",
+  "test_salary_started",
+] as const;
+
+/** What staff did, to whom and when. The database refuses to change or delete a row. */
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Staff are Clerk users and may have no member row, so this is not a foreign key. */
+    actorId: text("actor_id").notNull(),
+    /** Their name at the time. */
+    actorName: text("actor_name").notNull(),
+    action: text("action", { enum: auditActions }).notNull(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id),
+    detail: text("detail"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("audit_log_created").on(t.createdAt, t.id), index("audit_log_member").on(t.memberId)],
+);
+export type AuditRow = typeof auditLog.$inferSelect;
+
 /** What the bell shows a member. Written with the change it describes. */
 export const notifications = pgTable(
   "notifications",

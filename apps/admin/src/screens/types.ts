@@ -1,24 +1,8 @@
-import type { Money } from "@paysplit/ui";
+import type { AdminMember, AdminMemberDetail, TransactionView } from "@paysplit/contracts";
 
-export type Employee = {
-  id: string;
-  name: string;
-  email: string;
-  country: string;
-  createdAt: string;
-  verification: "verified" | "pending" | "unverified";
-  payday: number;
-  salary: Money;
-  paid: Money;
-  salaryAccount: { bankName: string; lastFour: string } | null;
-  avatarUrl: string | null;
-};
-export type Activity = {
-  id: string;
-  reference: string;
-  destination: string;
-  category: string;
-  createdAt: string;
-  money: Money;
-  status: "success" | "pending" | "failed";
-};
+export type Verification = "verified" | "in review" | "unverified";
+/** What the badge says. */
+export const verificationOf = (status: AdminMember["kycStatus"]): Verification =>
+  status === "approved" ? "verified" : status === "pending_review" ? "in review" : "unverified";
+export type Kyc = AdminMemberDetail["kyc"];
+export type Activity = TransactionView;

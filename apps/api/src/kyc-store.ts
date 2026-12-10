@@ -1,5 +1,6 @@
 import {
   and,
+  auditLog,
   type Db,
   desc,
   eq,
@@ -133,6 +134,29 @@ export function createKycStore(db: Db): KycStore {
         });
       } catch (err) {
         // The partial unique index refuses a second approval of the same ID number.
+        if (postgresError(err) === "23505") throw new IdAlreadyApproved();
+        throw err;
+      }
+    },
+
+    async recordReview(checkId, memberId, r, audit) {
+      try {
+        return await db.transaction(async (tx) => {
+          // Waits for anyone else deciding, then changes nothing if they already did.
+          const waiting = await tx
+            .update(members)
+            .set({ kycStatus: r.status, kycUpdatedAt: new Date() })
+            .where(and(eq(members.id, memberId), eq(members.kycStatus, "pending_review")))
+            .returning({ id: members.id });
+          if (!waiting.length) return false;
+          await tx
+            .update(kycChecks)
+            .set({ ...r, decidedAt: r.status === "action_required" ? null : new Date() })
+            .where(eq(kycChecks.id, checkId));
+          await tx.insert(auditLog).values(audit);
+          return true;
+        });
+      } catch (err) {
         if (postgresError(err) === "23505") throw new IdAlreadyApproved();
         throw err;
       }

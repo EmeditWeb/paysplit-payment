@@ -422,7 +422,12 @@ export function FormFields({
             {...(field.format
               ? {
                   inputMode: field.format === "integer" ? "numeric" : "decimal",
-                  pattern: field.format === "integer" ? "[0-9]+" : "[0-9]+([.][0-9]{1,2})?",
+                  pattern:
+                    field.format === "integer"
+                      ? "[0-9]+"
+                      : field.format === "money"
+                        ? "[0-9]{1,3}(,?[0-9]{3})*([.][0-9]{1,2})?"
+                        : "[0-9]+([.][0-9]{1,2})?",
                 }
               : field.pattern
                 ? { pattern: field.pattern }

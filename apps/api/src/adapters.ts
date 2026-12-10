@@ -8,6 +8,7 @@ import { AppError } from "@paysplit/contracts";
 import { and, type Db, eq, files } from "@paysplit/db";
 import { del, put } from "@vercel/blob";
 import { createAccountStore } from "./account-store.js";
+import { createAdminStore } from "./admin-store.js";
 import { createKycStore } from "./kyc-store.js";
 import { createMoneyStore } from "./money-store.js";
 import type { Services } from "./services.js";
@@ -92,6 +93,7 @@ export function createServices(
     cards: opts.cards,
     idSecrets: opts.idSecrets,
     accounts: createAccountStore(opts.db),
+    admin: createAdminStore(opts.db),
     kyc: createKycStore(opts.db),
     async setOnboarding(userId, stage) {
       await clerk.users.updateUserMetadata(userId, { publicMetadata: { onboarding: stage } });

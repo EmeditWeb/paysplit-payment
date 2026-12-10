@@ -6,7 +6,6 @@ import {
   avatarLimits,
   ErrorBody,
   Me,
-  MemberSummary,
   NotificationPreferences,
   NotificationPreferencesPatch,
   notificationPreferencesFrom,
@@ -21,7 +20,7 @@ import { validationHook } from "../errors.js";
 import { compressAvatar } from "../images.js";
 import type { Services } from "../services.js";
 import { usernameIdeas } from "../usernames.js";
-import { requirePermission, requireSession, type SessionEnv } from "./session.js";
+import { requireSession, type SessionEnv } from "./session.js";
 
 type MeEnv = SessionEnv;
 
@@ -95,24 +94,6 @@ const getUsernameSuggestions = createRoute({
   },
 });
 
-const findMember = createRoute({
-  method: "get",
-  path: "/members/{accountId}",
-  tags: ["Members"],
-  summary: "Look a member up by their 9-digit account ID (staff only)",
-  security,
-  request: { params: z.object({ accountId: AccountId }) },
-  responses: {
-    200: { description: "The member", content: { "application/json": { schema: MemberSummary } } },
-    ...errors({
-      400: "Not an account ID",
-      401: "Missing or invalid session token",
-      403: "Not a member of staff",
-      404: "No such account",
-    }),
-  },
-});
-
 const putAvatar = createRoute({
   method: "put",
   path: "/me/avatar",
@@ -167,7 +148,6 @@ export function meRoutes(services: Services | undefined) {
   const session = requireSession(services);
 
   const app = new OpenAPIHono<MeEnv>({ defaultHook: validationHook });
-  app.use("/members/*", requirePermission(services, "users:read"));
   app.use("/me", session);
   app.use("/me/*", session);
   // Photos need more room than the API-wide 100 KB limit; anything bigger than this never reaches sharp.
@@ -232,24 +212,6 @@ export function meRoutes(services: Services | undefined) {
       const ideas = usernameIdeas(member.firstName, member.lastName);
       const taken = await s.accounts.takenUsernames(ideas);
       return c.json({ data: ideas.filter((idea) => !taken.includes(idea)).slice(0, 4) }, 200);
-    })
-    .openapi(findMember, async (c) => {
-      const row = await (services as Services).accounts.findByAccountId(c.req.valid("param").accountId);
-      if (!row) throw new AppError("NOT_FOUND");
-      const { id, accountId, username, firstName, lastName, email, kycStatus } = row;
-      return c.json(
-        {
-          id,
-          accountId,
-          username,
-          firstName,
-          lastName,
-          email,
-          kycStatus,
-          createdAt: row.createdAt.toISOString(),
-        },
-        200,
-      );
     })
     .openapi(putAvatar, async (c) => {
       const s = services as Services;

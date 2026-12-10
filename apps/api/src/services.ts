@@ -1,5 +1,6 @@
 import type { NotificationPreferencesPatch, OnboardingStage } from "@paysplit/contracts";
 import type {
+  AuditRow,
   Beneficiary,
   FileRecord,
   KycCheck,
@@ -50,6 +51,7 @@ export type Services = {
   /** Mirrors the onboarding stage into Clerk, which the web app reads to lock and unlock features. */
   setOnboarding(userId: string, stage: OnboardingStage): Promise<void>;
   accounts: AccountStore;
+  admin: AdminStore;
   kyc: KycStore;
   verification: VerificationProvider;
   /** Reads faces and expressions in face check frames. */
@@ -97,7 +99,6 @@ export type AccountStore = {
   setNotificationPreferences(memberId: string, patch: NotificationPreferencesPatch): Promise<unknown>;
   /** Which of these usernames someone already has. */
   takenUsernames(usernames: string[]): Promise<string[]>;
-  findByAccountId(accountId: string): Promise<Member | null>;
 };
 
 export type KycStore = {
@@ -130,6 +131,16 @@ export type KycStore = {
     result: { attempt: number; lowestMatch: number; status: KycStatus; reason: string | null },
   ): Promise<void>;
   /**
+   * Records what staff decided about a member in review, with the audit entry, in one transaction. false when the
+   * member is no longer waiting, so two people can't both decide. Throws `IdAlreadyApproved` like `recordLiveness`.
+   */
+  recordReview(
+    checkId: string,
+    memberId: string,
+    result: { status: "approved" | "rejected" | "action_required"; reason: string | null },
+    audit: NewAudit,
+  ): Promise<boolean>;
+  /**
    * Returns the member's salary account, creating it with `create` if there is none. Holds a lock on the member
    * row for the whole call, so two requests at once can't both create one (Flutterwave doesn't deduplicate).
    */
@@ -138,6 +149,46 @@ export type KycStore = {
     provider: SalaryAccountProvider["name"],
     create: () => Promise<SalaryAccount>,
   ): Promise<SalaryAccountRow>;
+};
+
+export type NewAudit = Pick<AuditRow, "actorId" | "actorName" | "action" | "memberId" | "detail">;
+/** Where the next page starts: the last row's time, exactly as the database has it, and its id. */
+export type PageAfter = { at: string; id: string };
+type Page = { limit: number; after: PageAfter | null };
+type PageOf<T> = { rows: T[]; next: PageAfter | null };
+export type AdminMemberRow = Pick<
+  Member,
+  "id" | "accountId" | "username" | "firstName" | "lastName" | "email" | "country" | "kycStatus" | "payday"
+> & {
+  avatarUrl: string | null;
+  expectedSalaryKobo: bigint | null;
+  receivedKobo: bigint;
+  bankName: string | null;
+  lastFour: string | null;
+  createdAt: Date;
+};
+
+/** What staff see across all members. */
+export type AdminStore = {
+  summary(): Promise<{ total: number; verified: number; inReview: number; receivedKobo: bigint }>;
+  members(
+    query: Page & { id?: string; search?: string; status: "all" | "verified" | "unverified" | "review" },
+  ): Promise<PageOf<AdminMemberRow>>;
+  salaries(page: Page): Promise<
+    PageOf<{
+      id: string;
+      memberId: string;
+      memberName: string;
+      amountKobo: bigint;
+      receivedAt: Date;
+      split: {
+        status: "pending" | "successful" | "partially_completed" | "failed";
+        allocatedKobo: bigint;
+      } | null;
+    }>
+  >;
+  auditLog(page: Page): Promise<PageOf<AuditRow & { memberName: string }>>;
+  recordAudit(entry: NewAudit): Promise<void>;
 };
 
 export type WalletWithBalance = Wallet & { balanceKobo: bigint; receivedKobo: bigint; movedBackKobo: bigint };

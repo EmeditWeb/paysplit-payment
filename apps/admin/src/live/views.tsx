@@ -1,110 +1,157 @@
 "use client";
 
-import { useUser } from "@clerk/nextjs";
+import { useAuth, useUser } from "@clerk/nextjs";
 import { isClerkAPIResponseError } from "@clerk/nextjs/errors";
-import { Toast } from "@paysplit/ui";
+import type {
+  AdminMember,
+  AdminMemberDetail,
+  AdminSalary,
+  AdminSummary,
+  AuditEntry,
+} from "@paysplit/contracts";
+import { Button, type CursorPage, Toast } from "@paysplit/ui";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  AdminOverview,
+  AdminAuditLog,
+  AdminSalaries,
   AdminSettings,
   AdminUserDetail,
   AdminUsers,
+  canBePaid,
   type DetailTab,
   type Status,
-  type Summary,
   type UserFilter,
 } from "@/screens/admin";
-import type { Employee } from "@/screens/types";
+import { call } from "./api";
+import { KycReview } from "./kyc-review";
+import { TestPayIn } from "./test-pay-in";
 
-const empty = { data: [], nextCursor: null };
-
-export function LiveOverview(props: {
-  greeting: string;
-  name: string;
-  createdAt: string;
-  summary: Summary;
-  members: Employee[];
-}) {
-  const { members, ...rest } = props;
-  return (
-    <AdminOverview
-      {...rest}
-      users={{ data: members.slice(0, 10), nextCursor: null }}
-      activity={empty}
-      status="default"
-      onRetry={() => undefined}
-    />
-  );
+/** Adds later pages under the first one, which came with the page. A new first page starts over. */
+function useMore<T>(first: CursorPage<T>, path: string) {
+  const { getToken } = useAuth();
+  const [more, setMore] = useState<{ first: CursorPage<T>; rows: CursorPage<T> } | null>(null);
+  const [loadingMore, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const rows = more?.first === first ? more.rows : first;
+  async function onLoadMore() {
+    if (!rows.nextCursor) return;
+    setLoading(true);
+    setError("");
+    try {
+      const next = await call<CursorPage<T>>(
+        await getToken(),
+        `/v1/admin/${path}${path.includes("?") ? "&" : "?"}cursor=${rows.nextCursor}`,
+      );
+      setMore({ first, rows: { data: [...rows.data, ...next.data], nextCursor: next.nextCursor } });
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }
+  const notice = error ? (
+    <div className="fixed right-4 bottom-4 z-40">
+      <Toast tone="danger" title={error} onDismiss={() => setError("")} />
+    </div>
+  ) : null;
+  return { rows, loadingMore, onLoadMore: () => void onLoadMore(), notice };
 }
 
 export function LiveUsers({
   members,
   summary,
   canPay,
+  filter,
+  search,
 }: {
-  members: Employee[];
-  summary: Summary;
+  members: CursorPage<AdminMember>;
+  summary: AdminSummary;
   canPay: boolean;
+  filter: UserFilter;
+  search: string;
 }) {
-  const [filter, setFilter] = useState<UserFilter>("all");
-  const [query, setQuery] = useState("");
-  const [id, setId] = useState<string | null>(null);
-  const [notice, setNotice] = useState("");
-  const rows = members.filter(
-    (user) =>
-      (filter === "all" ||
-        (filter === "verified" ? user.verification === "verified" : user.verification !== "verified")) &&
-      `${user.name} ${user.email}`.toLowerCase().includes(query.trim().toLowerCase()),
-  );
+  const router = useRouter();
+  const [query, setQuery] = useState(search);
+  const [paying, setPaying] = useState<AdminMember | null>(null);
+  const address = (status: UserFilter, text: string) =>
+    new URLSearchParams({ ...(status === "all" ? {} : { status }), ...(text ? { search: text } : {}) });
+  const { notice, ...list } = useMore(members, `members?${address(filter, search)}`);
+  const term = query.trim();
+  // The search is in the address, so a list can be shared and Back works. Waits for a pause in typing.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only typing starts a search
+  useEffect(() => {
+    if (term === search) return;
+    const timer = setTimeout(() => router.replace(`/users?${address(filter, term)}`, { scroll: false }), 300);
+    return () => clearTimeout(timer);
+  }, [term]);
   return (
     <>
       <AdminUsers
-        users={{ data: rows, nextCursor: null }}
+        {...list}
+        users={list.rows}
         summary={summary}
-        selected={members.find((user) => user.id === id) ?? null}
-        onSelect={setId}
         filter={filter}
         query={query}
-        onFilter={setFilter}
+        onFilter={(next) => router.replace(`/users?${address(next, term)}`, { scroll: false })}
         onQuery={setQuery}
-        status="default"
-        onRetry={() => undefined}
-        onLoadMore={() => undefined}
-        submitting={false}
-        onPay={() => {
-          setId(null);
-          // Test pay-ins need the salary account provider; the role check is already real.
-          setNotice(
-            canPay
-              ? "Test pay-ins go live once salary accounts are issued."
-              : "Only admins can send test pay-ins.",
-          );
-        }}
-      />
-      {notice ? (
-        <div className="fixed right-4 bottom-4 z-40">
-          <Toast tone="info" title={notice} onDismiss={() => setNotice("")} />
-        </div>
-      ) : null}
+        onPay={canPay ? setPaying : undefined}
+      >
+        <TestPayIn member={paying} onClose={() => setPaying(null)} />
+      </AdminUsers>
+      {notice}
     </>
   );
 }
 
-export function LiveUserDetail({ user, initial }: { user: Employee; initial: DetailTab }) {
+export function LiveUserDetail({
+  detail,
+  initial,
+  canPay,
+  canReview,
+}: {
+  detail: AdminMemberDetail;
+  initial: DetailTab;
+  canPay: boolean;
+  canReview: boolean;
+}) {
   const [tab, setTab] = useState(initial);
+  const [paying, setPaying] = useState(false);
+  const { member, kyc } = detail;
   return (
     <AdminUserDetail
-      user={user}
+      detail={detail}
       tab={tab}
       onTab={setTab}
-      status="default"
-      onRetry={() => undefined}
-      activity={empty}
-      wallets={empty}
-      splitRules={empty}
-      beneficiaries={empty}
-    />
+      actions={
+        canPay && canBePaid(member) ? <Button onClick={() => setPaying(true)}>Send test salary</Button> : null
+      }
+    >
+      {member.kycStatus === "pending_review" && kyc ? (
+        <KycReview member={member} kyc={kyc} canReview={canReview} />
+      ) : null}
+      <TestPayIn member={paying ? member : null} onClose={() => setPaying(false)} />
+    </AdminUserDetail>
+  );
+}
+
+export function LiveSalaries({ first }: { first: CursorPage<AdminSalary> }) {
+  const { notice, ...list } = useMore(first, "salaries?limit=50");
+  return (
+    <>
+      <AdminSalaries {...list} />
+      {notice}
+    </>
+  );
+}
+
+export function LiveAuditLog({ first }: { first: CursorPage<AuditEntry> }) {
+  const { notice, ...list } = useMore(first, "audit-log?limit=50");
+  return (
+    <>
+      <AdminAuditLog {...list} />
+      {notice}
+    </>
   );
 }
 

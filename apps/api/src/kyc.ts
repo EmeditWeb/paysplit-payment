@@ -1,4 +1,4 @@
-import { AppError, type KycState } from "@paysplit/contracts";
+import { AppError, type KycDecision, type KycState, onboardingFrom } from "@paysplit/contracts";
 import type { KycCheck } from "@paysplit/db";
 import {
   canSubmitIdentity,
@@ -23,6 +23,12 @@ import { createSplit } from "./split.js";
 /** Lookups cost money and can be used to fish for valid numbers, so each member gets a few a day. */
 export const identityAttemptsPerDay = 5;
 
+/** Who the audit log says did it. */
+export const actor = (staff: ClerkMember) => ({
+  actorId: staff.id,
+  actorName: `${staff.firstName} ${staff.lastName}`.trim() || staff.email,
+});
+
 const conflict = (message: string) => new AppError("CONFLICT", { message });
 const idLabel = (m: KycMethod) => m.toUpperCase();
 
@@ -46,6 +52,9 @@ export function createKyc(
     // Every page asks for this first, so a new sign-up gets their record and account ID on their first visit.
     if (!row) await s.accounts.ensure(member);
     const status: KycStatus = row?.kycStatus ?? "not_started";
+    // Approved, but Clerk couldn't be told at the time: unlock the app now.
+    if (status === "approved" && onboardingFrom(member.publicMetadata) === "kyc")
+      await s.setOnboarding(member.id, "setup");
     const nextStep: KycState["nextStep"] = !row?.phoneNumber
       ? "profile"
       : status === "approved"
@@ -194,18 +203,69 @@ export function createKyc(
       if (err instanceof IdAlreadyApproved) throw conflict(err.message);
       throw err;
     }
-    if (decision.status === "approved") {
-      await s.setOnboarding(member.id, "setup");
-      // The member is verified whatever happens next; if the provider is down, the account is created on retry.
-      // The card is issued on first view if it fails here.
-      await Promise.all([
-        ensureSalaryAccount(member).catch((err: unknown) => opts.onAccountError?.(err)),
-        createSplit(s)
-          .card(member)
-          .catch((err: unknown) => opts.onAccountError?.(err)),
-      ]);
-    }
-    return state(member);
+    return decision.status === "approved" ? welcome(member) : state(member);
+  }
+
+  /**
+   * Unlocks the app for a member who was just approved, and makes their salary account and card. They are verified
+   * whatever happens here: each part is done again on a later visit if it fails now.
+   */
+  async function welcome(member: ClerkMember) {
+    const failed = (err: unknown) => opts.onAccountError?.(err);
+    await s.setOnboarding(member.id, "setup").catch(failed);
+    const unlocked = {
+      ...member,
+      publicMetadata: { ...(member.publicMetadata as object | null), onboarding: "setup" },
+    };
+    await Promise.all([
+      ensureSalaryAccount(unlocked).catch(failed),
+      createSplit(s).card(unlocked).catch(failed),
+    ]);
+    return state(unlocked);
+  }
+
+  /** A member of staff decides a check that needs a person. */
+  async function review(staff: ClerkMember, memberId: string, input: KycDecision) {
+    if (staff.id === memberId)
+      throw new AppError("FORBIDDEN", { message: "You can't review your own verification." });
+    const [member, { member: row, check }] = await Promise.all([
+      s.getMember(memberId),
+      s.kyc.state(memberId),
+    ]);
+    if (!member || !row || !check) throw new AppError("NOT_FOUND");
+    const decided = "This member isn't waiting for a review. Someone may have decided already.";
+    if (row.kycStatus !== "pending_review") throw conflict(decided);
+    const [status, action] = (
+      {
+        approve: ["approved", "kyc_approved"],
+        retry: ["action_required", "kyc_retry_asked"],
+        reject: ["rejected", "kyc_rejected"],
+      } as const
+    )[input.decision];
+    moveKyc(row.kycStatus, status);
+    const reason = input.decision === "approve" ? null : input.reason;
+    const saved = await s.kyc
+      .recordReview(
+        check.id,
+        memberId,
+        { status, reason },
+        { ...actor(staff), action, memberId, detail: reason },
+      )
+      .catch((err: unknown) => {
+        throw err instanceof IdAlreadyApproved ? conflict(err.message) : err;
+      });
+    if (!saved) throw conflict(decided);
+    if (status !== "approved") return;
+    await welcome(member);
+    // The decision is saved, so failing to announce it must not look like it failed.
+    await s.money
+      .notify(memberId, {
+        kind: "account",
+        title: "Identity verified",
+        body: "Your review is done. You can set up how your salary is split.",
+      })
+      .then(() => s.realtime.publish(memberId))
+      .catch((err: unknown) => opts.onAccountError?.(err));
   }
 
   /** Creates the salary account once a member is approved. Safe to call again: returns the existing one. */
@@ -227,5 +287,5 @@ export function createKyc(
     return state(member);
   }
 
-  return { state, saveProfile, submitIdentity, startLiveness, submitLiveness, ensureSalaryAccount };
+  return { state, saveProfile, submitIdentity, startLiveness, submitLiveness, ensureSalaryAccount, review };
 }

@@ -1,0 +1,159 @@
+import { type AuditRow, auditLog, type Db, sql } from "@paysplit/db";
+import type { AdminMemberRow, AdminStore, PageAfter } from "./services.js";
+
+type At = { id: string; at: string };
+/** Asks for one row more than the page holds, which says whether there is another page. */
+function page<Row extends At, T>(rows: Row[], limit: number, view: (row: Row) => T) {
+  const shown = rows.slice(0, limit);
+  const last = shown.at(-1);
+  return { rows: shown.map(view), next: rows.length > limit && last ? { at: last.at, id: last.id } : null };
+}
+const before = (after: PageAfter | null, at: ReturnType<typeof sql>, id: ReturnType<typeof sql>) =>
+  after ? sql`(${at}, ${id}::text) < (${after.at}::timestamptz, ${after.id})` : sql`true`;
+const fullName = sql`trim(m.first_name || ' ' || m.last_name)`;
+
+export function createAdminStore(db: Db): AdminStore {
+  return {
+    async summary() {
+      const { rows } = await db.execute<{
+        total: number;
+        verified: number;
+        review: number;
+        kobo: string;
+      }>(sql`
+        select count(*)::int as total,
+          count(*) filter (where kyc_status = 'approved')::int as verified,
+          count(*) filter (where kyc_status = 'pending_review')::int as review,
+          (select coalesce(sum(amount_kobo), 0)::text from salary_payments) as kobo
+        from members`);
+      const r = rows[0];
+      return {
+        total: r?.total ?? 0,
+        verified: r?.verified ?? 0,
+        inReview: r?.review ?? 0,
+        receivedKobo: BigInt(r?.kobo ?? 0),
+      };
+    },
+
+    async members({ limit, after, id, search, status }) {
+      const { rows } = await db.execute<
+        At & {
+          account_id: string;
+          username: string | null;
+          first_name: string;
+          last_name: string;
+          email: string;
+          country: string | null;
+          kyc_status: AdminMemberRow["kycStatus"];
+          payday: number | null;
+          expected: string | null;
+          received: string;
+          avatar: string | null;
+          bank_name: string | null;
+          last_four: string | null;
+          created_at: string | Date;
+        }
+      >(sql`
+        select m.id, m.account_id, m.username, m.first_name, m.last_name, m.email, m.country, m.kyc_status, m.payday,
+          m.expected_salary_kobo::text as expected, m.created_at, m.created_at::text as at,
+          (select coalesce(sum(p.amount_kobo), 0)::text from salary_payments p where p.member_id = m.id) as received,
+          (select f.url from files f where f.owner_id = m.id and f.purpose = 'avatar') as avatar,
+          a.bank_name, right(a.account_number, 4) as last_four
+        from members m left join salary_accounts a on a.member_id = m.id
+        where ${before(after, sql`m.created_at`, sql`m.id`)}
+          and ${id ? sql`m.id = ${id}` : sql`true`}
+          and ${
+            search
+              ? sql`strpos(lower(concat_ws(' ', m.first_name, m.last_name, m.email, m.username, m.account_id)), lower(${search})) > 0`
+              : sql`true`
+          }
+          and ${
+            status === "verified"
+              ? sql`m.kyc_status = 'approved'`
+              : status === "review"
+                ? sql`m.kyc_status = 'pending_review'`
+                : status === "unverified"
+                  ? sql`m.kyc_status <> 'approved'`
+                  : sql`true`
+          }
+        order by m.created_at desc, m.id::text desc limit ${limit + 1}`);
+      return page(rows, limit, (r) => ({
+        id: r.id,
+        accountId: r.account_id,
+        username: r.username,
+        firstName: r.first_name,
+        lastName: r.last_name,
+        email: r.email,
+        country: r.country,
+        kycStatus: r.kyc_status,
+        payday: r.payday,
+        expectedSalaryKobo: r.expected === null ? null : BigInt(r.expected),
+        receivedKobo: BigInt(r.received),
+        avatarUrl: r.avatar,
+        bankName: r.bank_name,
+        lastFour: r.last_four,
+        createdAt: new Date(r.created_at),
+      }));
+    },
+
+    async salaries({ limit, after }) {
+      const { rows } = await db.execute<
+        At & {
+          member_id: string;
+          name: string;
+          kobo: string;
+          received_at: string | Date;
+          status: "pending" | "successful" | "partially_completed" | "failed" | null;
+          allocated: string | null;
+        }
+      >(sql`
+        select p.id, p.member_id, ${fullName} as name, p.amount_kobo::text as kobo, p.received_at,
+          p.created_at::text as at, r.status, r.allocated_kobo::text as allocated
+        from salary_payments p join members m on m.id = p.member_id
+          left join split_runs r on r.salary_payment_id = p.id and r.kind = 'auto'
+        where ${before(after, sql`p.created_at`, sql`p.id`)}
+        order by p.created_at desc, p.id::text desc limit ${limit + 1}`);
+      return page(rows, limit, (r) => ({
+        id: r.id,
+        memberId: r.member_id,
+        memberName: r.name,
+        amountKobo: BigInt(r.kobo),
+        receivedAt: new Date(r.received_at),
+        split: r.status && { status: r.status, allocatedKobo: BigInt(r.allocated ?? 0) },
+      }));
+    },
+
+    async auditLog({ limit, after }) {
+      const { rows } = await db.execute<
+        At & {
+          actor_id: string;
+          actor_name: string;
+          action: AuditRow["action"];
+          member_id: string;
+          name: string;
+          detail: string | null;
+          created_at: string | Date;
+        }
+      >(sql`
+        select l.id, l.actor_id, l.actor_name, l.action, l.member_id, ${fullName} as name, l.detail, l.created_at,
+          l.created_at::text as at
+        from audit_log l join members m on m.id = l.member_id
+        where ${before(after, sql`l.created_at`, sql`l.id`)}
+        order by l.created_at desc, l.id::text desc limit ${limit + 1}`);
+      return page(rows, limit, (r) => ({
+        id: r.id,
+        actorId: r.actor_id,
+        actorName: r.actor_name,
+        action: r.action,
+        memberId: r.member_id,
+        memberName: r.name,
+        detail: r.detail,
+        createdAt: new Date(r.created_at),
+      }));
+    },
+
+    async recordAudit(entry) {
+      await db.insert(auditLog).values(entry);
+    },
+  };
+}

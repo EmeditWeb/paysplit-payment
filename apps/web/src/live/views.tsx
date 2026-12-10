@@ -34,8 +34,8 @@ export function LiveDashboard({
   testSalary,
 }: {
   data: DashboardData;
-  /** Test mode only: what to suggest as the amount. */
-  testSalary?: Money | undefined;
+  /** Test mode only. */
+  testSalary?: boolean;
 }) {
   const { signOut } = useClerk();
   const { getToken } = useAuth();
@@ -56,7 +56,7 @@ export function LiveDashboard({
     <>
       <DashboardScreen
         data={data}
-        accountAction={testSalary ? <TestSalary suggested={testSalary} /> : null}
+        accountAction={testSalary ? <TestSalary /> : null}
         onReadNotification={(id) => saveRead((token) => moneyApi.readNotification(token, id))}
         onReadAllNotifications={(upTo) => saveRead((token) => moneyApi.readNotifications(token, upTo))}
         onExport={exportStatement}
