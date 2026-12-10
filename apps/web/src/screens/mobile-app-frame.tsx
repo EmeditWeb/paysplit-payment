@@ -21,6 +21,7 @@ export type MobileFrameOptions = {
   actions?: ReactNode;
   home?: { name: string; date: string };
   toolbar?: ReactNode;
+  leadingAction?: ReactNode;
 };
 
 export function MobileBack({ back }: { back: string | (() => void) }) {
@@ -134,7 +135,7 @@ export function MobileAppHeader({
   return (
     <header className="border-b border-border bg-surface px-4 py-1.5 md:hidden">
       <div className="grid min-h-11 grid-cols-[1fr_auto_1fr] items-center gap-2">
-        <span />
+        <div className="justify-self-start">{mobile?.leadingAction}</div>
         <h1 className="min-w-0 text-center text-lg leading-tight font-semibold">{heading}</h1>
         {headerTools ? <div className="justify-self-end">{tools}</div> : null}
         {headerTools ? null : (

@@ -1,7 +1,7 @@
 export { Avatar } from "./avatar";
 export { Brand } from "./brand";
 export { Button, type ButtonProps, buttonClass } from "./button";
-export { Card, MetricCard, type MetricCardProps, NotificationCard } from "./cards";
+export { Card, MetricCard, type MetricCardProps, NotificationCard, WalletSymbol } from "./cards";
 export {
   EmptyState,
   type EmptyStateProps,

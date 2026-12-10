@@ -58,3 +58,54 @@
     display: none;
   }
 }
+
+
+@media (min-width: 48rem) {
+  .grid {
+    max-inline-size: none;
+  }
+
+  .desktopProgress {
+    min-block-size: 100%;
+    align-content: start;
+    background: linear-gradient(var(--color-primary-50), var(--color-surface));
+    padding-block-start: 2rem;
+  }
+
+  .desktopProgress > div:first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .desktopProgress section {
+    border: 0;
+    background: transparent;
+  }
+
+  .desktopProgress ol {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .desktopProgress li {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .desktopProgress li > [aria-hidden="true"]:not(:first-child) {
+    display: none;
+  }
+
+  .fields form {
+    gap: 1rem;
+  }
+
+  .fields button[type="submit"] {
+    margin-block-start: clamp(1rem, 5vw, 4rem);
+  }
+}

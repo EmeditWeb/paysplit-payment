@@ -6,14 +6,15 @@ import {
   Button,
   type CursorPage,
   EmptyState,
-  formatMoney,
   MetricCard,
   Modal,
   type Money,
+  WalletSymbol,
 } from "@paysplit/ui";
 import Image from "next/image";
+import Link from "next/link";
 import { type ReactNode, useState } from "react";
-import { CashFlow, SalaryPartition } from "./dashboard-financials";
+import { CashFlow, dashboardMoney, SalaryPartition } from "./dashboard-financials";
 import { DashboardNotifications } from "./dashboard-notifications";
 import type { Account, CashPeriod, Transaction, Wallet } from "./fixtures";
 import { Ledger } from "./ledger";
@@ -92,10 +93,18 @@ export function DashboardScreen({
       hero={<PaySplitCardArtwork placement="dashboard" cardholderName={data.name} />}
       actions={
         <>
-          <ActionLink outline href="/analytics">
+          <Link
+            href="/analytics"
+            className="min-h-11 content-center rounded-lg px-3 text-sm text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-primary-400"
+          >
             Analytics
-          </ActionLink>
-          <Button variant="outline" onClick={onExport} {...gate}>
+          </Link>
+          <Button
+            variant="outline"
+            className="border-white/30 bg-transparent text-white hover:bg-white/10"
+            onClick={onExport}
+            {...gate}
+          >
             Export
           </Button>
           <ActionLink gated href="/destinations?action=wallet">
@@ -127,7 +136,7 @@ export function DashboardScreen({
                   className="mr-1 size-2 shrink-0 rotate-45 border-t border-r text-primary-600"
                 />
               </button>
-              <div className="hidden flex-wrap items-center justify-between gap-4 rounded-[20px] border border-primary-100 bg-primary-50 p-5 md:flex">
+              <div className="hidden min-h-[132px] flex-wrap items-center justify-between gap-4 rounded-[20px] border border-primary-100 bg-linear-to-r from-surface to-primary-50 px-7 py-4 md:flex">
                 <div className="flex items-center gap-4">
                   <Image src="/screens/kyc.png" width={56} height={56} alt="" unoptimized />
                   <div>
@@ -137,13 +146,13 @@ export function DashboardScreen({
                     </p>
                   </div>
                 </div>
-                <Button onClick={() => setModal("onboarding")}>Complete your account setup</Button>
+                <Button onClick={() => setModal("onboarding")}>Complete Onboarding</Button>
               </div>
             </>
           ) : null}
           <DashboardMetrics data={data} onProfile={() => setModal("profile")} />
-          <div className="grid gap-4 max-md:order-3 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)]">
-            <div className="max-md:order-2">
+          <div className="grid gap-4 max-md:order-3 md:mt-4 lg:grid-cols-[minmax(0,2.22fr)_minmax(0,1fr)] lg:gap-y-8">
+            <div className="max-md:order-2 md:grid">
               <CashFlow
                 periods={data.cashFlow}
                 balance={data.balance}
@@ -155,28 +164,74 @@ export function DashboardScreen({
                 </ActionLink>
               </div>
             </div>
-            <div className="max-md:order-1">
+            <div className="max-md:order-1 md:grid">
               <SalaryPartition parts={data.parts} remaining={data.remaining} planned={data.partsPlanned} />
             </div>
             <div className="max-md:order-3">
-              <Ledger transactions={data.transactions} title="Recent Activity & Splits" />
+              <Ledger
+                transactions={{ data: data.transactions.data.slice(0, 3), nextCursor: null }}
+                title="Recent Activity & Splits"
+              />
               <div className="mt-2">
                 <ActionLink outline href="/transactions">
                   View Full Ledger
                 </ActionLink>
               </div>
             </div>
-            <Panel title="Wallets" className="max-md:order-4">
+            <Panel
+              title="Wallets"
+              className="max-md:order-4"
+              actions={
+                data.wallets.data.length ? (
+                  <Link
+                    href="/destinations"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded text-primary-700 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-primary-600"
+                    aria-label="View all wallets"
+                  >
+                    <span aria-hidden="true" className="size-2 rotate-45 border-t border-r" />
+                  </Link>
+                ) : null
+              }
+            >
               {data.wallets.data.length ? (
-                <Details
-                  items={data.wallets.data.map((wallet) => ({
-                    label: wallet.name,
-                    value: formatMoney(wallet.balance),
-                  }))}
-                />
+                <>
+                  <ul className="grid gap-2">
+                    {data.wallets.data.map((wallet) => (
+                      <li key={wallet.id}>
+                        <Link
+                          href={`/destinations/wallets/${wallet.id}`}
+                          className={`flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 hover:brightness-95 focus-visible:outline-2 focus-visible:outline-primary-600 ${wallet.tone === "purple" ? "bg-violet-50" : wallet.tone === "green" ? "bg-success-bg" : "bg-primary-50"}`}
+                        >
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span
+                              aria-hidden="true"
+                              className={`grid size-8 shrink-0 place-items-center rounded-md text-white ${wallet.tone === "purple" ? "bg-violet-600" : wallet.tone === "green" ? "bg-success" : "bg-primary-600"}`}
+                            >
+                              <WalletSymbol category={wallet.category} />
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block text-sm font-medium [overflow-wrap:anywhere]">
+                                {wallet.name}
+                              </span>
+                              <span className="block text-xs text-field-hint">{wallet.category}</span>
+                            </span>
+                          </span>
+                          <span className="text-sm font-semibold tabular-nums">
+                            {dashboardMoney(wallet.balance)}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-2 flex justify-end">
+                    <ActionLink gated outline href="/destinations?action=wallet">
+                      Create Wallet
+                    </ActionLink>
+                  </div>
+                </>
               ) : (
                 <EmptyState
-                  title="No wallet yet"
+                  title="No wallet created"
                   action={
                     <ActionLink gated href="/destinations?action=wallet">
                       Create Wallet
@@ -190,11 +245,13 @@ export function DashboardScreen({
         <Modal
           open={modal === "profile"}
           onClose={() => setModal(null)}
-          title={data.salaryAccount.name}
+          title={data.salaryAccount.name || member.name}
+          desktopPlacement="top-right"
+          className="paysplit-dashboard-profile-sheet"
           mobilePage
           mobileTitle="Account Details"
           width={400}
-          icon={<Avatar src={member.avatarUrl} name={member.name} size={64} />}
+          icon={<Avatar src={member.avatarUrl} name={member.name} size={44} />}
           actions={
             <>
               <Button variant="outline" onClick={() => setModal("signOut")}>
@@ -219,7 +276,8 @@ export function DashboardScreen({
         <Modal
           open={modal === "signOut"}
           onClose={() => setModal(null)}
-          title="Sign out?"
+          title="Sign out of PaySplit"
+          desktopPlacement="top-right"
           width={400}
           actions={
             <>
@@ -236,6 +294,8 @@ export function DashboardScreen({
           open={modal === "onboarding"}
           onClose={() => setModal(null)}
           title="Complete Account Setup"
+          desktopPlacement="top-right"
+          width={420}
           className="paysplit-mobile-account-setup"
           description="Verify your account and complete setup to activate salary splitting."
           actions={
@@ -257,7 +317,7 @@ export function DashboardScreen({
           <div className="hidden md:block">
             <Details
               items={[
-                { label: "Signup Account", value: "Complete" },
+                { label: "Signup Account", value: <span className="text-success">Complete</span> },
                 { label: "Complete KYC", value: data.onboarding === "kyc" ? "Verify identity" : "Complete" },
                 {
                   label: "Setup Checklist",
@@ -323,7 +383,7 @@ export function AnalyticsScreen({
             </p>
           </Panel>
         </div>
-        <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)]">
+        <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,2.22fr)_minmax(0,1fr)]">
           <CashFlow
             periods={data.cashFlow}
             balance={data.balance}

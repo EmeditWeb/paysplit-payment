@@ -1,9 +1,8 @@
 "use client";
 
-import { Button, Input, Modal } from "@paysplit/ui";
+import { Button, Modal } from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
 import { useCompletionSound } from "./completion-sound";
 import LandingScreen from "./landing";
 import { MobileSetupSteps } from "./mobile-setup-flow";
@@ -16,6 +15,7 @@ import {
   ScreenForm,
   type ScreenState,
 } from "./shared";
+import { VerificationCodeField } from "./verification-code-field";
 
 export type AuthFlow =
   | "sign-in"
@@ -112,37 +112,6 @@ const screens: Record<
   },
 };
 
-function AuthCodeField({ error }: { error: string | undefined }) {
-  const [code, setCode] = useState("");
-  return (
-    <div className="paysplit-auth-code relative">
-      <div aria-hidden="true" className="grid grid-cols-6 gap-2 md:hidden">
-        {["first", "second", "third", "fourth", "fifth", "sixth"].map((position, index) => (
-          <span
-            key={position}
-            className={`grid h-14 min-w-0 place-items-center rounded-sm border bg-surface text-xl font-semibold ${error ? "border-danger" : "border-field-border"}`}
-          >
-            {code[index]}
-          </span>
-        ))}
-      </div>
-      <Input
-        name="code"
-        label="Verification code"
-        required
-        autoComplete="one-time-code"
-        inputMode="numeric"
-        pattern="[0-9]{6}"
-        maxLength={6}
-        value={code}
-        placeholder="000000"
-        onChange={(event) => setCode(event.currentTarget.value.replace(/\D/g, ""))}
-        {...(error ? { error } : {})}
-      />
-    </div>
-  );
-}
-
 const mobileLabels: Partial<Record<AuthFlow, string>> = {
   "sign-in": "Login",
   "sign-up": "Sign Up",
@@ -177,6 +146,7 @@ export function AuthScreen({
       </div>
       <Modal
         open
+        className={flow === "welcome" ? "paysplit-confirmed-dialog" : "paysplit-desktop-auth-dialog"}
         mobilePage
         mobileIcon={flow === "welcome"}
         {...(flow === "verify-email" ? { mobileTitle: "Check Your Email" } : {})}
@@ -209,7 +179,7 @@ export function AuthScreen({
               alt=""
               width={48}
               height={48}
-              className={flow === "welcome" ? "hidden md:block" : ""}
+              className={flow === "welcome" ? "hidden" : ""}
               unoptimized
             />
             {flow === "welcome" ? (
@@ -219,7 +189,7 @@ export function AuthScreen({
                 width={118}
                 height={118}
                 loading="eager"
-                className="md:hidden"
+                className="md:relative md:z-10 md:size-36"
                 unoptimized
               />
             ) : null}
@@ -252,7 +222,7 @@ export function AuthScreen({
                   <p className="text-sm text-gray-700">Income, wallets and rules</p>
                 </div>
               </div>
-              <div className="paysplit-auth-completion-actions flex flex-wrap justify-end gap-2">
+              <div className="paysplit-auth-completion-actions flex flex-wrap justify-end gap-2 md:grid md:grid-cols-2 md:border-t md:border-border md:pt-5">
                 <ActionLink outline href="/dashboard">
                   Go to Dashboard
                 </ActionLink>
@@ -270,7 +240,7 @@ export function AuthScreen({
                 label={screen.label}
                 mobileLabel={mobileLabels[flow]}
                 renderField={(field) =>
-                  field.name === "code" ? <AuthCodeField error={errors?.code} /> : null
+                  field.name === "code" ? <VerificationCodeField error={errors?.code} /> : null
                 }
               >
                 {flow === "sign-in" ? (
@@ -282,7 +252,7 @@ export function AuthScreen({
                   </Link>
                 ) : null}
                 {flow === "verify-email" ? (
-                  <div className="text-center md:order-last">
+                  <div className="text-center">
                     <Button variant="text" className="min-h-11" onClick={onResend}>
                       Didn’t get a code? Click to resend.
                     </Button>
@@ -306,7 +276,7 @@ export function AuthScreen({
                 </nav>
               ) : null}
               {flow === "sign-in" || flow === "sign-up" ? (
-                <p className="mt-5 hidden border-t border-border pt-3 text-center text-sm text-gray-700 md:block">
+                <p className="mt-3 hidden border-t border-border pt-2 text-center text-sm text-gray-700 md:block">
                   {flow === "sign-in" ? "Don’t have an account?" : "Already have an account?"}{" "}
                   <Link
                     className={`inline-flex min-h-12 items-center font-medium text-primary-700 ${focus}`}

@@ -1,9 +1,9 @@
 "use client";
 
 import { Avatar, Button, Checkbox, type CursorPage, formatMoney, Modal, StatusBadge } from "@paysplit/ui";
+import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { WalletCards } from "./destinations";
 import type { Account, Wallet } from "./fixtures";
 import {
   MobileAccountDetails,
@@ -12,7 +12,6 @@ import {
   MobileProfileDetails,
 } from "./mobile-profile-panels";
 import { MobileSettingsMenu } from "./mobile-settings-menu";
-import { PaySplitCardArtwork } from "./paysplit-card-art";
 import { useProfileIdentity } from "./profile-identity";
 import { ProfilePhotoButton } from "./profile-photo-button";
 import {
@@ -24,7 +23,6 @@ import {
   ScreenContent,
   ScreenForm,
   type ScreenState,
-  Tabs,
   useMember,
   WebFrame,
 } from "./shared";
@@ -186,12 +184,20 @@ export function SettingsScreen({
     <div className="paysplit-profile-screen">
       <WebFrame
         title="Profile & Settings"
-        hero={<PaySplitCardArtwork placement="dashboard" cardholderName={firstName || member.name} />}
         mobile={{
           title: mobileDetails ? mobileTitles[tab] : "Profile",
           ...(mobileDetails ? { back: () => setMobileDetails(false) } : {}),
           hideNavigation: true,
           actions: mobileDetails ? null : <ThemeToggle />,
+          leadingAction: mobileDetails ? null : (
+            <Link
+              href="/dashboard"
+              aria-label="Back to Home"
+              className="grid size-11 place-items-center rounded-full border border-border bg-surface focus-visible:outline-2 focus-visible:outline-primary-600"
+            >
+              <Image src="/foundations/home-active.svg" alt="" width={20} height={20} unoptimized />
+            </Link>
+          ),
         }}
       >
         <ScreenContent {...state}>
@@ -225,7 +231,7 @@ export function SettingsScreen({
           <div
             className={`${mobileDetails ? "grid" : "hidden md:grid"} gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]`}
           >
-            <div className="hidden content-start gap-4 md:grid">
+            <aside className="hidden content-start gap-4 md:grid">
               <Panel title="Profile">
                 <div className="flex flex-wrap items-center gap-4">
                   <Avatar src={member.avatarUrl} name={`${firstName} ${lastName}`} size={72} />
@@ -253,6 +259,54 @@ export function SettingsScreen({
                   Account Details
                 </Button>
               </Panel>
+              <Panel title="Account Details">
+                <div className="grid gap-3 rounded-xl bg-gray-50 p-4">
+                  <div className="min-w-0">
+                    <p className="text-xs text-field-hint">Account Number</p>
+                    <p className="mt-1 text-2xl font-semibold tabular-nums [overflow-wrap:anywhere]">
+                      {salaryAccount.status === "active" && salaryAccount.accountNumber
+                        ? salaryAccount.accountNumber
+                        : "Pending"}
+                    </p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs text-field-hint">Account Name</p>
+                    <p className="mt-1 text-sm [overflow-wrap:anywhere]">
+                      {salaryAccount.name || "Unavailable"}
+                    </p>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs text-field-hint">Bank Name</p>
+                    <p className="mt-1 text-sm [overflow-wrap:anywhere]">
+                      {salaryAccount.bankName || "Unavailable"}
+                    </p>
+                  </div>
+                </div>
+              </Panel>
+              {wallets.data.length ? (
+                <Panel title="Wallets">
+                  <ul className="grid gap-2">
+                    {wallets.data.map((wallet) => (
+                      <li key={wallet.id}>
+                        <Link
+                          href={`/destinations/wallets/${wallet.id}`}
+                          className={`flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-1.5 hover:brightness-95 ${wallet.tone === "purple" ? "bg-violet-600/10" : wallet.tone === "green" ? "bg-success-bg" : "bg-primary-50"}`}
+                        >
+                          <span className="min-w-0">
+                            <span className="block text-sm font-medium [overflow-wrap:anywhere]">
+                              {wallet.name}
+                            </span>
+                            <span className="block text-xs text-field-hint">{wallet.category}</span>
+                          </span>
+                          <span className="text-sm font-semibold tabular-nums">
+                            {formatMoney(wallet.balance)}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </Panel>
+              ) : null}
               <Panel title="Here to help">
                 <p className="text-sm text-gray-700">
                   Find help with verification, salary splits, and transactions.
@@ -264,12 +318,125 @@ export function SettingsScreen({
                   Contact support →
                 </Link>
               </Panel>
-            </div>
+            </aside>
             <div className="grid content-start gap-4">
-              <div className="hidden md:block">
-                <Tabs items={tabs} value={tab} onChange={onTabChange} label="Settings sections" />
+              <div className="hidden content-start gap-4 md:grid">
+                <Panel
+                  title="Personal details"
+                  actions={
+                    tab === "profile" ? null : (
+                      <Button size="sm" variant="outline" onClick={() => onTabChange("profile")}>
+                        Edit profile
+                      </Button>
+                    )
+                  }
+                >
+                  {tab === "profile" ? (
+                    <ScreenForm {...form} twoColumns fields={profileFields} label="Save changes" />
+                  ) : (
+                    <Details
+                      items={profileFields.map(({ label, initial }) => ({
+                        label,
+                        value: initial || "Unavailable",
+                      }))}
+                    />
+                  )}
+                </Panel>
+                <Panel
+                  title="Salary Income Source"
+                  actions={
+                    tab === "salary" ? null : (
+                      <Button size="sm" variant="outline" onClick={() => onTabChange("salary")}>
+                        Edit income source
+                      </Button>
+                    )
+                  }
+                >
+                  {tab === "salary" ? (
+                    <ScreenForm {...form} twoColumns fields={salaryFields} label="Save salary details" />
+                  ) : (
+                    <Details
+                      items={[
+                        { label: "Employer", value: employerName || "Not set" },
+                        {
+                          label: "Monthly Salary Amount",
+                          value: monthlySalary.amountMinor ? formatMoney(monthlySalary) : "Not set",
+                        },
+                        { label: "Expected Payday", value: payday ?? "Not set" },
+                      ]}
+                    />
+                  )}
+                </Panel>
+                <Panel title="Notifications">
+                  <div className="grid gap-2">
+                    {[
+                      { key: "salary", label: "Salary and split updates" },
+                      { key: "security", label: "Security alerts" },
+                      { key: "email", label: "Email notifications" },
+                    ].map(({ key, label }) => (
+                      <Checkbox
+                        key={key}
+                        label={label}
+                        checked={preferences[key] ?? false}
+                        onChange={(event) => onPreferenceChange(key, event.currentTarget.checked)}
+                      />
+                    ))}
+                  </div>
+                </Panel>
+                <Panel
+                  title="Security"
+                  actions={
+                    tab === "security" ? null : (
+                      <Button size="sm" variant="outline" onClick={() => onTabChange("security")}>
+                        Change password
+                      </Button>
+                    )
+                  }
+                >
+                  {tab === "security" ? (
+                    <ScreenForm {...form} fields={security} label="Update password" />
+                  ) : (
+                    <p className="text-sm text-field-hint">Password</p>
+                  )}
+                </Panel>
+                <Panel
+                  title="Device Management"
+                  actions={
+                    tab === "devices" ? null : (
+                      <Button size="sm" variant="outline" onClick={() => onTabChange("devices")}>
+                        View devices
+                      </Button>
+                    )
+                  }
+                >
+                  {tab === "devices" ? (
+                    <ul className="divide-y divide-border">
+                      {devices.data.map((device) => (
+                        <li
+                          key={device.id}
+                          className="flex flex-wrap items-center justify-between gap-2 py-3"
+                        >
+                          <div>
+                            <p className="font-medium">
+                              {device.name}{" "}
+                              {device.current ? <StatusBadge tone="info">Current device</StatusBadge> : null}
+                            </p>
+                            <p className="text-sm text-field-hint">
+                              {device.location} · {formatDate(device.createdAt)}
+                            </p>
+                          </div>
+                          {!device.current ? (
+                            <Button variant="outline" onClick={() => onRevoke(device.id)}>
+                              Revoke access
+                            </Button>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </Panel>
               </div>
-              <div key={tab} className="paysplit-swap min-w-0">
+              <div key={tab} className="paysplit-swap min-w-0 md:hidden">
                 {tab === "profile" && (
                   <MobileProfileDetails
                     {...form}
@@ -303,75 +470,12 @@ export function SettingsScreen({
                     onLogoutAll={() => openAction("logout-all")}
                   />
                 )}
-                <Panel
-                  title={tabs.find((item) => item.key === tab)?.label ?? "Settings"}
-                  className={
-                    tab === "salary"
-                      ? "max-md:border-transparent max-md:bg-transparent max-md:p-0"
-                      : "hidden md:block"
-                  }
-                >
-                  {tab === "profile" ? (
-                    <ScreenForm {...form} fields={profileFields} label="Save changes" />
-                  ) : null}
-                  {tab === "salary" ? (
-                    <ScreenForm {...form} fields={salaryFields} label="Save salary details" />
-                  ) : null}
-                  {tab === "security" ? (
-                    <ScreenForm {...form} fields={security} label="Update password" />
-                  ) : null}
-                  {tab === "notifications" ? (
-                    <div className="grid gap-2">
-                      {[
-                        { key: "salary", label: "Salary and split updates" },
-                        { key: "security", label: "Security alerts" },
-                        { key: "email", label: "Email notifications" },
-                      ].map(({ key, label }) => (
-                        <Checkbox
-                          key={key}
-                          label={label}
-                          checked={preferences[key] ?? false}
-                          onChange={(event) => onPreferenceChange(key, event.currentTarget.checked)}
-                        />
-                      ))}
-                    </div>
-                  ) : null}
-                  {tab === "devices" ? (
-                    <ul className="divide-y divide-border">
-                      {devices.data.map((device) => (
-                        <li
-                          key={device.id}
-                          className="flex flex-wrap items-center justify-between gap-2 py-3"
-                        >
-                          <div>
-                            <p className="font-medium">
-                              {device.name}{" "}
-                              {device.current ? <StatusBadge tone="info">Current device</StatusBadge> : null}
-                            </p>
-                            <p className="text-sm text-gray-700">
-                              {device.location} · {formatDate(device.createdAt)}
-                            </p>
-                          </div>
-                          {!device.current ? (
-                            <Button variant="outline" onClick={() => onRevoke(device.id)}>
-                              Revoke access
-                            </Button>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </Panel>
+                {tab === "salary" ? (
+                  <ScreenForm {...form} fields={salaryFields} label="Save salary details" />
+                ) : null}
               </div>
             </div>
           </div>
-          {wallets.data.length ? (
-            <div className="mt-4 hidden md:block">
-              <Panel title="Wallets">
-                <WalletCards wallets={wallets.data} />
-              </Panel>
-            </div>
-          ) : null}
           <Modal
             open={openAccount}
             onClose={() => onAccountChange(false)}

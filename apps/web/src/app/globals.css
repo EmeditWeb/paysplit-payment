@@ -529,3 +529,146 @@
     color: var(--color-field-label);
   }
 }
+
+
+@media (min-width: 48rem) {
+  .paysplit-desktop-wallet-progress {
+    appearance: none;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--color-gray-100);
+  }
+
+  .paysplit-desktop-wallet-progress::-webkit-progress-bar {
+    background: var(--color-gray-100);
+  }
+
+  .paysplit-desktop-wallet-progress::-webkit-progress-value {
+    border-radius: 999px;
+    background: repeating-linear-gradient(132deg, var(--color-charcoal) 0 4px, var(--color-gray-800) 4px 6px);
+  }
+
+  .paysplit-desktop-wallet-progress::-moz-progress-bar {
+    border-radius: 999px;
+    background: repeating-linear-gradient(132deg, var(--color-charcoal) 0 4px, var(--color-gray-800) 4px 6px);
+  }
+
+  .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading {
+    display: flex;
+    min-height: 5.625rem;
+    align-items: center;
+    gap: .75rem;
+    padding-right: 4rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading > div {
+    margin-bottom: 0;
+  }
+
+  .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading + div {
+    padding-top: 1rem;
+  }
+}
+
+
+@media (min-width: 48rem) {
+  :is(.paysplit-destination-sheet, .paysplit-rule-sheet) > .paysplit-dialog-heading {
+    padding-top: 2.75rem;
+  }
+
+  :is(.paysplit-destination-sheet, .paysplit-rule-sheet) form {
+    row-gap: .75rem;
+  }
+
+  :is(.paysplit-destination-sheet, .paysplit-rule-sheet) form :is(input, select):not([type="checkbox"], [type="hidden"]) {
+    min-height: 3rem;
+    height: 3rem;
+  }
+
+  .paysplit-destination-sheet form > div:has(> .paysplit-create-rule-link) > button {
+    flex: 1 1 10rem;
+  }
+
+  .paysplit-destination-sheet form > div:has(> .paysplit-create-rule-link) > button[type="submit"] {
+    order: -1;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-charcoal);
+  }
+
+  .paysplit-destination-sheet .paysplit-create-rule-link {
+    border-color: var(--color-primary-500);
+    background: var(--color-primary-500);
+    color: var(--color-on-primary);
+  }
+}
+
+
+@media (min-width: 48rem) {
+  .paysplit-receipt-sheet {
+    inset-block-start: 0;
+    inset-inline-end: 0;
+  }
+}
+
+
+.paysplit-cashflow-plot:has(input:focus-visible) [data-cashflow-marker] {
+  outline: 2px solid var(--color-primary-600);
+  outline-offset: 2px;
+}
+
+
+@media (min-width: 48rem) {
+  .paysplit-desktop-auth-dialog::backdrop {
+    backdrop-filter: blur(3px);
+  }
+
+  .paysplit-auth-code label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .paysplit-auth-code input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 3.75rem;
+    opacity: 0;
+  }
+
+  .paysplit-auth-code > div:nth-child(2) > div {
+    position: static;
+  }
+
+  .paysplit-auth-code:focus-within > div:first-child {
+    border-radius: var(--radius-sm);
+    outline: 2px solid var(--color-primary-600);
+    outline-offset: 3px;
+  }
+
+  .paysplit-confirmed-dialog > .paysplit-dialog-heading {
+    isolation: isolate;
+    padding-top: 2.5rem;
+  }
+
+  .paysplit-confirmed-dialog > .paysplit-dialog-heading::before {
+    position: absolute;
+    inset: 0 0 4rem;
+    z-index: -1;
+    opacity: .45;
+    background: url("/app-design/onboarding-rays.svg") center / cover no-repeat;
+    content: "";
+  }
+
+  .paysplit-identity-completion .paysplit-dialog-actions {
+    padding-block: 1rem;
+  }
+
+  .paysplit-setup-dialog > .paysplit-dialog-heading {
+    padding-block: 2.75rem 1rem;
+  }
+}

@@ -9,7 +9,7 @@ import type { Partition } from "./overview";
 import { focus } from "./shared";
 
 const colors = { blue: "var(--color-primary-500)", green: "var(--color-charcoal)" };
-const panel = "min-w-0 rounded-[18px] bg-surface p-3 md:p-5";
+const panel = "min-w-0 rounded-[18px] bg-surface p-3 md:border md:border-border md:p-5";
 const zero: Money = { amountMinor: 0, currency: "NGN" };
 
 export function dashboardMoney(value: Money) {
@@ -57,9 +57,9 @@ export function SalaryPartition({
           <span aria-hidden="true" className="mr-1 size-2 rotate-45 border-t border-r" />
         </Link>
       </div>
-      <div className="rounded-[20px] border border-border px-4 py-4 sm:px-5 sm:py-5">
-        <div className="relative mx-auto grid size-[min(12.5rem,100%)] aspect-square place-items-center">
-          <svg viewBox="0 0 200 200" className="absolute inset-0 size-full" aria-hidden="true">
+      <div className="rounded-[20px] border border-border px-4 py-4 sm:px-5 sm:py-5 md:border-0 md:px-0">
+        <div className="relative mx-auto grid size-[min(12.5rem,100%)] aspect-square place-items-center md:my-6 md:size-[min(14rem,100%)]">
+          <svg viewBox="0 0 200 200" className="absolute inset-0 size-full md:hidden" aria-hidden="true">
             <g fill="none" strokeWidth="10.8" strokeLinecap="round">
               <path d="M47.9 175.7 A88.6 88.6 0 0 1 90.8 15.9" stroke={colors.blue} />
               <path d="M110.9 15.9 A88.6 88.6 0 0 1 152.1 175.7" stroke={colors.green} />
@@ -73,11 +73,55 @@ export function SalaryPartition({
               strokeDasharray="8 8"
             />
           </svg>
-          <div className="relative mt-2 grid max-w-[64%] gap-1.5 text-center">
+          <svg
+            viewBox="0 0 200 200"
+            className="absolute inset-0 hidden size-full md:block"
+            aria-hidden="true"
+          >
+            <circle cx="100" cy="100" r="77" fill="none" stroke="var(--color-gray-150)" strokeWidth="9" />
+            {rows.map(({ tone, money }) => {
+              const share =
+                total > 0
+                  ? Math.max(0, Math.min(10_000, Math.round((money.amountMinor * 10_000) / total)))
+                  : 0;
+              return share ? (
+                <circle
+                  key={tone}
+                  cx="100"
+                  cy="100"
+                  r="77"
+                  pathLength={10_000}
+                  fill="none"
+                  stroke={tone === "blue" ? colors.blue : colors.green}
+                  strokeWidth="9"
+                  strokeLinecap="round"
+                  strokeDasharray={`${Math.max(1, share - 140)} 10000`}
+                  strokeDashoffset="-70"
+                  transform={
+                    tone === "blue"
+                      ? "translate(200 0) scale(-1 1) rotate(-90 100 100)"
+                      : "rotate(-90 100 100)"
+                  }
+                />
+              ) : null;
+            })}
+            <circle
+              cx="100"
+              cy="100"
+              r="64"
+              fill="none"
+              stroke="var(--color-gray-300)"
+              strokeDasharray="6 8"
+            />
+          </svg>
+          <div className="relative mt-2 grid max-w-[64%] gap-1.5 text-center md:mt-0">
             <p className="text-[10px] leading-3 font-medium">
-              Spend Account
-              <br />
-              Remainder
+              <span className="md:hidden">
+                Spend Account
+                <br />
+                Remainder
+              </span>
+              <span className="hidden md:inline">Salary Remaining</span>
             </p>
             <p className="text-[22px] leading-none font-semibold tabular-nums [overflow-wrap:anywhere]">
               {dashboardMoney(remaining)}
@@ -144,43 +188,77 @@ const series = [
 ] as const;
 const ticks = [3, 2, 1, 0, -1, -2, -3];
 
-function CashPlot({ periods }: { periods: readonly CashPeriod[] }) {
-  const max = Math.max(
+function CashPlot({
+  periods,
+  previousPeriod,
+}: {
+  periods: readonly CashPeriod[];
+  previousPeriod?: CashPeriod | undefined;
+}) {
+  const [position, setPosition] = useState<number | null>(null);
+  const latest = periods.findLastIndex(
+    ({ wallet, beneficiary }) => wallet.amountMinor !== 0 || beneficiary.amountMinor !== 0,
+  );
+  const selected = Math.min(position ?? (latest < 0 ? periods.length - 1 : latest), periods.length - 1);
+  const current = periods[selected];
+  if (!current) return null;
+
+  const previous = periods[selected - 1] ?? previousPeriod;
+  const maximum = Math.max(
     1,
     ...periods.flatMap((period) => series.map(({ key }) => Math.abs(period[key].amountMinor))),
   );
-  const step = Math.ceil(max / 3);
+  const step = Math.ceil(maximum / 3);
+  const columns = { gridTemplateColumns: `repeat(${periods.length}, minmax(0,1fr))` };
+  const markerPosition = ((selected + 0.5) / periods.length) * 100;
+  const tooltipPosition =
+    markerPosition <= 53
+      ? { left: `calc(${markerPosition}% + .5rem)` }
+      : { right: `calc(${100 - markerPosition}% + .5rem)` };
+  const amounts = series.map(({ label, key, tone }) => {
+    const amount = current[key];
+    const amountMinor = key === "beneficiary" ? -Math.abs(amount.amountMinor) : amount.amountMinor;
+    const prior = Math.abs(previous?.[key].amountMinor ?? 0);
+    const change = prior ? Math.round(((Math.abs(amountMinor) - prior) / prior) * 10_000) : null;
+    return {
+      label,
+      key,
+      tone,
+      value: `${amountMinor > 0 ? "+" : ""}${dashboardMoney({ ...amount, amountMinor })}`,
+      change,
+    };
+  });
   return (
     <>
-      <div aria-hidden="true" className="grid min-w-0 grid-cols-[2.625rem_minmax(0,1fr)]">
-        <div className="relative h-[18.625rem] text-left text-[10px] whitespace-nowrap tabular-nums text-field-hint">
-          {ticks.map((tick, index) => (
-            <span key={tick} className="absolute -translate-y-1/2" style={{ top: `${8 + index * 14}%` }}>
-              {axisMoney.format((tick * step) / 100)}
-            </span>
-          ))}
-        </div>
+      <div className="grid min-w-0 grid-cols-[2.875rem_minmax(0,1fr)]">
         <div
-          className="relative grid h-[18.625rem] border-b border-l border-border"
-          style={{ gridTemplateColumns: `repeat(${periods.length}, minmax(0,1fr))` }}
+          aria-hidden="true"
+          className="relative h-[18.625rem] min-w-0 text-left text-[9px] whitespace-nowrap tabular-nums text-field-hint md:text-[10px]"
         >
           {ticks.map((tick, index) => (
             <span
               key={tick}
-              className={`absolute inset-x-0 border-t ${tick ? "border-border/45" : "border-dashed border-charcoal/55"}`}
+              className="absolute inset-x-0 -translate-y-1/2 overflow-hidden text-ellipsis pr-1.5"
               style={{ top: `${8 + index * 14}%` }}
-            />
+            >
+              {axisMoney.format((tick * step) / 100)}
+            </span>
           ))}
-          {periods.map((period, index) => {
-            const selected = index === periods.length - 1;
-            return (
+        </div>
+        <div className="paysplit-cashflow-plot relative h-[18.625rem] border-b border-l border-border">
+          <div aria-hidden="true" className="absolute inset-0 grid" style={columns}>
+            {ticks.map((tick, index) => (
+              <span
+                key={tick}
+                className={`absolute inset-x-0 border-t ${tick ? "border-border/45" : "border-dashed border-charcoal/55"}`}
+                style={{ top: `${8 + index * 14}%` }}
+              />
+            ))}
+            {periods.map((period, index) => (
               <div
                 key={period.label}
-                className={`relative grid min-w-0 justify-items-center border-l border-dashed ${selected ? "border-charcoal/55" : "border-border/60"}`}
+                className="relative grid min-w-0 justify-items-center border-l border-dashed border-border/60"
               >
-                {selected ? (
-                  <span className="absolute top-1/2 left-0 z-10 size-2.5 -translate-1/2 rounded-full border border-primary-500 bg-surface" />
-                ) : null}
                 {series.map(({ key, tone }) => {
                   const amount =
                     key === "beneficiary" ? -Math.abs(period[key].amountMinor) : period[key].amountMinor;
@@ -190,24 +268,76 @@ function CashPlot({ periods }: { periods: readonly CashPeriod[] }) {
                   return (
                     <span
                       key={key}
-                      className={`absolute w-[58%] max-w-[26px] ${outflow ? "top-1/2 border-b-2" : "bottom-1/2 border-t-2"} ${selected ? (outflow ? "rounded-b-xl" : "rounded-t-xl") : ""}`}
+                      className={`absolute w-[58%] max-w-[26px] ${outflow ? "top-1/2 border-b-2" : "bottom-1/2 border-t-2"} ${index === selected ? (outflow ? "rounded-b-xl" : "rounded-t-xl") : ""}`}
                       style={{
                         height: `${(Math.abs(amount) / (step * 3)) * 42}%`,
                         borderColor: color,
-                        background: selected
-                          ? color
-                          : `linear-gradient(${outflow ? "0deg" : "180deg"}, color-mix(in srgb, ${color} 14%, transparent), transparent)`,
+                        background:
+                          index === selected
+                            ? color
+                            : `linear-gradient(${outflow ? "0deg" : "180deg"}, color-mix(in srgb, ${color} 14%, transparent), transparent)`,
                       }}
                     />
                   );
                 })}
               </div>
-            );
-          })}
+            ))}
+          </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 z-10 border-l border-dashed border-charcoal/55"
+            style={{ left: `${markerPosition}%` }}
+          >
+            <span
+              data-cashflow-marker
+              className="absolute top-1/2 left-0 size-3 -translate-1/2 rounded-full border-2 border-primary-500 bg-surface"
+            />
+          </div>
+          {periods.length > 1 ? (
+            <label className="absolute inset-0 z-20 block">
+              <span className="sr-only">Explore cash flow by period</span>
+              <input
+                type="range"
+                min={0}
+                max={periods.length - 1}
+                step={1}
+                value={selected}
+                aria-valuetext={`${current.label}: ${amounts.map(({ label, value }) => `${label} ${value}`).join(", ")}`}
+                onChange={(event) => setPosition(event.currentTarget.valueAsNumber)}
+                className="h-full w-full cursor-ew-resize touch-pan-y appearance-none bg-transparent opacity-0"
+              />
+            </label>
+          ) : null}
+          <div
+            aria-hidden="true"
+            data-cashflow-period={current.label}
+            className="pointer-events-none absolute top-[28%] z-30 w-[min(8.25rem,43%)] rounded-lg border border-border bg-surface px-1.5 py-1.5 shadow-sm sm:px-2"
+            style={tooltipPosition}
+          >
+            <p className="mb-1 text-[10px] leading-tight font-semibold sm:text-xs">{current.label}</p>
+            {amounts.map(({ key, tone, value, change }) => (
+              <div
+                key={key}
+                className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-1 py-0.5 text-[9px] leading-tight sm:text-[10px]"
+              >
+                <span className="size-1.5 self-center rounded-full" style={{ background: colors[tone] }} />
+                <span className="min-w-0 flex flex-wrap items-baseline gap-x-1 font-medium tabular-nums [overflow-wrap:anywhere]">
+                  {value}
+                  {change === null ? null : (
+                    <span className={change < 0 ? "text-danger" : "text-success"}>
+                      {change > 0 ? "+" : ""}
+                      {formatPercent(change)}
+                    </span>
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
         <div
+          aria-hidden="true"
           className="col-start-2 mt-3 grid text-center text-xs leading-tight text-field-hint"
-          style={{ gridTemplateColumns: `repeat(${periods.length}, minmax(0,1fr))` }}
+          style={columns}
         >
           {periods.map(({ label }) => (
             <span key={label} className="mx-auto max-w-[2.5rem] px-0.5 [overflow-wrap:anywhere]">
@@ -243,18 +373,22 @@ export function CashFlow({
   });
   const rangeIndex = Math.min(range, ranges.length - 1);
   const shown = ranges[rangeIndex] ?? [];
+  const previousPeriod = periods[periods.length - rangeIndex * 6 - shown.length - 1];
   const hasActivity = periods.some(
     ({ wallet, beneficiary }) => wallet.amountMinor || beneficiary.amountMinor,
   );
   return (
     <section
+      id="salary-cash-flow"
       aria-label="Salary Allocation & Split Cash Flow"
-      className={`${panel} grid content-start gap-3 py-5`}
+      className={`${panel} grid content-start gap-3 py-5 lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:gap-x-4 lg:gap-y-2`}
     >
-      <h2 className="text-sm font-medium">Salary Allocation &amp; Split Cash Flow</h2>
+      <h2 className="text-sm font-medium lg:col-start-1 lg:row-start-1 lg:self-center">
+        Salary Allocation &amp; Split Cash Flow
+      </h2>
       {hasActivity ? (
         <>
-          <div className="flex flex-wrap items-baseline gap-x-2">
+          <div className="flex flex-wrap items-baseline gap-x-2 lg:col-span-3 lg:row-start-2 lg:self-center">
             <p className="text-2xl leading-tight font-semibold tabular-nums [overflow-wrap:anywhere]">
               {dashboardMoney(balance)}
             </p>
@@ -266,7 +400,7 @@ export function CashFlow({
               from last month
             </p>
           </div>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs lg:col-start-2 lg:row-start-1 lg:self-center">
             {series.map(({ label, tone }) => (
               <li key={label} className="flex items-center gap-1.5">
                 <span
@@ -274,11 +408,18 @@ export function CashFlow({
                   className="size-[7px] rounded-full"
                   style={{ background: colors[tone] }}
                 />
-                {label}
+                {tone === "green" ? (
+                  <>
+                    <span className="md:hidden">{label}</span>
+                    <span className="hidden md:inline">Beneficiaries</span>
+                  </>
+                ) : (
+                  label
+                )}
               </li>
             ))}
           </ul>
-          <label className="relative grid min-h-11 w-fit max-w-full items-center">
+          <label className="relative grid min-h-11 w-fit max-w-full items-center lg:col-start-3 lg:row-start-1">
             <span className="sr-only">Cash flow date range</span>
             <span
               aria-hidden="true"
@@ -301,12 +442,26 @@ export function CashFlow({
               ))}
             </select>
           </label>
-          <CashPlot periods={shown} />
+          <div className="lg:col-span-3 lg:row-start-3 lg:mt-2">
+            <CashPlot key={rangeIndex} periods={shown} previousPeriod={previousPeriod} />
+          </div>
         </>
       ) : (
-        <div className="grid min-h-[12rem] content-end justify-items-center gap-4 text-center">
+        <div className="grid min-h-[12rem] content-end justify-items-center gap-4 text-center md:hidden">
           <Image src="/app-design/cash-flow-empty.svg" alt="" width={103} height={66} unoptimized />
           <p className="text-sm font-medium">No Information Yet</p>
+        </div>
+      )}
+      {!hasActivity && (
+        <div className="hidden md:block lg:col-span-3 lg:row-start-2">
+          <p className="text-2xl font-semibold tabular-nums">{dashboardMoney(balance)}</p>
+          {shown.length ? (
+            <CashPlot periods={shown} />
+          ) : (
+            <div className="mt-5 grid h-[18.625rem] place-items-center rounded border border-border bg-[repeating-linear-gradient(0deg,transparent,transparent_calc(2.625rem-1px),var(--color-border)_2.625rem)]">
+              <p className="rounded bg-surface px-3 py-1 text-sm text-field-hint">No cash flow yet</p>
+            </div>
+          )}
         </div>
       )}
     </section>

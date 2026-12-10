@@ -129,6 +129,8 @@ export function WebFrame({
   mobile?: MobileFrameOptions;
 }) {
   const member = useMember();
+  const firstName = member.name.trim().split(/\s+/)[0];
+  const profileControl = `flex min-h-11 max-w-full items-center gap-2 rounded-sm border border-border bg-surface px-2 text-sm hover:bg-gray-50 ${focus}`;
   const utility = `grid size-11 shrink-0 place-items-center rounded-sm border border-border bg-surface hover:bg-gray-50 ${focus}`;
   return (
     <div className="paysplit-app-frame min-h-dvh bg-canvas text-charcoal">
@@ -150,7 +152,7 @@ export function WebFrame({
                 key={href}
                 href={href}
                 aria-current={active === href ? "page" : undefined}
-                className={`flex min-h-12 items-center justify-center border-b-2 px-1 text-center text-xs leading-4 md:h-14 md:px-2 md:text-sm xl:px-3 ${focus} ${active === href ? "border-primary-500 font-semibold" : "border-transparent hover:bg-gray-50"}`}
+                className={`flex min-h-12 items-center justify-center border-b-2 px-1 text-center text-xs leading-4 md:h-[63px] md:px-2 md:text-sm xl:px-3 ${focus} ${active === href ? "border-primary-500 font-semibold" : "border-transparent hover:bg-gray-50"}`}
               >
                 {label}
               </Link>
@@ -173,12 +175,14 @@ export function WebFrame({
             ) : null}
             <ThemeToggle />
             {onProfile ? (
-              <button onClick={onProfile} type="button" className={utility} aria-label="Profile">
+              <button onClick={onProfile} type="button" className={profileControl} aria-label="Profile">
                 <Avatar src={member.avatarUrl} name={member.name} size={23} />
+                {firstName ? <span className="hidden max-w-24 truncate lg:block">{firstName}</span> : null}
               </button>
             ) : (
-              <Link href="/settings" className={utility} aria-label="Profile and settings">
+              <Link href="/settings" className={profileControl} aria-label="Profile and settings">
                 <Avatar src={member.avatarUrl} name={member.name} size={23} />
+                {firstName ? <span className="hidden max-w-24 truncate lg:block">{firstName}</span> : null}
               </Link>
             )}
           </div>
@@ -198,8 +202,8 @@ export function WebFrame({
         <div
           className={
             hero
-              ? "relative isolate -mx-4 mb-4 hidden flex-wrap content-end items-end justify-between gap-3 overflow-hidden bg-black px-4 py-4 text-white md:flex md:min-h-[300px] xl:-mx-9 xl:px-9"
-              : "hidden flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2 md:flex"
+              ? "relative isolate -mx-4 mb-4 hidden flex-wrap content-end items-end justify-between gap-3 overflow-hidden bg-black px-4 py-4 text-white md:flex md:min-h-[341px] xl:-mx-9 xl:px-9"
+              : "hidden min-h-[100px] flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 md:flex"
           }
         >
           {hero}
@@ -222,7 +226,10 @@ export function WebFrame({
               </div>
             ) : (
               <p className="mt-1 text-sm text-gray-700">
-                <Link href="/dashboard" className={`inline-flex min-h-11 -my-3 items-center ${focus}`}>
+                <Link
+                  href="/dashboard"
+                  className={`inline-flex min-h-11 -my-3 items-center text-primary-700 ${focus}`}
+                >
                   Dashboard
                 </Link>{" "}
                 / {title}
@@ -257,7 +264,7 @@ export function Panel({
     <ScrollReveal
       className={`min-w-0 rounded-[20px] border border-border bg-surface p-4 sm:p-5 ${className}`}
     >
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 md:mb-2">
         <h2 className="min-w-0 text-base font-semibold break-words">{title}</h2>
         {actions}
       </div>
