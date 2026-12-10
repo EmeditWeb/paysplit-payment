@@ -143,12 +143,12 @@ function ReviewScreen({
     ),
     empty,
   );
-  const dashboard =
+  const dashboard: DashboardData =
     variant === "onboarding"
       ? { ...fixture, onboarding: "kyc" as const }
       : variant === "onboarding-setup"
         ? { ...fixture, onboarding: "setup" as const }
-        : variant === "before-deposit"
+        : variant === "before-deposit" || variant === "before-verification"
           ? {
               ...fixture,
               balance: asMoney(0),
@@ -158,6 +158,7 @@ function ReviewScreen({
               nextSplitAt: null,
               cashFlow: [],
               parts: [],
+              onboarding: variant === "before-verification" ? "kyc" : "verified",
               transactions: page([]),
               wallets: page([]),
               changeBasisPoints: 0,

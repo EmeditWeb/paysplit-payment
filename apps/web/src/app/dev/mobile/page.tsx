@@ -45,6 +45,7 @@ const sections = [
     entries: [
       ["Dashboard", ""],
       ["Before first deposit", "before-deposit"],
+      ["Before verification", "before-verification"],
       ["Notifications", "notifications"],
       ["Account details", "profile"],
       ["Account setup: Continue to KYC", "onboarding"],
