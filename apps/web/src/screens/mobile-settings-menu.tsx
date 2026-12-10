@@ -1,6 +1,7 @@
-import { Avatar, Button, StatusBadge } from "@paysplit/ui";
+import { Avatar, StatusBadge } from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
+import { ProfilePhotoButton } from "./profile-photo-button";
 import type { Profile, SettingsTab } from "./settings";
 import { focus } from "./shared";
 
@@ -49,16 +50,11 @@ export function MobileSettingsMenu({
           <p className="text-sm text-field-hint [overflow-wrap:anywhere]">{profile.email}</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-3">
             <StatusBadge tone="info">{tier}</StatusBadge>
-            <Button
-              type="button"
-              size="sm"
-              variant="text"
-              className="min-h-11"
-              disabled={photoUploading}
+            <ProfilePhotoButton
+              uploading={photoUploading}
+              hasPhoto={Boolean(avatarUrl)}
               onClick={onChoosePhoto}
-            >
-              {photoUploading ? "Uploading photo..." : avatarUrl ? "Change photo" : "Add photo"}
-            </Button>
+            />
           </div>
         </div>
       </div>

@@ -7,6 +7,7 @@ import { WalletCards } from "./destinations";
 import type { Account, Wallet } from "./fixtures";
 import { MobileSettingsMenu } from "./mobile-settings-menu";
 import { PaySplitCardArtwork } from "./paysplit-card-art";
+import { ProfilePhotoButton } from "./profile-photo-button";
 import {
   Details,
   type Field,
@@ -190,19 +191,11 @@ export function SettingsScreen({
                   </p>
                   <StatusBadge tone="info">{tier}</StatusBadge>
                   <div>
-                    <Button
-                      variant="text"
-                      size="sm"
-                      className="min-h-11"
-                      disabled={photoUploading}
+                    <ProfilePhotoButton
+                      uploading={photoUploading}
+                      hasPhoto={Boolean(member.avatarUrl)}
                       onClick={() => photoInput.current?.click()}
-                    >
-                      {photoUploading
-                        ? "Uploading photo..."
-                        : member.avatarUrl
-                          ? "Change photo"
-                          : "Add photo"}
-                    </Button>
+                    />
                   </div>
                 </div>
               </div>
