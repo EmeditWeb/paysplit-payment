@@ -7,19 +7,19 @@ import {
   EmptyState,
   formatMoney,
   formatPercent,
-  MetricCard,
   Modal,
   type Money,
   StatusBadge,
   type TableColumn,
 } from "@paysplit/ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import type { SplitRule } from "./fixtures";
 import { RuleForm, type RuleOptions } from "./forms";
 import { MobileActionSuccess } from "./mobile-action-success";
 import {
   Details,
   type FormContract,
+  focus,
   formatDate,
   Panel,
   ScreenContent,
@@ -77,6 +77,34 @@ export function RulesScreen({
   ...state
 }: RulesProps) {
   const gate = useGate();
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const totalWidth = Math.max(0, Math.min(10_000, basisPoints));
+  let remainingWidth = totalWidth;
+  const segmentColors = ["bg-primary-500", "bg-teal-500", "bg-charcoal", "bg-primary-800", "bg-primary-600"];
+  const segments = splitRules.data
+    .filter(({ status }) => status === "active")
+    .map(({ id, allocation, destination }, index) => {
+      const points =
+        "basisPoints" in allocation
+          ? allocation.basisPoints
+          : salary.amountMinor > 0
+            ? Math.round((allocation.money.amountMinor / salary.amountMinor) * 10_000)
+            : 0;
+      const width = Math.min(remainingWidth, Math.max(0, points));
+      remainingWidth -= width;
+      return { id, destination, width, color: segmentColors[index % segmentColors.length] };
+    })
+    .filter(({ width }) => width > 0);
+
+  const visibleRules = query
+    ? {
+        ...splitRules,
+        data: splitRules.data.filter(({ name, destination }) =>
+          `${name} ${destination}`.toLowerCase().includes(query),
+        ),
+      }
+    : splitRules;
   const columns: TableColumn<SplitRule>[] = [
     {
       key: "name",
@@ -132,15 +160,67 @@ export function RulesScreen({
       >
         <div className="grid gap-4">
           {banner}
-          <div className="hidden gap-4 md:grid md:grid-cols-3">
-            <MetricCard label="Monthly Salary Baseline" money={salary} />
-            <MetricCard label="Total Allocated" money={allocated} />
-            <MetricCard label="Spend Account Remainder" money={remaining} />
-          </div>
-          <Panel title="Allocation Progress">
+          <section
+            aria-label="Salary allocation overview"
+            className="hidden min-w-0 rounded-[20px] bg-linear-to-b from-primary-50 to-surface px-5 py-6 md:block"
+          >
+            <dl className="flex flex-wrap items-start gap-5">
+              {[
+                { label: "Monthly Salary Baseline", amount: salary, style: "text-3xl" },
+                { label: "Total Allocated", amount: allocated, style: "text-lg" },
+                { label: "Spend Account Remainder", amount: remaining, style: "text-lg text-success" },
+              ].map(({ label, amount, style }) => (
+                <div className="min-w-0 first:mr-auto" key={label}>
+                  <dt className="text-xs text-field-hint">{label}</dt>
+                  <dd className={`mt-1 font-semibold tabular-nums [overflow-wrap:anywhere] ${style}`}>
+                    {formatMoney(amount)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-7 flex flex-wrap justify-between gap-2 text-sm">
+              <p>
+                Allocation Progress: <strong>{formatPercent(basisPoints)} of Salary</strong>
+              </p>
+              <p className="text-field-hint">{formatMoney(remaining)} unallocated</p>
+            </div>
+            <progress
+              className="sr-only"
+              aria-label="Salary allocation progress"
+              max={10000}
+              value={totalWidth}
+            />
+            <div aria-hidden="true" className="mt-2 flex h-6 overflow-hidden rounded-full bg-gray-100">
+              {segments.map(({ id, width, color }) => (
+                <span key={id} className={color} style={{ width: `${width / 100}%` }} />
+              ))}
+              {remainingWidth > 0 ? (
+                <span className="bg-primary-600" style={{ width: `${remainingWidth / 100}%` }} />
+              ) : null}
+            </div>
+            {segments.length ? (
+              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-xs text-field-hint">
+                {segments.map(({ id, destination, color }) => (
+                  <li key={id}>
+                    <span aria-hidden="true" className={`mr-1.5 inline-block size-2 rounded-full ${color}`} />
+                    {destination}
+                  </li>
+                ))}
+                {totalWidth < 10_000 ? (
+                  <li>
+                    <span
+                      aria-hidden="true"
+                      className="mr-1.5 inline-block size-2 rounded-full bg-gray-300"
+                    />
+                    Spend Balance
+                  </li>
+                ) : null}
+              </ul>
+            ) : null}
+          </section>
+          <Panel title="Allocation Progress" className="md:hidden">
             <div className="flex flex-wrap justify-between gap-2 text-sm">
               <p>{formatPercent(basisPoints)} of Salary</p>
-              <p className="hidden md:block">{formatMoney(remaining)} unallocated</p>
             </div>
             <progress
               className="mt-2 h-4 w-full accent-primary-600"
@@ -183,6 +263,16 @@ export function RulesScreen({
             title="All Salary Rules"
             actions={
               <>
+                <label className="hidden md:block">
+                  <span className="sr-only">Search salary rules</span>
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.currentTarget.value)}
+                    placeholder="Search"
+                    className={`min-h-11 max-w-40 rounded-lg border border-border bg-surface px-3 text-sm ${focus}`}
+                  />
+                </label>
                 <Tabs items={filters} value={filter} onChange={onFilterChange} label="Rule status" />
                 <Button size="sm" className="md:hidden" onClick={() => onOpen("create")} {...gate}>
                   Add New Rule
@@ -224,11 +314,11 @@ export function RulesScreen({
               <DataTable
                 label="All salary rules"
                 columns={columns}
-                rows={splitRules}
+                rows={visibleRules}
                 {...(onLoadMore ? { onLoadMore } : {})}
                 emptyState={
                   <EmptyState
-                    title="No split rules yet"
+                    title={query ? "No matching rules" : "No split rules yet"}
                     action={
                       <Button onClick={() => onOpen("create")} {...gate}>
                         Add New Rule
@@ -244,6 +334,7 @@ export function RulesScreen({
           open={dialog === "create"}
           onClose={() => onOpen(null)}
           wide
+          className="paysplit-rule-sheet"
           headerImageSrc="/screens/modal-header.jpg"
           title="Create Split Rule"
           description="Configure automatic distribution of eligible incoming funds."

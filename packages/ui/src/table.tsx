@@ -76,10 +76,10 @@ export function DataTable<T extends { id: string }>({
       <table
         aria-label={label}
         role="table"
-        className="block w-full border-collapse text-sm xl:table xl:table-fixed"
+        className="block w-full border-collapse text-sm lg:table lg:table-fixed"
       >
-        <thead role="rowgroup" className="hidden text-xs text-gray-700 xl:table-header-group">
-          <tr role="row" className="h-[46px] border-b border-border">
+        <thead role="rowgroup" className="hidden bg-gray-50 text-xs text-gray-700 lg:table-header-group">
+          <tr role="row" className="h-10 border-y border-border">
             {onSelectionChange ? (
               <th role="columnheader" scope="col" className="w-12">
                 <Checkbox
@@ -103,15 +103,15 @@ export function DataTable<T extends { id: string }>({
             ))}
           </tr>
         </thead>
-        <tbody role="rowgroup" className="grid gap-3 xl:table-row-group">
+        <tbody role="rowgroup" className="grid gap-3 lg:table-row-group">
           {rows.data.map((row, index) => (
             <tr
               key={row.id}
               role="row"
-              className="grid min-w-0 gap-2 rounded-sm border border-border p-3 xl:table-row xl:h-[50px] xl:rounded-none xl:border-0 xl:border-b xl:p-0"
+              className="grid min-w-0 gap-2 rounded-sm border border-border p-3 lg:table-row lg:h-12 lg:rounded-none lg:border-0 lg:border-b lg:p-0 lg:hover:bg-gray-50/60"
             >
               {onSelectionChange ? (
-                <td role="cell" className="flex items-center xl:table-cell">
+                <td role="cell" className="flex items-center lg:table-cell">
                   <Checkbox
                     label={`Select row ${index + 1}`}
                     hideLabel
@@ -124,23 +124,26 @@ export function DataTable<T extends { id: string }>({
                 <td
                   key={column.key}
                   role="cell"
-                  className={`grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-start gap-2 break-words xl:table-cell xl:px-2 xl:align-middle ${column.primary ? "font-semibold" : ""}`}
+                  className={`grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-start gap-2 break-words lg:table-cell lg:px-2 lg:align-middle lg:text-[13px] ${column.primary ? "font-semibold" : ""}`}
                 >
-                  <span className="text-xs font-normal text-gray-700 xl:hidden">{column.label}</span>
-                  <div className="min-w-0">{column.render(row)}</div>
+                  <span className="text-xs font-normal text-gray-700 lg:hidden">{column.label}</span>
+                  <div className="min-w-0 [overflow-wrap:anywhere]">{column.render(row)}</div>
                 </td>
               ))}
             </tr>
           ))}
         </tbody>
       </table>
-      {rows.nextCursor !== null && onLoadMore ? (
-        <div className="mt-4 flex justify-center">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="hidden py-2 text-xs text-field-hint lg:block">
+          {rows.data.length} {rows.data.length === 1 ? "entry" : "entries"} shown
+        </p>
+        {rows.nextCursor !== null && onLoadMore ? (
           <Button size="sm" variant="outline" onClick={onLoadMore} disabled={loadingMore}>
             {loadingMore ? "Loading…" : "Load more"}
           </Button>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </div>
   );
 }

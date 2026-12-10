@@ -11,9 +11,11 @@ import {
   Modal,
   StatusBadge,
   type TableColumn,
+  WalletSymbol,
 } from "@paysplit/ui";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
+import { dashboardMoney } from "./dashboard-financials";
 import type { Beneficiary, SplitRule, Transaction, Wallet } from "./fixtures";
 import { type BankOptions, DestinationForm } from "./forms";
 import { Ledger } from "./ledger";
@@ -43,6 +45,11 @@ const tabs = [
 export type DestinationTab = (typeof tabs)[number]["key"];
 export type DestinationDialog = "wallet" | "beneficiary" | "edit" | "move" | null;
 const tones = { blue: "bg-primary-50", green: "bg-success-bg", purple: "bg-violet-50" };
+const walletColors = {
+  blue: { surface: "from-primary-50", icon: "bg-primary-600" },
+  green: { surface: "from-success-bg", icon: "bg-success" },
+  purple: { surface: "from-violet-600/15", icon: "bg-violet-600" },
+};
 
 export function WalletCards({ wallets }: { wallets: readonly Wallet[] }) {
   const slides = wallets.map((wallet) => ({
@@ -85,7 +92,54 @@ export function WalletCards({ wallets }: { wallets: readonly Wallet[] }) {
     <>
       <MobilePager slides={slides} label="Wallets" />
       <div className="hidden gap-4 md:grid md:grid-cols-2 xl:grid-cols-3">
-        {slides.map(({ content }) => content)}
+        {wallets.map((wallet) => (
+          <article
+            key={wallet.id}
+            className={`flex min-h-[270px] min-w-0 flex-col gap-5 rounded-[20px] bg-linear-to-b to-surface bg-surface p-5 ${walletColors[wallet.tone].surface}`}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span
+                  className={`grid size-11 shrink-0 place-items-center rounded-lg text-white ${walletColors[wallet.tone].icon}`}
+                >
+                  <WalletSymbol category={wallet.category} />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-semibold [overflow-wrap:anywhere]">{wallet.name}</h3>
+                  <p className="text-xs text-field-hint">{wallet.category}</p>
+                </div>
+              </div>
+              <p className="text-xl font-semibold tabular-nums [overflow-wrap:anywhere]">
+                {dashboardMoney(wallet.balance)}
+              </p>
+            </div>
+            <div>
+              <div className="flex flex-wrap justify-between gap-2 text-xs text-field-hint">
+                <span>
+                  {wallet.target.amountMinor > 0
+                    ? `Target: ${dashboardMoney(wallet.target)}`
+                    : "No target set"}
+                </span>
+                {wallet.target.amountMinor > 0 ? <strong>{formatPercent(wallet.basisPoints)}</strong> : null}
+              </div>
+              {wallet.target.amountMinor > 0 ? (
+                <progress
+                  className="paysplit-desktop-wallet-progress mt-2 h-4 w-full"
+                  aria-label={`${wallet.name} goal progress`}
+                  max={10000}
+                  value={Math.max(0, Math.min(wallet.basisPoints, 10000))}
+                />
+              ) : null}
+            </div>
+            <Link
+              href={`/destinations/wallets/${wallet.id}`}
+              className={`mt-auto inline-flex min-h-11 items-center gap-2 self-end text-sm font-medium hover:underline ${focus}`}
+            >
+              View wallet <span aria-hidden="true">→</span>
+            </Link>
+            <p className="text-right text-xs text-field-hint">Created: {formatDate(wallet.createdAt)}</p>
+          </article>
+        ))}
       </div>
     </>
   );
@@ -226,7 +280,7 @@ export function DestinationsScreen({
                   />
                 </Panel>
               )}
-              <Ledger transactions={transactions} title="Recent Activity" />
+              <Ledger transactions={transactions} title="All Wallet Activity" />
             </div>
           ) : (
             <Panel title="All Beneficiaries">
@@ -365,16 +419,24 @@ export function DestinationDetail({
       <>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard label="Available Balance" money={wallet.balance} detail="Available in wallet" />
-          <MetricCard
-            label="Total Allocated"
-            money={wallet.received ?? wallet.balance}
-            detail="Cumulative salary split"
-          />
-          <MetricCard
-            label="Total Moved back"
-            money={wallet.movedBack ?? { amountMinor: 0, currency: "NGN" }}
-            detail="Transferred to main salary"
-          />
+          {wallet.received ? (
+            <MetricCard label="Total Allocated" money={wallet.received} detail="Cumulative salary split" />
+          ) : (
+            <Panel title="Total Allocated">
+              <p className="text-sm text-field-hint">Unavailable</p>
+            </Panel>
+          )}
+          {wallet.movedBack ? (
+            <MetricCard
+              label="Total Moved Back"
+              money={wallet.movedBack}
+              detail="Transferred to main salary"
+            />
+          ) : (
+            <Panel title="Total Moved Back">
+              <p className="text-sm text-field-hint">Unavailable</p>
+            </Panel>
+          )}
           <Panel title="Goal Progress Target">
             <p className="font-semibold">{formatMoney(wallet.target)}</p>
             <p className="text-sm text-gray-700">{formatPercent(wallet.basisPoints)}</p>
@@ -386,8 +448,8 @@ export function DestinationDetail({
             />
           </Panel>
         </div>
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <div>
+        <div className="grid gap-4">
+          <div className="md:order-2">
             <Button
               type="button"
               variant="outline"
@@ -399,7 +461,9 @@ export function DestinationDetail({
             </Button>
             <Ledger transactions={transactions} title="Wallet Transaction History" />
           </div>
-          <LinkedRule rule={linkedRule} />
+          <div className="md:order-1">
+            <LinkedRule rule={linkedRule} />
+          </div>
         </div>
       </>
     );

@@ -4,7 +4,7 @@ import { destinationCategories as categories } from "@paysplit/contracts";
 import { Button, Select } from "@paysplit/ui";
 import { useRef, useState } from "react";
 import { RuleDestination } from "./mobile-rule-destination";
-import { type Field, type FormContract, type FormValues, ScreenForm } from "./shared";
+import { type Field, type FormContract, FormFields, type FormValues, ScreenForm } from "./shared";
 
 const bankNames = [
   "Access Bank",
@@ -14,9 +14,11 @@ const bankNames = [
   "United Bank for Africa",
   "Zenith Bank PLC",
 ];
+
 export const incomeFields: Field[] = [
   {
     name: "employerName",
+    fullWidth: true,
     label: "Employer name",
     placeholder: "e.g. Talent Nation",
     autoComplete: "organization",
@@ -101,6 +103,7 @@ export function DestinationForm({
   return (
     <ScreenForm
       key={filled ? "filled" : "empty"}
+      twoColumns
       fields={fields}
       {...form}
       onSubmit={(values) => {
@@ -128,7 +131,7 @@ export function DestinationForm({
       }
     >
       {kind === "wallet" ? (
-        <label className="flex min-h-11 items-center gap-2 text-sm">
+        <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2">
           <input
             className="size-4 accent-primary-600"
             type="checkbox"
@@ -138,7 +141,7 @@ export function DestinationForm({
           No Targeted Amount
         </label>
       ) : testAccount ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-700">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-700 sm:col-span-2">
           <p>PaySplit is in test mode, so real accounts won’t be found.</p>
           <Button
             variant="outline"
@@ -198,6 +201,64 @@ export function RuleForm({
     fields.push({ name: "monthlyTarget", label: "Monthly target (₦)", format: "money" });
   const toggle =
     "min-h-11 rounded-sm border border-border px-3 py-2 text-sm aria-pressed:border-primary-600 aria-pressed:bg-primary-50 focus-visible:outline-2 focus-visible:outline-primary-600";
+  const destinationChoices = (
+    <fieldset className="grid gap-2">
+      <legend className="mb-2 text-sm font-medium">Destination Type</legend>
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          className={toggle}
+          aria-pressed={destinationType === "wallet"}
+          onClick={() => {
+            if (destinationType !== "wallet") {
+              setDestinationType("wallet");
+              setDestinationId("");
+              setDestinationError("");
+            }
+          }}
+        >
+          Move to Wallet
+        </button>
+        <button
+          type="button"
+          className={toggle}
+          aria-pressed={destinationType === "beneficiary"}
+          onClick={() => {
+            if (destinationType !== "beneficiary") {
+              setDestinationType("beneficiary");
+              setDestinationId("");
+              setDestinationError("");
+            }
+          }}
+        >
+          Send to Beneficiary
+        </button>
+      </div>
+    </fieldset>
+  );
+  const allocationChoices = (
+    <fieldset className="grid gap-2">
+      <legend className="mb-2 text-sm font-medium">Allocation Method</legend>
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          className={toggle}
+          aria-pressed={allocation === "money"}
+          onClick={() => setAllocation("money")}
+        >
+          Fixed amount
+        </button>
+        <button
+          type="button"
+          className={toggle}
+          aria-pressed={allocation === "basisPoints"}
+          onClick={() => setAllocation("basisPoints")}
+        >
+          Percentage
+        </button>
+      </div>
+    </fieldset>
+  );
   return (
     <ScreenForm
       fields={fields}
@@ -207,75 +268,46 @@ export function RuleForm({
         else setDestinationError(destinationType === "wallet" ? "Select a wallet." : "Select a beneficiary.");
       }}
       label={label}
-      renderField={(field) =>
-        field.name === "destinationId" ? (
-          <RuleDestination
-            type={destinationType}
-            options={options}
-            selected={destinationId}
-            error={destinationError || form.errors?.destinationId}
-            onSelect={(id) => {
-              setDestinationId(id);
-              setDestinationError("");
-            }}
-          />
-        ) : null
-      }
+      renderField={(field) => {
+        if (field.name === "name") {
+          return (
+            <div className="grid gap-3 md:grid-cols-2">
+              <FormFields
+                fields={[field, ...fields.filter((item) => item.name === "priority")]}
+                errors={form.errors}
+              />
+            </div>
+          );
+        }
+        if (field.name === "priority") return false;
+        if (field.name === "destinationId") {
+          return (
+            <>
+              {destinationChoices}
+              <RuleDestination
+                type={destinationType}
+                options={options}
+                selected={destinationId}
+                error={destinationError || form.errors?.destinationId}
+                onSelect={(id) => {
+                  setDestinationId(id);
+                  setDestinationError("");
+                }}
+              />
+            </>
+          );
+        }
+        if (field.name === allocation) {
+          return (
+            <>
+              {allocationChoices}
+              <FormFields fields={[field]} errors={form.errors} />
+            </>
+          );
+        }
+        return null;
+      }}
     >
-      <fieldset className="grid gap-2">
-        <legend className="mb-2 text-sm font-medium">Destination Type</legend>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            className={toggle}
-            aria-pressed={destinationType === "wallet"}
-            onClick={() => {
-              if (destinationType !== "wallet") {
-                setDestinationType("wallet");
-                setDestinationId("");
-                setDestinationError("");
-              }
-            }}
-          >
-            Move to Wallet
-          </button>
-          <button
-            type="button"
-            className={toggle}
-            aria-pressed={destinationType === "beneficiary"}
-            onClick={() => {
-              if (destinationType !== "beneficiary") {
-                setDestinationType("beneficiary");
-                setDestinationId("");
-                setDestinationError("");
-              }
-            }}
-          >
-            Send to Beneficiary
-          </button>
-        </div>
-      </fieldset>
-      <fieldset className="grid gap-2">
-        <legend className="mb-2 text-sm font-medium">Allocation Method</legend>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            className={toggle}
-            aria-pressed={allocation === "money"}
-            onClick={() => setAllocation("money")}
-          >
-            Fixed amount
-          </button>
-          <button
-            type="button"
-            className={toggle}
-            aria-pressed={allocation === "basisPoints"}
-            onClick={() => setAllocation("basisPoints")}
-          >
-            Percentage
-          </button>
-        </div>
-      </fieldset>
       <div className="grid gap-3 sm:grid-cols-2">
         <Select
           label="Qualifying inflow"

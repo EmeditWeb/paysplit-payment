@@ -98,3 +98,15 @@ export function NotificationCard({
     </div>
   );
 }
+
+const walletSymbols = {
+  vacation: "/foundations/wallet-vacation.svg",
+  emergency: "/foundations/wallet-emergency.svg",
+  investment: "/foundations/wallet-investment.svg",
+} as const;
+
+export function WalletSymbol({ category }: { category: string }) {
+  const key = category.trim().toLowerCase() as keyof typeof walletSymbols;
+  const icon = walletSymbols[key] ?? "/foundations/wallets.svg";
+  return <Image src={icon} className="brightness-0 invert" width={22} height={22} alt="" unoptimized />;
+}

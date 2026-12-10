@@ -14,6 +14,7 @@ export type ModalProps = {
   wide?: boolean;
   width?: number;
   headerImageSrc?: string;
+  desktopPlacement?: "center" | "top-right";
   mobilePage?: boolean;
   mobileTitle?: string;
   mobileDescription?: string;
@@ -34,6 +35,7 @@ export function Modal({
   wide,
   width,
   headerImageSrc,
+  desktopPlacement = "center",
   mobilePage = false,
   mobileTitle,
   mobileDescription,
@@ -52,6 +54,7 @@ export function Modal({
     if (!open && element.open) element.close();
   }, [open]);
 
+  const anchored = desktopPlacement === "top-right";
   return (
     <dialog
       ref={dialog}
@@ -68,10 +71,10 @@ export function Modal({
       onClose={(event) => {
         if (open && event.target === event.currentTarget) onClose();
       }}
-      className={`paysplit-dialog fixed inset-x-0 bottom-0 m-0 max-h-[calc(100dvh-1rem)] w-full max-w-none overflow-y-auto rounded-t-[20px] bg-surface text-charcoal shadow-xl backdrop:bg-black/50 md:inset-0 md:m-auto md:w-[calc(100%-2rem)] md:rounded-[20px] md:max-w-(--dialog-width) ${mobilePage ? "paysplit-app-dialog-page max-md:inset-0 max-md:h-dvh max-md:max-h-dvh max-md:rounded-none max-md:shadow-none" : ""} ${className}`}
+      className={`paysplit-dialog fixed inset-x-0 bottom-0 m-0 max-h-[calc(100dvh-1rem)] w-full max-w-none overflow-y-auto rounded-t-[20px] bg-surface text-charcoal shadow-xl backdrop:bg-black/50 md:w-[calc(100%-2rem)] md:max-w-(--dialog-width) ${anchored ? "md:inset-[1.5rem_clamp(1rem,2.5vw,3rem)_auto_auto] md:rounded-xl md:backdrop:bg-black/40 md:backdrop:backdrop-blur-[2px]" : "md:inset-0 md:m-auto md:rounded-[20px]"} ${mobilePage ? "paysplit-app-dialog-page max-md:inset-0 max-md:h-dvh max-md:max-h-dvh max-md:rounded-none max-md:shadow-none" : ""} ${className}`}
     >
       <div
-        className={`paysplit-dialog-heading relative px-4 pb-5 text-center sm:px-6 ${headerImageSrc ? "pt-16" : "pt-6"} ${toolbar ? "max-md:flex max-md:min-h-[4.75rem] max-md:items-center max-md:gap-3 max-md:px-4 max-md:py-3 max-md:text-left" : mobilePage ? "max-md:pt-20 max-md:pb-7" : ""}`}
+        className={`paysplit-dialog-heading relative px-4 pb-5 text-center sm:px-6 ${headerImageSrc ? "pt-16" : "pt-6"} ${anchored ? "md:pb-4 md:text-left" : ""} ${toolbar ? "max-md:flex max-md:min-h-[4.75rem] max-md:items-center max-md:gap-3 max-md:px-4 max-md:py-3 max-md:text-left" : mobilePage ? "max-md:pt-20 max-md:pb-7" : ""}`}
       >
         {headerImageSrc ? (
           <div className={`absolute inset-x-0 top-0 h-12 ${mobilePage ? "max-md:hidden" : ""}`}>
@@ -122,7 +125,7 @@ export function Modal({
         ) : null}
         <h2
           id={`${id}-title`}
-          className={`px-11 text-xl leading-7 font-semibold ${toolbar ? "max-md:min-w-0 max-md:px-0 max-md:break-words" : mobilePage ? "max-md:px-0 max-md:text-2xl" : ""}`}
+          className={`px-11 text-xl leading-7 font-semibold ${anchored ? "md:pl-0 md:text-base" : ""} ${toolbar ? "max-md:min-w-0 max-md:px-0 max-md:break-words" : mobilePage ? "max-md:px-0 max-md:text-2xl" : ""}`}
         >
           {mobileTitle ? (
             <>
@@ -148,7 +151,9 @@ export function Modal({
       </div>
       <div className="px-4 pb-6 sm:px-6">{children}</div>
       {actions ? (
-        <div className="paysplit-dialog-actions flex flex-wrap gap-3 border-t border-border px-4 py-6 sm:px-6">
+        <div
+          className={`paysplit-dialog-actions flex flex-wrap gap-3 border-t border-border px-4 py-6 sm:px-6 ${anchored ? "md:justify-end md:py-3" : ""}`}
+        >
           {actions}
         </div>
       ) : null}

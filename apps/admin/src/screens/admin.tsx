@@ -18,10 +18,11 @@ import {
   StatusBadge,
   type TableColumn,
   Toast,
+  WalletSymbol,
 } from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
-import { createContext, type FormEvent, type ReactNode, useContext } from "react";
+import { createContext, type FormEvent, type ReactNode, useContext, useState } from "react";
 import type { Activity, Employee } from "./types";
 
 export type Status = "default" | "loading" | "empty" | "error" | "success";
@@ -61,8 +62,8 @@ function Frame({
 }) {
   const staff = useContext(StaffContext);
   return (
-    <div className="min-h-dvh bg-canvas">
-      <header className="border-b border-border bg-white">
+    <div className="min-h-dvh bg-canvas text-charcoal">
+      <header className="border-b border-border bg-surface">
         <div className="mx-auto grid max-w-[1600px] grid-cols-[1fr_auto] items-center px-4 md:grid-cols-[1fr_auto_1fr] xl:px-9">
           <Link
             className={`col-start-1 row-start-1 inline-flex min-h-11 w-fit items-center ${focus}`}
@@ -98,7 +99,26 @@ function Frame({
       <main className="mx-auto max-w-[1600px] px-4 pb-12 xl:px-9">
         <div key={title} className="paysplit-page-enter grid min-h-[100px] content-center gap-2 py-5">
           <h1 className="text-2xl font-semibold">{title}</h1>
-          <p className="text-sm text-gray-700">{subtitle ?? `Overview / ${title}`}</p>
+          <p className="text-sm text-field-hint">
+            {active === "/" ? (
+              subtitle
+            ) : (
+              <>
+                <Link href="/" className="text-primary-700 hover:underline">
+                  Dashboard
+                </Link>
+                {" / "}
+                {active === "/users" ? (
+                  <Link href="/users" className="text-primary-700 hover:underline">
+                    Manage Users
+                  </Link>
+                ) : (
+                  title
+                )}
+                {subtitle ? ` / ${subtitle}` : ""}
+              </>
+            )}
+          </p>
         </div>
         {children}
       </main>
@@ -108,8 +128,8 @@ function Frame({
 
 function Panel({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
   return (
-    <ScrollReveal className="min-w-0 rounded-[20px] border border-border bg-white p-4 sm:p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <ScrollReveal className="min-w-0 rounded-[20px] border border-border bg-surface p-4 sm:p-5">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-semibold">{title}</h2>
         {actions}
       </div>
@@ -172,7 +192,7 @@ function Tabs<T extends string>({
   return (
     <fieldset
       aria-label={label}
-      className="flex w-fit max-w-full flex-wrap gap-1 rounded-sm border border-border bg-gray-50 p-1"
+      className="flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-border bg-gray-50 p-1"
     >
       {items.map((item) => (
         <button
@@ -180,7 +200,7 @@ function Tabs<T extends string>({
           type="button"
           aria-pressed={item.key === value}
           onClick={() => onChange(item.key)}
-          className={`paysplit-press min-h-11 min-w-11 rounded-lg px-3 text-sm transition-colors ${focus} ${item.key === value ? "bg-white font-medium text-primary-800 shadow-xs" : "text-gray-700 hover:bg-white"}`}
+          className={`paysplit-press min-h-11 min-w-11 rounded-lg px-3 text-sm transition-colors ${focus} ${item.key === value ? "bg-surface font-semibold text-charcoal shadow-xs" : "text-gray-700 hover:bg-surface"}`}
         >
           {item.label}
         </button>
@@ -191,31 +211,55 @@ function Tabs<T extends string>({
 function Stats({ summary, includePaid }: { summary: Summary; includePaid?: boolean }) {
   const totals = [
     { label: "Total Users", value: summary.total, detail: "Enrolled Employees" },
-    { label: "Verified Users", value: summary.verified, detail: "KYC complete" },
+    {
+      label: "Verified Users",
+      value: summary.verified,
+      detail: summary.total
+        ? `${formatPercent(Math.round((summary.verified * 10_000) / summary.total))} verification rate`
+        : "KYC complete",
+    },
     { label: "Pending Verification", value: summary.pending, detail: "Pending compliance ID review" },
   ];
   return (
     <div className={`grid gap-4 sm:grid-cols-2 ${includePaid ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
       {totals.map((item) => (
-        <div key={item.label} className="min-h-36 rounded-[20px] bg-primary-50 p-5">
-          <p>{item.label}</p>
-          <p className="mt-3 text-3xl font-semibold">{item.value}</p>
-          <p className="mt-2 text-sm text-gray-700">{item.detail}</p>
-        </div>
+        <StaffMetric key={item.label} label={item.label} value={item.value} detail={item.detail} />
       ))}
       {includePaid ? (
-        <div className="min-h-36 rounded-[20px] bg-success-bg p-5">
-          <p>Total Salary Paid</p>
-          <p className="mt-3 break-words text-2xl font-semibold">{formatMoney(summary.paid)}</p>
-          <p className="mt-2 text-sm text-gray-700">Disbursed to employees</p>
-        </div>
+        <StaffMetric
+          label="Total Salary Paid"
+          value={formatMoney(summary.paid)}
+          detail="Disbursed to employees"
+        />
       ) : null}
     </div>
   );
 }
 
+function StaffMetric({
+  label,
+  value,
+  detail,
+}: {
+  label: string;
+  value: ReactNode;
+  detail?: string | undefined;
+}) {
+  return (
+    <article className="flex min-h-[168px] min-w-0 flex-col rounded-[20px] bg-linear-to-b from-primary-50 to-canvas p-5">
+      <h2 className="text-sm font-medium">{label}</h2>
+      <div className="mt-auto min-w-0 pt-4">
+        <p className="text-[clamp(1.25rem,2vw,2rem)] leading-tight font-semibold tabular-nums [overflow-wrap:anywhere]">
+          {value}
+        </p>
+        {detail ? <p className="mt-1 text-xs text-field-hint">{detail}</p> : null}
+      </div>
+    </article>
+  );
+}
+
 const tones = { verified: "success", pending: "pending", unverified: "neutral" } as const;
-const firstColumns: TableColumn<Employee>[] = [
+const firstColumns = [
   {
     key: "employee",
     label: "Employee",
@@ -239,7 +283,7 @@ const firstColumns: TableColumn<Employee>[] = [
     ),
   },
   { key: "date", label: "Date Joined", render: ({ createdAt }) => date(createdAt) },
-];
+] as const satisfies readonly TableColumn<Employee>[];
 const activityColumns: TableColumn<Activity>[] = [
   { key: "reference", label: "Reference", render: ({ reference }) => reference },
   { key: "destination", label: "Destination", render: ({ destination }) => destination },
@@ -256,6 +300,29 @@ const activityColumns: TableColumn<Activity>[] = [
   },
   { key: "money", label: "Amount", render: ({ money }) => formatMoney(money) },
 ];
+function OverviewSearch({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label>
+      <span className="sr-only">{label}</span>
+      <input
+        type="search"
+        value={value}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        placeholder="Search"
+        className={`h-11 max-w-36 rounded-lg border border-border bg-surface px-3 text-sm ${focus}`}
+      />
+    </label>
+  );
+}
+
 export function AdminOverview({
   greeting,
   name,
@@ -272,30 +339,65 @@ export function AdminOverview({
   users: CursorPage<Employee>;
   activity: CursorPage<Activity>;
 }) {
+  const [userSearch, setUserSearch] = useState("");
+  const [salarySearch, setSalarySearch] = useState("");
+  const visibleUsers = {
+    ...users,
+    data: users.data.filter(({ name, email }) =>
+      `${name} ${email}`.toLowerCase().includes(userSearch.trim().toLowerCase()),
+    ),
+  };
+  const visibleActivity = {
+    ...activity,
+    data: activity.data.filter(({ reference, destination }) =>
+      `${reference} ${destination}`.toLowerCase().includes(salarySearch.trim().toLowerCase()),
+    ),
+  };
   return (
     <Frame active="/" title={`${greeting}, ${name}!`} subtitle={date(createdAt)}>
       <Content {...state}>
         <div className="grid gap-5">
           <Stats summary={summary} includePaid />
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="grid gap-4 lg:grid-cols-2">
             <Panel
               title="Recent Users"
               actions={
+                <OverviewSearch label="Search recent users" value={userSearch} onChange={setUserSearch} />
+              }
+            >
+              <DataTable
+                label="Recent users"
+                columns={firstColumns}
+                rows={visibleUsers}
+                emptyState={<EmptyState title="No recent users found" />}
+              />
+              <div className="flex justify-end">
                 <Link
                   href="/users"
                   className={`inline-flex min-h-11 items-center text-sm text-primary-700 ${focus}`}
                 >
                   View Full List
                 </Link>
+              </div>
+            </Panel>
+            <Panel
+              title="Recent Salary Payment"
+              actions={
+                <OverviewSearch
+                  label="Search salary payments"
+                  value={salarySearch}
+                  onChange={setSalarySearch}
+                />
               }
             >
-              <DataTable label="Recent users" columns={firstColumns} rows={users} />
-            </Panel>
-            <Panel title="Recent Salary Payment">
-              <Details
-                items={activity.data.map((row) => ({ label: row.reference, value: formatMoney(row.money) }))}
+              <DataTable
+                label="Recent salary payments"
+                columns={activityColumns.filter(({ key }) => key !== "category")}
+                rows={visibleActivity}
+                emptyState={
+                  <EmptyState title={salarySearch ? "No matching payments" : "No salary payments yet"} />
+                }
               />
-              {!activity.data.length ? <EmptyState title="No test runs yet" /> : null}
             </Panel>
           </div>
         </div>
@@ -340,7 +442,10 @@ export function AdminUsers({
   ...state
 }: UserScreenProps) {
   const columns: TableColumn<Employee>[] = [
-    ...firstColumns,
+    firstColumns[0],
+    { key: "country", label: "Country", render: ({ country }) => country },
+    firstColumns[2],
+    firstColumns[1],
     {
       key: "salaryAccount",
       label: "Salary Account",
@@ -354,7 +459,6 @@ export function AdminUsers({
           "Pending"
         ),
     },
-    { key: "country", label: "Country", render: ({ country }) => country },
     { key: "paid", label: "Total Amount Paid", render: ({ paid }) => formatMoney(paid) },
     { key: "payday", label: "Pay Date", render: ({ payday }) => payday },
     { key: "salary", label: "Salary Amount", render: ({ salary }) => formatMoney(salary) },
@@ -364,7 +468,6 @@ export function AdminUsers({
       render: ({ id, verification, salaryAccount }) => (
         <Button
           size="sm"
-          variant="outline"
           disabled={verification !== "verified" || !salaryAccount}
           onClick={() => onSelect(id)}
         >
@@ -443,11 +546,11 @@ export function AdminUsers({
 }
 
 export const userTabs = [
-  { key: "activity", label: "Financial activity" },
+  { key: "activity", label: "Transactions" },
   { key: "rules", label: "Split rules" },
   { key: "wallets", label: "Wallets" },
   { key: "beneficiaries", label: "Beneficiaries" },
-  { key: "details", label: "Account details" },
+  { key: "details", label: "Profile & Verification" },
 ] as const;
 export type DetailTab = (typeof userTabs)[number]["key"];
 type WalletSummary = { name: string; category: string; money: Money; basisPoints: number };
@@ -495,30 +598,41 @@ export function AdminUserDetail({
     { key: "category", label: "Category", render: ({ category }) => category },
   ];
   return (
-    <Frame active="/users" title={user.name} subtitle={`Users / ${user.name}`}>
+    <Frame active="/users" title="Users" subtitle={user.name}>
       <Content {...state}>
         <div className="grid gap-5">
-          <section className="flex flex-wrap items-center gap-4 rounded-[20px] bg-primary-50 p-5">
+          <section className="flex min-h-[149px] flex-wrap items-center gap-4 rounded-[20px] bg-gray-50 p-5 md:px-7">
             <Avatar src={user.avatarUrl} name={user.name} size={72} />
             <div className="min-w-0">
-              <p className="text-xl font-semibold">{user.name}</p>
-              <p className="break-all text-sm">{user.email}</p>
-              <p className="mt-1 text-sm text-gray-700">
-                Country: {user.country} · Joined: {date(user.createdAt)}
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-2xl font-semibold [overflow-wrap:anywhere]">{user.name}</h2>
+                <StatusBadge tone={tones[user.verification]}>
+                  <span className="capitalize">{user.verification}</span>
+                </StatusBadge>
+              </div>
+              <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-field-hint">
+                <span className="[overflow-wrap:anywhere]">{user.email}</span>
+                <span>Country: {user.country || "Unavailable"}</span>
+                <span>Joined: {date(user.createdAt)}</span>
               </p>
             </div>
           </section>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {[
-              ["Active Wallet", wallets.data.length],
-              ["Saved Beneficiaries", beneficiaries.data.length],
-              ["Expected Salary Date", user.payday],
-              ["Active Split Rule", splitRules.data.length],
-            ].map(([label, value]) => (
-              <Panel key={label} title={String(label)}>
-                <p className="text-2xl font-semibold">{value}</p>
-              </Panel>
-            ))}
+            <StaffMetric
+              label="Active Wallet"
+              value={wallets.data.length}
+              detail={
+                wallets.data.length
+                  ? `Cumulative balance: ${formatMoney({ amountMinor: wallets.data.reduce((total, wallet) => total + wallet.money.amountMinor, 0), currency: "NGN" })}`
+                  : undefined
+              }
+            />
+            <StaffMetric label="Saved Beneficiaries" value={beneficiaries.data.length} />
+            <StaffMetric label="Active Split Rule" value={splitRules.data.length} />
+            <StaffMetric
+              label="Expected Salary Date"
+              value={user.payday > 0 ? `Day ${user.payday} of the month` : "Not set"}
+            />
           </div>
           <Tabs items={userTabs} value={tab} onChange={onTab} label="Employee details" />
           <div key={tab} className="paysplit-swap grid min-w-0 gap-5">
@@ -535,19 +649,49 @@ export function AdminUserDetail({
             {tab === "wallets" ? (
               <>
                 <div className="grid gap-4 sm:grid-cols-3">
-                  {wallets.data.map((wallet) => (
-                    <Panel key={wallet.name} title={wallet.name}>
-                      <p className="text-sm text-gray-700">{wallet.category}</p>
-                      <p className="my-3 text-xl font-semibold">{formatMoney(wallet.money)}</p>
-                      <progress
-                        className="w-full accent-primary-600"
-                        max={10000}
-                        value={Math.min(10000, wallet.basisPoints)}
-                        aria-label={`${wallet.name} target progress`}
-                      />
-                      <p className="text-xs">{formatPercent(wallet.basisPoints)}</p>
-                    </Panel>
-                  ))}
+                  {wallets.data.map((wallet) => {
+                    const category = wallet.category.trim().toLowerCase();
+                    const tone =
+                      category === "vacation"
+                        ? { card: "from-success-bg", icon: "bg-success" }
+                        : category === "emergency"
+                          ? { card: "from-danger-bg", icon: "bg-danger" }
+                          : category === "investment"
+                            ? { card: "from-violet-600/15", icon: "bg-violet-600" }
+                            : { card: "from-primary-50", icon: "bg-primary-600" };
+                    return (
+                      <article
+                        key={wallet.name}
+                        className={`min-w-0 rounded-[20px] bg-linear-to-b to-surface p-5 ${tone.card}`}
+                      >
+                        <div className="mb-5 flex flex-wrap items-start justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span
+                              className={`grid size-11 shrink-0 place-items-center rounded-lg ${tone.icon}`}
+                            >
+                              <WalletSymbol category={wallet.category} />
+                            </span>
+                            <div className="min-w-0">
+                              <h3 className="text-sm font-semibold [overflow-wrap:anywhere]">
+                                {wallet.name}
+                              </h3>
+                              <p className="text-xs text-field-hint">{wallet.category}</p>
+                            </div>
+                          </div>
+                          <p className="text-xl font-semibold tabular-nums [overflow-wrap:anywhere]">
+                            {formatMoney(wallet.money)}
+                          </p>
+                        </div>
+                        <progress
+                          className="w-full accent-primary-600"
+                          max={10000}
+                          value={Math.min(10000, wallet.basisPoints)}
+                          aria-label={`${wallet.name} target progress`}
+                        />
+                        <p className="mt-1 text-right text-xs">{formatPercent(wallet.basisPoints)}</p>
+                      </article>
+                    );
+                  })}
                 </div>
                 <Panel title="All Wallet Activity">
                   <DataTable label="Wallet activity" columns={activityColumns} rows={activity} />
@@ -560,7 +704,7 @@ export function AdminUserDetail({
               </Panel>
             ) : null}
             {tab === "details" ? (
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)]">
                 <Panel title="Account Details">
                   <Details
                     items={[
@@ -578,12 +722,12 @@ export function AdminUserDetail({
                   <Details
                     items={[
                       {
-                        label: "Biometric Selfie",
-                        value: <StatusBadge tone={tones[user.verification]}>{user.verification}</StatusBadge>,
-                      },
-                      {
-                        label: "Government ID / BVN / NIN",
-                        value: user.verification === "verified" ? "Verified" : "Awaiting review",
+                        label: "Overall verification",
+                        value: (
+                          <StatusBadge tone={tones[user.verification]}>
+                            <span className="capitalize">{user.verification}</span>
+                          </StatusBadge>
+                        ),
                       },
                     ]}
                   />
@@ -625,10 +769,14 @@ export function AdminSettings({
     <Frame active="/settings" title="Settings">
       <Content {...state}>
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <Panel title="Administrator">
-            <Avatar src={staff.avatarUrl} name={name} size={72} className="mb-4" />
-            <p className="text-xl font-semibold">{name}</p>
-            <StatusBadge tone="info">{staff.roleLabel}</StatusBadge>
+          <Panel title="Profile">
+            <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-gray-50 p-4">
+              <Avatar src={staff.avatarUrl} name={name} size={64} />
+              <div className="min-w-0">
+                <p className="text-xl font-semibold [overflow-wrap:anywhere]">{name}</p>
+                <StatusBadge tone="info">{staff.roleLabel}</StatusBadge>
+              </div>
+            </div>
             <Details
               items={[
                 { label: "Account ID", value: email },
@@ -741,7 +889,7 @@ export function AdminLogin({
         <header className="flex h-[72px] items-center border-b border-border px-5 sm:px-8">
           <Brand />
         </header>
-        <main className="paysplit-page-enter mx-auto w-full max-w-[588px] px-5 py-10 sm:px-6">
+        <main className="paysplit-page-enter mx-auto w-full max-w-[442px] px-5 py-10 sm:px-6">
           <header className="mb-6 text-center">
             <h1 className="text-2xl font-medium">{recovery ? "Forgot password?" : "Welcome back!"}</h1>
             <p className="mt-1 text-sm text-gray-700">

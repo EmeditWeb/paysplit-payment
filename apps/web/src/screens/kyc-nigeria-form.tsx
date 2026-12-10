@@ -2,7 +2,7 @@
 
 import { Button, Input, Select } from "@paysplit/ui";
 import { type FormEvent, useState } from "react";
-import type { FormContract } from "./shared";
+import { type FormContract, focus } from "./shared";
 
 const methods = [
   { label: "BVN", value: "BVN" },
@@ -24,6 +24,11 @@ export function KycNigeriaForm({
   const [method, setMethod] = useState(initialMethod);
   const [number, setNumber] = useState("");
 
+  function chooseMethod(next: KycIdentityMethod) {
+    setMethod(next);
+    setNumber("");
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -34,17 +39,31 @@ export function KycNigeriaForm({
   return (
     <div className="paysplit-swap grid gap-3.5">
       <form className="grid gap-3.5" onSubmit={submit} aria-busy={submitting}>
+        <fieldset aria-label="Select Identity Verification Method" className="hidden md:block">
+          <legend className="mb-1.5 text-sm font-medium">Select Identity Verification Method</legend>
+          <div className="flex w-fit flex-wrap gap-1 rounded-lg bg-gray-50 p-1">
+            {(["BVN", "NIN"] as const).map((identifier) => (
+              <button
+                key={identifier}
+                type="button"
+                aria-pressed={method === identifier}
+                onClick={() => chooseMethod(identifier)}
+                className={`min-h-11 rounded-lg px-3 text-xs text-field-hint aria-pressed:bg-surface aria-pressed:font-semibold aria-pressed:text-charcoal ${focus}`}
+              >
+                {identifier === "BVN" ? "Bank Verification Number (BVN)" : "National ID (NIN)"}
+              </button>
+            ))}
+          </div>
+        </fieldset>
         <Select
+          className="md:hidden"
           name="identityMethod"
           label="Select Identity Verification Method"
           options={methods}
           value={method}
           required
           {...(errors?.identityMethod ? { error: errors.identityMethod } : {})}
-          onChange={(event) => {
-            setMethod(event.currentTarget.value === "NIN" ? "NIN" : "BVN");
-            setNumber("");
-          }}
+          onChange={(event) => chooseMethod(event.currentTarget.value === "NIN" ? "NIN" : "BVN")}
         />
         <Input
           key={method}

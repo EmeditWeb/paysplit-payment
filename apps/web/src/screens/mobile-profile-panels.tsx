@@ -1,6 +1,7 @@
 import { Avatar, Button, formatMoney, Input, StatusBadge } from "@paysplit/ui";
 import type { Account } from "./fixtures";
 import { ProfileMenuIcon } from "./mobile-settings-menu";
+import { useProfileIdentity } from "./profile-identity";
 import { ProfilePhotoButton } from "./profile-photo-button";
 import type { Device, Profile } from "./settings";
 import { type Field, type FormContract, focus, formatDate, ScreenForm } from "./shared";
@@ -24,6 +25,7 @@ export function MobileProfileDetails({
 }) {
   const { firstName, lastName, email, phoneNumber, employerName, monthlySalary, payday } = profile;
   const fullName = [firstName, lastName].filter(Boolean).join(" ");
+  const { accountId } = useProfileIdentity();
   const field: Field = { name: "fullName", label: "Full Name", initial: fullName, autoComplete: "name" };
   return (
     <div className="paysplit-mobile-profile-form grid gap-4 md:hidden">
@@ -62,6 +64,7 @@ export function MobileProfileDetails({
             });
         }}
       >
+        <Input label="Account ID" value={accountId ?? ""} placeholder="Unavailable" readOnly />
         <Input label="Email address" value={email} placeholder="Not set" readOnly />
         <Input label="Mobile Phone Number" value={phoneNumber} placeholder="Not set" readOnly />
         <Input label="Employer" value={employerName} placeholder="Not set" readOnly />

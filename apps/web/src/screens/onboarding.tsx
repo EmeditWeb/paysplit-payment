@@ -31,6 +31,7 @@ import {
   Tabs,
   WebFrame,
 } from "./shared";
+import { VerificationCodeField } from "./verification-code-field";
 
 export type KycStage = "profile" | "nigeria" | "international" | "verify" | "liveness" | "approved";
 const regionChoices = [
@@ -119,17 +120,17 @@ export function KycScreen({
       }}
     >
       <ScreenContent {...state}>
-        <div className={`${styles.grid} mx-auto grid gap-3.5 lg:grid-cols-[minmax(0,492fr)_minmax(0,860fr)]`}>
+        <div className={`${styles.grid} mx-auto grid gap-3.5 md:grid-cols-[minmax(0,492fr)_minmax(0,860fr)]`}>
           <Panel
             title="Verification progress"
-            className={`${styles.panel} ${styles.progress} hidden md:block`}
+            className={`${styles.panel} ${styles.progress} ${styles.desktopProgress} hidden md:block`}
           >
             <Image
               className="mx-auto my-3.5 hidden lg:block"
               src="/screens/kyc.png"
               alt=""
-              width={124}
-              height={124}
+              width={118}
+              height={118}
               unoptimized
             />
             <KycStepper layout="compact" currentStep={step} />
@@ -140,90 +141,129 @@ export function KycScreen({
           <div className={`${styles.progress} md:hidden`}>
             <KycStepper layout="compact" currentStep={step} />
           </div>
-          <Panel
-            className={`${styles.panel} max-md:border-transparent max-md:bg-transparent max-md:p-0`}
-            title={
-              stage === "profile"
-                ? "Profile Basics"
-                : region
-                  ? "Select Verification Region"
-                  : stage === "verify"
-                    ? `Verify ${identityMethod}`
-                    : "Biometric Liveness Verification"
-            }
-            actions={
-              <div className="hidden gap-2 md:flex">
-                <Button variant="outline" disabled={step === 0} onClick={onPrevious}>
-                  Previous
-                </Button>
-                <Button variant="outline" onClick={onSkip}>
-                  Skip step
-                </Button>
-              </div>
-            }
+          <section
+            className={`${styles.formPanel} min-w-0 rounded-[20px] md:border md:border-border md:bg-gray-50 md:p-2`}
           >
-            <div className={`${styles.fields} mx-auto grid w-full max-w-[612px] gap-4 py-4 md:py-8`}>
-              {stage === "profile" ? (
-                <>
-                  <p className="text-gray-700">
-                    Choose your country and enter the mobile number you’ll use for verification.
-                  </p>
-                  <KycProfileForm {...form} />
-                </>
-              ) : null}
-              {region ? (
-                <>
-                  <p className="text-gray-700">
-                    Provide government identification credentials corresponding to your country.
-                  </p>
-                  <Tabs
-                    items={regionChoices}
-                    value={stage}
-                    onChange={onStageChange}
-                    label="Verification region"
-                  />
-                  {stage === "nigeria" ? (
-                    <KycNigeriaForm {...form} initialMethod={identityMethod} testNumbers={testNumbers} />
-                  ) : (
-                    <ScreenForm {...form} fields={international} label="Submit for verification" />
-                  )}
-                </>
-              ) : null}
-              {stage === "verify" ? (
-                <>
-                  <p className="text-gray-700">
-                    {codeSent
-                      ? `Enter the code sent to ${phoneHint} to verify your ${identityMethod}.`
-                      : `Verification codes for ${identityMethod} are not available yet.`}
-                  </p>
-                  <ScreenForm {...form} fields={verification} label={`Verify ${identityMethod}`} />
-                  <Button variant="text" className="min-h-11 justify-self-start" onClick={onResend}>
-                    Didn’t get a code? Click to resend.
-                  </Button>
-                </>
-              ) : null}
-              {liveness ? (
-                <div className="grid gap-4">
-                  <div className="relative mx-auto grid aspect-[272/380] w-full max-w-[272px] place-items-center overflow-hidden rounded-[48%] border border-primary-150 bg-primary-50">
-                    {camera}
-                    <span
-                      aria-hidden="true"
-                      className="relative h-3/4 w-3/4 rounded-[50%] border-2 border-dashed border-primary-600"
-                    />
-                  </div>
-                  <div className="text-center">
-                    <p className="text-lg font-semibold">Checking your face</p>
-                    <p className="mx-auto mt-1 max-w-[17rem] text-sm text-gray-700" aria-live="polite">
-                      {livenessPrompt}
-                    </p>
-                  </div>
-                  <Button className="h-12" disabled={submitting} onClick={onCapture}>
-                    {submitting ? "Verifying…" : captureLabel}
-                  </Button>
-                </div>
-              ) : null}
+            <div className="hidden min-h-11 items-center justify-between gap-2 px-2 md:flex">
+              <Button variant="text" size="sm" disabled={step === 0} onClick={onPrevious}>
+                <span aria-hidden="true">‹</span> Previous
+              </Button>
+              <Button variant="text" size="sm" onClick={onSkip}>
+                Skip step <span aria-hidden="true">›</span>
+              </Button>
             </div>
-          </Panel>
+            <div className="rounded-[18px] md:h-[calc(100%-2.75rem)] md:border md:border-border md:bg-surface">
+              <div
+                className={`${styles.fields} mx-auto grid w-full max-w-[700px] content-start gap-4 py-4 md:min-h-[680px] md:px-8 md:py-12`}
+              >
+                <h2 className="text-lg font-semibold md:text-[26px] md:leading-tight">
+                  {stage === "profile"
+                    ? "Profile Basics"
+                    : region
+                      ? "Select Verification Region"
+                      : stage === "verify"
+                        ? `Verify ${identityMethod}`
+                        : "Biometric Liveness Verification"}
+                </h2>
+                {stage === "profile" ? (
+                  <>
+                    <p className="text-gray-700">
+                      Choose your country and enter the mobile number you’ll use for verification.
+                    </p>
+                    <KycProfileForm {...form} />
+                  </>
+                ) : null}
+                {region ? (
+                  <>
+                    <p className="text-gray-700">
+                      Provide government identification credentials corresponding to your country.
+                    </p>
+                    <div className="md:hidden">
+                      <Tabs
+                        items={regionChoices}
+                        value={stage}
+                        onChange={onStageChange}
+                        label="Verification region"
+                      />
+                    </div>
+                    <fieldset
+                      aria-label="Verification region"
+                      className="hidden gap-3 md:grid lg:grid-cols-2"
+                    >
+                      {regionChoices.map(({ key, label }) => (
+                        <button
+                          key={key}
+                          type="button"
+                          aria-pressed={stage === key}
+                          onClick={() => onStageChange(key)}
+                          className={`flex min-h-16 items-center justify-between gap-2 rounded-xl border border-border px-3 text-left text-sm aria-pressed:border-charcoal ${focus}`}
+                        >
+                          <span>
+                            <span className="block font-medium">{label}</span>
+                            <span className="block text-xs text-field-hint">
+                              {key === "nigeria" ? "BVN or NIN" : "Passport or Driver’s License"}
+                            </span>
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className={`size-3.5 shrink-0 rounded-full border border-border ${stage === key ? "border-charcoal bg-charcoal" : ""}`}
+                          />
+                        </button>
+                      ))}
+                    </fieldset>
+                    {stage === "nigeria" ? (
+                      <KycNigeriaForm {...form} initialMethod={identityMethod} testNumbers={testNumbers} />
+                    ) : (
+                      <ScreenForm {...form} fields={international} label="Submit for verification" />
+                    )}
+                  </>
+                ) : null}
+                {stage === "verify" ? (
+                  <>
+                    <p className="text-gray-700">
+                      {codeSent
+                        ? `Enter the code sent to ${phoneHint} to verify your ${identityMethod}.`
+                        : `Verification codes for ${identityMethod} are not available yet.`}
+                    </p>
+                    <ScreenForm
+                      {...form}
+                      fields={verification}
+                      label={`Verify ${identityMethod}`}
+                      renderField={() => <VerificationCodeField error={errors?.code} />}
+                    />
+                    <Button variant="text" className="min-h-11 justify-self-start" onClick={onResend}>
+                      Didn’t get a code? Click to resend.
+                    </Button>
+                  </>
+                ) : null}
+                {liveness ? (
+                  <div className="grid gap-4">
+                    <p className="text-sm text-field-hint">
+                      Ensure you are in good lighting. Look directly into the camera frame.
+                    </p>
+                    <div className="grid place-items-center rounded-xl md:bg-gray-50 md:py-5">
+                      <div className="relative mx-auto grid aspect-[272/380] w-full max-w-[272px] place-items-center overflow-hidden rounded-[48%] border border-primary-150 bg-primary-50">
+                        {camera}
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none relative h-3/4 w-3/4 rounded-[50%] border-2 border-dashed border-primary-600"
+                        />
+                      </div>
+                    </div>
+                    <div className="text-center">
+                      <p className="text-sm font-medium">Position your face inside the oval</p>
+                      <p className="mx-auto mt-1 max-w-[17rem] text-sm text-gray-700" aria-live="polite">
+                        {livenessPrompt}
+                      </p>
+                    </div>
+                    <Button className="h-12" disabled={submitting} onClick={onCapture}>
+                      {submitting ? "Verifying…" : captureLabel}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </section>
         </div>
         <Modal
           open={stage === "approved"}
@@ -231,8 +271,18 @@ export function KycScreen({
           mobileIcon
           onClose={onClose}
           title="Identity Approved"
+          className="paysplit-confirmed-dialog paysplit-identity-completion"
           width={415}
-          icon={<Image src="/foundations/step-complete.svg" width={32} height={32} alt="" unoptimized />}
+          icon={
+            <Image
+              className="relative z-10 md:size-28"
+              src="/app-design/onboarding-badge.svg"
+              width={80}
+              height={80}
+              alt=""
+              unoptimized
+            />
+          }
           description="Your identity and liveness check have been authenticated by the provider."
           actions={<ActionLink href="/setup">Continue to Setup Checklist</ActionLink>}
         >
@@ -299,12 +349,16 @@ export function SetupScreen({
       <Modal
         open
         mobilePage
-        className={stage === "complete" ? "paysplit-mobile-account-setup" : ""}
+        className={
+          stage === "complete"
+            ? "paysplit-mobile-account-setup paysplit-setup-dialog"
+            : "paysplit-setup-dialog"
+        }
         onClose={onClose}
         wide
         headerImageSrc="/screens/modal-header.jpg"
         title="Configure your Salary Partitions"
-        description="Add your salary source and choose how to distribute incoming funds."
+        description="Complete your salary setup to activate automated payroll distribution."
       >
         <div className="grid gap-5">
           <div className={`paysplit-mobile-setup-progress ${stage === "complete" ? "hidden md:block" : ""}`}>
@@ -317,9 +371,14 @@ export function SetupScreen({
             {stage === "income" ? (
               <ScreenForm
                 {...form}
+                twoColumns
                 fields={withInitial(incomeFields, initial?.income)}
-                label="Continue"
-                mobileLabel="Next"
+                label="Next"
+                secondary={
+                  <Button className="hidden grow md:inline-flex" variant="outline" onClick={onSkip}>
+                    Skip
+                  </Button>
+                }
               />
             ) : null}
             {payment ? (
