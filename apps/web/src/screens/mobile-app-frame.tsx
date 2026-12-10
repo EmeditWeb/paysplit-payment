@@ -19,7 +19,7 @@ export type MobileFrameOptions = {
   back?: string | (() => void);
   hideNavigation?: boolean;
   actions?: ReactNode;
-  home?: { name: string; date: string; activity?: string };
+  home?: { name: string; date: string };
   toolbar?: ReactNode;
 };
 
@@ -74,7 +74,7 @@ export function MobileAppHeader({
     );
     const profileStyle = `flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-sm text-left ${focus}`;
     return (
-      <header className="paysplit-mobile-home relative isolate flex min-h-64 flex-col justify-between gap-3 overflow-hidden px-4 pt-5 pb-9 text-white md:hidden">
+      <header className="paysplit-mobile-home relative isolate min-h-64 overflow-hidden px-4 pt-5 text-white md:hidden">
         <PaySplitCardArtwork placement="dashboard" cardholderName={home.name} />
         <div className="relative flex items-start justify-between gap-3">
           <h1 className="sr-only">Home</h1>
@@ -103,18 +103,6 @@ export function MobileAppHeader({
             </button>
           ) : null}
         </div>
-        {home.activity && onNotifications ? (
-          <button
-            type="button"
-            onClick={onNotifications}
-            className={`relative grid min-h-12 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-white/20 bg-[#0b192a]/95 px-3 py-2 text-left ${focus}`}
-          >
-            <span className="min-w-0 break-words text-sm">{home.activity}</span>
-            <span className="text-sm font-medium text-[#9bd6ff]">View</span>
-          </button>
-        ) : (
-          <span />
-        )}
       </header>
     );
   }

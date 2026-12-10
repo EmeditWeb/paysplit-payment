@@ -12,7 +12,7 @@ const filters = [
   { key: "read", label: "Read" },
 ] as const;
 
-export function notificationTitle(transaction: Transaction) {
+function notificationTitle(transaction: Transaction) {
   if (transaction.destinationType === "salary" && transaction.status === "successful")
     return "Salary received";
   const status = transaction.status === "successful" ? "completed" : transaction.status;

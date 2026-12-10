@@ -14,7 +14,7 @@ import {
 } from "@paysplit/ui";
 import Image from "next/image";
 import { useState } from "react";
-import { DashboardNotifications, notificationTitle } from "./dashboard-notifications";
+import { DashboardNotifications } from "./dashboard-notifications";
 import type { Account, CashPeriod, Transaction, Wallet } from "./fixtures";
 import { Ledger } from "./ledger";
 import { DashboardMetrics } from "./mobile-dashboard-metrics";
@@ -204,7 +204,6 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
   const member = useMember();
   const gate = useGate();
   const [modal, setModal] = useState(openModal ?? null);
-  const latestActivity = data.transactions.data[0];
   return (
     <WebFrame
       active="/dashboard"
@@ -212,7 +211,6 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
         home: {
           name: data.name,
           date: data.createdAt,
-          ...(latestActivity ? { activity: notificationTitle(latestActivity) } : {}),
         },
       }}
       title={`${data.greeting}, ${data.name}!`}
