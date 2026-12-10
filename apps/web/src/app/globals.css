@@ -158,7 +158,7 @@
   }
 }
 
-:root[data-paysplit-theme="dark"]:not(:has([data-paysplit-fixed-theme])) img:is([src="/app-design/back.svg"], [src^="/app-design/profile-"]) {
+:root[data-paysplit-theme="dark"]:not(:has([data-paysplit-fixed-theme])) img[src="/app-design/back.svg"] {
   filter: invert(1);
 }
 

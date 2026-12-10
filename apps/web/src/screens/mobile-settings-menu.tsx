@@ -23,6 +23,16 @@ const sections = [
   },
 ] satisfies readonly { title: string; items: readonly { label: string; tab: SettingsTab; icon: string }[] }[];
 
+function ProfileMenuIcon({ name }: { name: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="size-6 shrink-0 bg-charcoal"
+      style={{ mask: `url("/app-design/profile-${name}.svg") center / contain no-repeat` }}
+    />
+  );
+}
+
 export function MobileSettingsMenu({
   profile,
   avatarUrl,
@@ -70,14 +80,7 @@ export function MobileSettingsMenu({
                   className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-sm px-4 text-left text-sm font-medium ${focus}`}
                 >
                   <span className="flex min-w-0 items-center gap-3">
-                    <Image
-                      src="/app-design/profile-account.svg"
-                      width={24}
-                      height={24}
-                      alt=""
-                      className="shrink-0"
-                      unoptimized
-                    />
+                    <ProfileMenuIcon name="account" />
                     Account Details
                   </span>
                   <Image
@@ -99,14 +102,7 @@ export function MobileSettingsMenu({
                   className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-sm px-4 text-left text-sm font-medium ${focus}`}
                 >
                   <span className="flex min-w-0 items-center gap-3">
-                    <Image
-                      src={`/app-design/profile-${icon}.svg`}
-                      width={24}
-                      height={24}
-                      alt=""
-                      className="shrink-0"
-                      unoptimized
-                    />
+                    <ProfileMenuIcon name={icon} />
                     {label}
                   </span>
                   <Image
