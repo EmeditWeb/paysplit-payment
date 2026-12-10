@@ -209,8 +209,10 @@ const series = [
 const ticks = [3, 2, 1, 0, -1, -2, -3];
 const periodDate = new Intl.DateTimeFormat("en-NG", { month: "long", year: "numeric", timeZone: "UTC" });
 
-function changeText(change: number | null) {
-  return change === null ? "N/A" : `${change > 0 ? "+" : ""}${formatPercent(change)}`;
+/** With nothing to compare to, or no change, it is 0% with the sign of the amount beside it. */
+function changeText(change: number | null, amountMinor: number) {
+  if (!change) return amountMinor < 0 ? "-0%" : "+0%";
+  return `${change > 0 ? "+" : ""}${formatPercent(change)}`;
 }
 
 function CashPlot({
@@ -252,6 +254,7 @@ function CashPlot({
       tone,
       value: `${amountMinor > 0 ? "+" : ""}${dashboardMoney({ ...amount, amountMinor })}`,
       change,
+      changeLabel: changeText(change, amountMinor),
     };
   });
   return (
@@ -330,8 +333,8 @@ function CashPlot({
                 value={selected}
                 aria-valuetext={`${selectedDate}: ${amounts
                   .map(
-                    ({ label, value, change }) =>
-                      `${label} ${value}, ${change === null ? "no previous month activity" : `${changeText(change)} from last month`}`,
+                    ({ label, value, change, changeLabel }) =>
+                      `${label} ${value}, ${change === null ? "no previous month activity" : `${changeLabel} from last month`}`,
                   )
                   .join("; ")}`}
                 onChange={(event) => setPosition(event.currentTarget.valueAsNumber)}
@@ -346,7 +349,7 @@ function CashPlot({
             style={tooltipPosition}
           >
             <p className="mb-1 text-[10px] leading-tight font-semibold sm:text-xs">{selectedDate}</p>
-            {amounts.map(({ key, tone, value, change }) => (
+            {amounts.map(({ key, tone, value, change, changeLabel }) => (
               <div
                 key={key}
                 className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-1 py-0.5 text-[9px] leading-tight sm:text-[10px]"
@@ -354,12 +357,8 @@ function CashPlot({
                 <span className="size-1.5 self-center rounded-full" style={{ background: colors[tone] }} />
                 <span className="min-w-0 flex flex-wrap items-baseline gap-x-1 font-medium tabular-nums [overflow-wrap:anywhere]">
                   {value}
-                  <span
-                    className={
-                      change === null ? "text-field-hint" : change < 0 ? "text-danger" : "text-success"
-                    }
-                  >
-                    {changeText(change)}
+                  <span className={!change ? "text-field-hint" : change < 0 ? "text-danger" : "text-success"}>
+                    {changeLabel}
                   </span>
                 </span>
               </div>
