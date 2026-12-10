@@ -165,7 +165,11 @@ export function AuthScreen({
       </div>
       <Modal
         open
-        className={flow === "welcome" ? "paysplit-confirmed-dialog" : "paysplit-desktop-auth-dialog"}
+        className={
+          flow === "welcome"
+            ? "paysplit-confirmed-dialog"
+            : `paysplit-desktop-auth-dialog${isEntryForm ? " max-md:[&_.paysplit-dialog-heading>button]:hidden max-md:[&_.paysplit-dialog-heading>div:first-child]:left-4" : ""}`
+        }
         mobilePage
         mobileIcon={flow === "welcome"}
         {...(flow === "verify-email" ? { mobileTitle: "Check Your Email" } : {})}
