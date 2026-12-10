@@ -3,6 +3,7 @@
 import { Button, KycStepper, Modal, SetupStepper, StatusBadge } from "@paysplit/ui";
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { useCompletionSound } from "./completion-sound";
 import {
   bankFields,
   DestinationForm,
@@ -14,6 +15,7 @@ import {
 import styles from "./kyc.module.css";
 import { type KycIdentityMethod, KycNigeriaForm } from "./kyc-nigeria-form";
 import { KycProfileForm } from "./kyc-profile-form";
+import { MobileSetupFlow } from "./mobile-setup-flow";
 import { PaySplitCardArtwork } from "./paysplit-card-art";
 import {
   ActionLink,
@@ -99,6 +101,7 @@ export function KycScreen({
   const form = { onSubmit, submitting, ...(errors ? { errors } : {}) };
   const region = stage === "nigeria" || stage === "international";
   const liveness = stage === "liveness" || stage === "approved";
+  useCompletionSound(stage === "approved");
   return (
     <WebFrame
       active="/dashboard"
@@ -278,12 +281,14 @@ export function SetupScreen({
     stage === "complete" ? 4 : stage === "rule" ? 3 : stage === "recipient" ? 2 : stage === "wallet" ? 1 : 0;
   const form = { onSubmit, submitting, ...(errors ? { errors } : {}) };
   const payment = stage === "bank" || stage === "card";
+  useCompletionSound(stage === "complete" || (payment && state.status === "success"));
   return (
     <>
       {background}
       <Modal
         open
         mobilePage
+        className={stage === "complete" ? "paysplit-mobile-account-setup" : ""}
         onClose={onClose}
         wide
         headerImageSrc="/screens/modal-header.jpg"
@@ -291,11 +296,13 @@ export function SetupScreen({
         description="Add your salary source and choose how to distribute incoming funds."
       >
         <div className="grid gap-5">
-          <div className="paysplit-mobile-setup-progress">
+          <div className={`paysplit-mobile-setup-progress ${stage === "complete" ? "hidden md:block" : ""}`}>
             <SetupStepper currentStep={step} />
           </div>
           <ScreenContent {...state}>
-            <h3 className="mb-4 text-lg font-semibold">{setupTitles[stage]}</h3>
+            <h3 className={`mb-4 text-lg font-semibold ${stage === "complete" ? "hidden md:block" : ""}`}>
+              {setupTitles[stage]}
+            </h3>
             {stage === "income" ? (
               <ScreenForm {...form} fields={incomeFields} label="Continue" mobileLabel="Next" />
             ) : null}
@@ -332,11 +339,14 @@ export function SetupScreen({
               <RuleForm {...form} wallets={wallets} beneficiaries={beneficiaries} label="Complete Setup" />
             ) : null}
             {stage === "complete" ? (
-              <div className="grid justify-items-center gap-4 py-4 text-center">
-                <StatusBadge tone="success">Setup complete</StatusBadge>
-                <p>Your salary, wallets and split rule are ready.</p>
-                <ActionLink href="/dashboard">Launch Dashboard</ActionLink>
-              </div>
+              <>
+                <MobileSetupFlow stage="verified" />
+                <div className="hidden justify-items-center gap-4 py-4 text-center md:grid">
+                  <StatusBadge tone="success">Setup complete</StatusBadge>
+                  <p>Your salary, wallets and split rule are ready.</p>
+                  <ActionLink href="/dashboard">Launch Dashboard</ActionLink>
+                </div>
+              </>
             ) : null}
           </ScreenContent>
           {stage !== "income" && stage !== "complete" ? (

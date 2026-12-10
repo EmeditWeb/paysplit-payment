@@ -188,7 +188,9 @@ export function DestinationsScreen({
           <MobileActionSuccess
             title={tab === "wallets" ? "Wallet Created Successfully" : "Beneficiary Added"}
             description={
-              tab === "wallets" ? "Your wallet is ready to use." : "Your beneficiary is ready to use."
+              tab === "wallets"
+                ? "Your wallet has been created successfully!"
+                : "Your beneficiary is ready to use."
             }
           />
         }
@@ -222,15 +224,15 @@ export function DestinationsScreen({
             <Panel title="All Beneficiaries">
               <div className="md:hidden">
                 {beneficiaries.data.length ? (
-                  <ul className="divide-y divide-border">
+                  <ul className="grid gap-3">
                     {beneficiaries.data.map((beneficiary) => (
                       <li key={beneficiary.id}>
                         <Link
                           href={`/destinations/beneficiaries/${beneficiary.id}`}
-                          className={`flex min-h-[64px] items-center justify-between gap-2 rounded-sm px-1 py-2 ${focus}`}
+                          className={`flex min-h-[64px] items-center justify-between gap-3 rounded-[20px] border border-border bg-surface px-3 py-3 ${focus}`}
                         >
                           <div className="min-w-0">
-                            <p className="break-words font-semibold">{beneficiary.name}</p>
+                            <p className="break-words text-sm font-semibold">{beneficiary.name}</p>
                             <p className="text-sm text-gray-700 [overflow-wrap:anywhere]">
                               {beneficiary.bankName}
                             </p>
@@ -270,8 +272,10 @@ export function DestinationsScreen({
           open={dialog === "wallet" || dialog === "beneficiary"}
           onClose={() => onOpen(null)}
           wide
-          headerImageSrc="/screens/modal-header.jpg"
+          className="paysplit-destination-sheet"
+          headerImageSrc="/app-design/sheet-header.jpg"
           title={dialog === "wallet" ? "Create New Wallet" : "Add Recipient / Beneficiary"}
+          mobileTitle={dialog === "wallet" ? "Create New Wallet" : "Add Beneficiary"}
         >
           <DestinationForm
             kind={dialog === "wallet" ? "wallet" : "beneficiary"}

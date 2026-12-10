@@ -1,6 +1,6 @@
 "use client";
 
-import type { CursorPage } from "@paysplit/ui";
+import { type CursorPage, Toast } from "@paysplit/ui";
 import { useState } from "react";
 import { type AuthFlow, AuthScreen } from "@/screens/auth";
 import {
@@ -143,7 +143,26 @@ function ReviewScreen({
     ),
     empty,
   );
-  const dashboard = variant === "onboarding" ? { ...fixture, onboarding: "kyc" as const } : fixture;
+  const dashboard =
+    variant === "onboarding"
+      ? { ...fixture, onboarding: "kyc" as const }
+      : variant === "onboarding-setup"
+        ? { ...fixture, onboarding: "setup" as const }
+        : variant === "before-deposit"
+          ? {
+              ...fixture,
+              balance: asMoney(0),
+              allocated: asMoney(0),
+              walletBalance: asMoney(0),
+              remaining: asMoney(0),
+              nextSplitAt: null,
+              cashFlow: [],
+              parts: [],
+              transactions: page([]),
+              wallets: page([]),
+              changeBasisPoints: 0,
+            }
+          : fixture;
 
   if (screen === "auth") {
     return (
@@ -308,24 +327,32 @@ function ReviewScreen({
     );
   if (screen === "settings")
     return (
-      <SettingsScreen
-        {...state}
-        {...form}
-        profile={profile}
-        salaryAccount={salaryAccount}
-        wallets={page(wallets)}
-        devices={page(devices)}
-        tab={tab}
-        onTabChange={setTab}
-        onRevoke={(id) => setDevices((previous) => previous.filter((device) => device.id !== id))}
-        preferences={preferences}
-        onPreferenceChange={(key, checked) => setPreferences((previous) => ({ ...previous, [key]: checked }))}
-        openAccount={accountOpen}
-        onAccountChange={setAccountOpen}
-        tier="Tier 2"
-        onPhotoChange={noAction}
-        photoUploading={false}
-      />
+      <>
+        <SettingsScreen
+          {...state}
+          {...form}
+          status={status === "success" ? "default" : status}
+          profile={profile}
+          salaryAccount={salaryAccount}
+          wallets={page(wallets)}
+          devices={page(devices)}
+          tab={tab}
+          onTabChange={setTab}
+          onRevoke={(id) => setDevices((previous) => previous.filter((device) => device.id !== id))}
+          preferences={preferences}
+          onPreferenceChange={(key, checked) =>
+            setPreferences((previous) => ({ ...previous, [key]: checked }))
+          }
+          openAccount={accountOpen}
+          onAccountChange={setAccountOpen}
+          tier="Tier 2"
+          onPhotoChange={noAction}
+          photoUploading={false}
+        />
+        {status === "success" ? (
+          <Toast tone="success" title="Changes saved" onDismiss={() => setStatus("default")} />
+        ) : null}
+      </>
     );
   if (screen === "analytics") return <AnalyticsScreen {...state} data={fixture} onExport={succeeded} />;
   return (
@@ -335,12 +362,11 @@ function ReviewScreen({
       onExport={succeeded}
       onSignOut={succeeded}
       openModal={
-        variant === "profile" ||
-        variant === "notifications" ||
-        variant === "signOut" ||
-        variant === "onboarding"
-          ? variant
-          : null
+        variant.startsWith("onboarding")
+          ? "onboarding"
+          : variant === "profile" || variant === "notifications" || variant === "signOut"
+            ? variant
+            : null
       }
     />
   );

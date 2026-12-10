@@ -44,9 +44,12 @@ const sections = [
     screen: "dashboard",
     entries: [
       ["Dashboard", ""],
+      ["Before first deposit", "before-deposit"],
       ["Notifications", "notifications"],
       ["Account details", "profile"],
-      ["Account setup", "onboarding"],
+      ["Account setup: Continue to KYC", "onboarding"],
+      ["Account setup: Continue to Setup Checklist", "onboarding-setup"],
+      ["Account setup: Go to Dashboard", "onboarding-complete"],
       ["Sign out", "signOut"],
     ],
   },

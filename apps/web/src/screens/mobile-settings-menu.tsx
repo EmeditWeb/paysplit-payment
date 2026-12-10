@@ -1,142 +1,156 @@
-import { Avatar, Button, StatusBadge } from "@paysplit/ui";
-import Image from "next/image";
-import Link from "next/link";
+import { Avatar } from "@paysplit/ui";
+import { useState } from "react";
+import { useProfileIdentity } from "./profile-identity";
 import type { Profile, SettingsTab } from "./settings";
 import { focus } from "./shared";
 
-const sections = [
-  {
-    title: "Main",
-    items: [
-      { label: "Profile Details", tab: "profile", icon: "details" },
-      { label: "Salary income source", tab: "salary", icon: "account" },
-      { label: "Notification Preference", tab: "notifications", icon: "notifications" },
-    ],
-  },
-  {
-    title: "Security",
-    items: [
-      { label: "Change Password", tab: "security", icon: "security" },
-      { label: "Device Management", tab: "devices", icon: "devices" },
-    ],
-  },
-] satisfies readonly { title: string; items: readonly { label: string; tab: SettingsTab; icon: string }[] }[];
+export function ProfileMenuIcon({ name, danger = false }: { name: string; danger?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`size-6 shrink-0 ${danger ? "bg-danger" : "bg-charcoal"}`}
+      style={{ mask: `url("/app-design/profile-${name}.svg") center / contain no-repeat` }}
+    />
+  );
+}
+
+function ProfileMenuRows({
+  rows,
+  danger = false,
+}: {
+  rows: readonly { label: string; icon: string; action: () => void }[];
+  danger?: boolean;
+}) {
+  return (
+    <ul className="divide-y divide-border overflow-hidden rounded-[20px] border border-border bg-surface">
+      {rows.map(({ label, icon, action }) => (
+        <li key={label}>
+          <button
+            type="button"
+            onClick={action}
+            className={`flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left text-[15px] font-medium hover:bg-gray-50 ${danger ? "text-danger" : "text-charcoal"} ${focus}`}
+          >
+            <ProfileMenuIcon name={icon} danger={danger} />
+            {label}
+            {danger ? null : (
+              <span
+                aria-hidden="true"
+                className="ml-auto size-[18px] shrink-0 bg-field-hint"
+                style={{
+                  mask: 'url("/foundations/chevron.svg") center / contain no-repeat',
+                  rotate: "-90deg",
+                }}
+              />
+            )}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export function MobileSettingsMenu({
   profile,
   avatarUrl,
-  tier,
-  photoUploading,
-  onChoosePhoto,
   onSelect,
   onAccountDetails,
+  onLogout,
+  onDelete,
+  onSecurity,
 }: {
   profile: Profile;
   avatarUrl: string | null;
-  tier: string;
-  photoUploading: boolean;
-  onChoosePhoto: () => void;
   onSelect: (tab: SettingsTab) => void;
   onAccountDetails: () => void;
+  onLogout: () => void;
+  onDelete: () => void;
+  onSecurity: (feature: "2 Factor Authentication" | "Biometrics") => void;
 }) {
   const name = [profile.firstName, profile.lastName].filter(Boolean).join(" ");
+  const { accountId, username } = useProfileIdentity();
+  const [copied, setCopied] = useState(false);
   return (
     <div className="grid gap-4 md:hidden">
-      <div className="flex items-center gap-3 rounded-2xl border border-border bg-surface p-4">
-        <Avatar src={avatarUrl} name={name} size={48} />
-        <div className="min-w-0">
-          <p className="break-words font-semibold">{name || "Your profile"}</p>
-          <p className="text-sm text-field-hint [overflow-wrap:anywhere]">{profile.email}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3">
-            <StatusBadge tone="info">{tier}</StatusBadge>
-            <Button
+      <div className="grid rounded-[20px] border border-border bg-surface px-3 py-1.5">
+        <button
+          type="button"
+          aria-label="Profile Details"
+          onClick={() => onSelect("profile")}
+          className={`flex min-h-14 items-center gap-3 rounded-sm text-left ${focus}`}
+        >
+          <Avatar src={avatarUrl} name={name} size={44} />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold [overflow-wrap:anywhere]">
+              {name || "Your profile"}
+            </span>
+            <span className="block text-sm text-field-hint [overflow-wrap:anywhere]">
+              {username ? `@${username}` : "Username not set"}
+            </span>
+          </span>
+          <ProfileMenuIcon name="details" />
+        </button>
+        <div className="flex min-h-12 items-center gap-2 border-t border-border text-xs">
+          <span className="shrink-0 text-field-hint">Account ID</span>
+          <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">
+            {accountId || "Unavailable"}
+          </span>
+          {accountId ? (
+            <button
               type="button"
-              size="sm"
-              variant="text"
-              className="min-h-11"
-              disabled={photoUploading}
-              onClick={onChoosePhoto}
+              aria-label="Copy account ID"
+              onClick={() =>
+                void navigator.clipboard
+                  ?.writeText(accountId)
+                  .then(() => setCopied(true))
+                  .catch(() => undefined)
+              }
+              className={`grid size-12 shrink-0 place-items-center rounded-sm hover:bg-gray-50 ${focus}`}
             >
-              {photoUploading ? "Uploading photo..." : avatarUrl ? "Change photo" : "Add photo"}
-            </Button>
-          </div>
+              <ProfileMenuIcon name="copy" />
+            </button>
+          ) : null}
+          <span className="sr-only" role="status">
+            {copied ? "Account ID copied" : null}
+          </span>
         </div>
       </div>
-      {sections.map(({ title, items }) => (
-        <section key={title}>
-          <h2 className="mb-2 text-sm font-semibold text-gray-700">{title}</h2>
-          <ul className="divide-y divide-border rounded-2xl border border-border bg-surface">
-            {title === "Main" ? (
-              <li>
-                <button
-                  type="button"
-                  onClick={onAccountDetails}
-                  className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-sm px-4 text-left text-sm font-medium ${focus}`}
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <Image
-                      src="/app-design/profile-account.svg"
-                      width={24}
-                      height={24}
-                      alt=""
-                      className="shrink-0"
-                      unoptimized
-                    />
-                    Account Details
-                  </span>
-                  <Image
-                    src="/foundations/chevron.svg"
-                    alt=""
-                    width={24}
-                    height={24}
-                    className="-rotate-90"
-                    unoptimized
-                  />
-                </button>
-              </li>
-            ) : null}
-            {items.map(({ label, tab, icon }) => (
-              <li key={tab}>
-                <button
-                  type="button"
-                  onClick={() => onSelect(tab)}
-                  className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-sm px-4 text-left text-sm font-medium ${focus}`}
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <Image
-                      src={`/app-design/profile-${icon}.svg`}
-                      width={24}
-                      height={24}
-                      alt=""
-                      className="shrink-0"
-                      unoptimized
-                    />
-                    {label}
-                  </span>
-                  <Image
-                    src="/foundations/chevron.svg"
-                    alt=""
-                    width={24}
-                    height={24}
-                    className="-rotate-90"
-                    unoptimized
-                  />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
       <section>
-        <h2 className="mb-2 text-sm font-semibold text-gray-700">Actions</h2>
-        <div className="grid divide-y divide-border rounded-2xl border border-border bg-surface px-4">
-          <Link
-            className={`inline-flex min-h-12 items-center text-sm text-primary-700 ${focus}`}
-            href="/contact"
-          >
-            Contact support
-          </Link>
-        </div>
+        <h2 className="mb-2 text-sm font-semibold">Main</h2>
+        <ProfileMenuRows
+          rows={[
+            { label: "Account Details", icon: "account", action: onAccountDetails },
+            {
+              label: "Notification Preference",
+              icon: "notifications",
+              action: () => onSelect("notifications"),
+            },
+          ]}
+        />
+      </section>
+      <section>
+        <h2 className="mb-2 text-sm font-semibold">Security</h2>
+        <ProfileMenuRows
+          rows={[
+            { label: "Change Password", icon: "security", action: () => onSelect("security") },
+            {
+              label: "2 Factor Authentication",
+              icon: "mfa",
+              action: () => onSecurity("2 Factor Authentication"),
+            },
+            { label: "Device Management", icon: "devices", action: () => onSelect("devices") },
+            { label: "Biometrics", icon: "biometrics", action: () => onSecurity("Biometrics") },
+          ]}
+        />
+      </section>
+      <section>
+        <h2 className="mb-2 text-sm font-semibold">Actions</h2>
+        <ProfileMenuRows
+          danger
+          rows={[
+            { label: "Logout", icon: "logout", action: onLogout },
+            { label: "Delete Account", icon: "delete", action: onDelete },
+          ]}
+        />
       </section>
     </div>
   );

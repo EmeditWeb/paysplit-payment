@@ -1,19 +1,30 @@
 "use client";
 
 import { Button } from "@paysplit/ui";
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { useCompletionSound } from "./completion-sound";
 import { focus } from "./shared";
 
 export function MobileActionSuccess({ title, description }: { title: string; description: string }) {
   const [visible, setVisible] = useState(true);
+  useCompletionSound(visible);
   if (!visible) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 md:hidden">
+    <div className="fixed inset-0 z-50 grid items-end bg-black/50 md:hidden">
       <section
         aria-label={title}
-        className="pointer-events-auto mx-auto grid max-w-md gap-4 rounded-t-[32px] border border-border bg-surface p-5 text-center shadow-2xl"
+        className="paysplit-success-sheet mx-auto grid min-h-[340px] w-full max-w-md content-between gap-4 overflow-hidden rounded-t-[32px] bg-surface p-4 text-center shadow-2xl"
       >
+        <Image
+          src="/app-design/onboarding-badge.svg"
+          width={91}
+          height={91}
+          alt=""
+          className="mx-auto mt-7"
+          unoptimized
+        />
         <div role="status">
           <h2 className="text-xl font-semibold">{title}</h2>
           <p className="mt-1 text-sm text-gray-700">{description}</p>

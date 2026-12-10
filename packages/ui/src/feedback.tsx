@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { TimedToast } from "./timed-toast";
 
 export type StatusTone = "success" | "danger" | "pending" | "neutral" | "info";
 const tones: Record<StatusTone, string> = {
@@ -56,10 +57,11 @@ export type ToastProps = {
   description?: string;
   open?: boolean;
   onDismiss?: () => void;
+  durationMs?: number;
 };
 
-export function Toast({ tone, title, description, open = true, onDismiss }: ToastProps) {
-  return (
+export function Toast({ tone, title, description, open = true, onDismiss, durationMs }: ToastProps) {
+  const content = (
     <div role={tone === "danger" ? "alert" : "status"} aria-atomic="true">
       {open ? (
         <div
@@ -82,5 +84,14 @@ export function Toast({ tone, title, description, open = true, onDismiss }: Toas
         </div>
       ) : null}
     </div>
+  );
+
+  const duration = durationMs ?? (tone === "success" && onDismiss ? 2500 : 0);
+  return open && duration > 0 ? (
+    <TimedToast key={`${tone}:${title}:${duration}`} durationMs={duration} onDismiss={onDismiss}>
+      {content}
+    </TimedToast>
+  ) : (
+    content
   );
 }

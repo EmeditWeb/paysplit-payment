@@ -4,7 +4,9 @@ import { Button, Input, Modal } from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { useCompletionSound } from "./completion-sound";
 import LandingScreen from "./landing";
+import { MobileSetupSteps } from "./mobile-setup-flow";
 import {
   ActionLink,
   type Field,
@@ -104,7 +106,7 @@ const screens: Record<
   welcome: {
     title: "Welcome to PaySplit",
     description:
-      "Your account and security credentials are confirmed. Personalise your profile and set up your salary partitions.",
+      "Your account has been created successfully. Personalise your profile and set up your salary partitions.",
     fields: [],
     label: "Continue to KYC",
   },
@@ -162,6 +164,7 @@ export function AuthScreen({
   ...state
 }: AuthScreenProps) {
   const screen = screens[flow];
+  useCompletionSound(flow === "welcome" && state.status !== "error" && state.status !== "loading");
   const isEntryForm = flow === "sign-in" || flow === "sign-up";
   return (
     <div
@@ -215,6 +218,7 @@ export function AuthScreen({
                 alt=""
                 width={118}
                 height={118}
+                loading="eager"
                 className="md:hidden"
                 unoptimized
               />
@@ -229,7 +233,10 @@ export function AuthScreen({
         >
           {flow === "welcome" ? (
             <div className="paysplit-auth-completion grid gap-4">
-              <div className="grid gap-4 md:grid-cols-2">
+              <div className="md:hidden">
+                <MobileSetupSteps welcome completed={1} />
+              </div>
+              <div className="hidden gap-4 md:grid md:grid-cols-2">
                 <div className="rounded-sm border border-border p-5 max-md:bg-surface">
                   <p className="mb-2 w-fit rounded-lg bg-primary-100 px-2 py-0.5 text-xs font-medium text-primary-700">
                     Step 1

@@ -121,7 +121,7 @@
   }
 
   .paysplit-app-main {
-    padding-block-end: calc(7rem + env(safe-area-inset-bottom));
+    padding-block-end: calc(5.25rem + env(safe-area-inset-bottom));
   }
 
   .paysplit-mobile-home {
@@ -158,7 +158,7 @@
   }
 }
 
-:root[data-paysplit-theme="dark"]:not(:has([data-paysplit-fixed-theme])) img:is([src="/app-design/back.svg"], [src^="/app-design/profile-"]) {
+:root[data-paysplit-theme="dark"]:not(:has([data-paysplit-fixed-theme])) img[src="/app-design/back.svg"] {
   filter: invert(1);
 }
 
@@ -250,18 +250,282 @@
     text-align: center;
   }
 
+  .paysplit-splash {
+    background: linear-gradient(180deg, #33a7f5 67%, #17669d);
+  }
+
   .paysplit-splash-logo {
-    animation: paysplit-splash-enter 800ms ease-out both;
+    animation: paysplit-splash-enter 6s ease-out both;
+  }
+
+  .paysplit-splash-loader span {
+    position: relative;
+    display: block;
+    width: 22px;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 3px;
+    background-color: #ffffff52;
+  }
+
+  .paysplit-splash-loader span::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+    background: linear-gradient(90deg, transparent, #fff 52%, transparent);
+    animation: paysplit-splash-sweep 1.35s ease-in-out infinite;
+  }
+
+  @keyframes paysplit-splash-sweep {
+    0%, 10% { transform: translateX(-100%); }
+    70%, 100% { transform: translateX(100%); }
   }
 
   @keyframes paysplit-splash-enter {
-    from { opacity: 0.85; }
-    to { opacity: 1; }
+    from { opacity: 0.97; }
+    12%, 100% { opacity: 1; }
   }
 }
 
 @media (max-width: 47.999rem) and (prefers-reduced-motion: reduce) {
   .paysplit-splash-logo {
     animation-timing-function: step-end;
+  }
+
+  .paysplit-splash-loader span::after {
+    animation: none;
+    opacity: .55;
+  }
+}
+
+@media (max-width: 47.999rem) {
+  .paysplit-mobile-account-setup {
+    inset: auto 0 0;
+    height: auto;
+    max-height: calc(100dvh - 2.875rem);
+    border-radius: 1.5rem 1.5rem 0 0;
+    background: var(--color-canvas);
+  }
+
+  .paysplit-mobile-account-setup > .paysplit-dialog-heading {
+    min-height: 3rem;
+    padding: 0;
+  }
+
+  .paysplit-mobile-account-setup > .paysplit-dialog-heading :is(h2, p),
+  .paysplit-mobile-account-setup > .paysplit-dialog-actions {
+    display: none;
+  }
+
+  .paysplit-mobile-account-setup > .paysplit-dialog-heading button {
+    z-index: 1;
+    top: 0;
+    right: .75rem;
+  }
+
+  .paysplit-mobile-account-setup > .paysplit-dialog-heading button img {
+    width: 20px;
+    height: 20px;
+  }
+
+  .paysplit-account-setup-flow > :is(a, button) {
+    min-height: 3rem;
+    height: auto;
+    font-size: .875rem;
+  }
+
+  .paysplit-account-setup-hero,
+  .paysplit-success-sheet {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .paysplit-account-setup-hero::before,
+  .paysplit-success-sheet::before,
+  .paysplit-auth[data-auth-flow="welcome"] .paysplit-dialog-heading::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+    content: "";
+    background: url("/app-design/onboarding-rays.svg") center top -18.5rem / 56.875rem auto no-repeat;
+  }
+
+  .paysplit-account-setup-hero {
+    --setup-ring-size: clamp(4.75rem, 23vw, 6rem);
+    --setup-rays-size: calc(var(--setup-ring-size) * 7.71186);
+  }
+
+  .paysplit-setup-ring {
+    width: var(--setup-ring-size);
+    height: var(--setup-ring-size);
+  }
+
+  .paysplit-account-setup-hero::before {
+    background-size: var(--setup-rays-size) auto;
+    background-position: center calc((var(--setup-ring-size) - var(--setup-rays-size)) / 2);
+    mask-image: radial-gradient(ellipse 64% 88% at 50% calc(var(--setup-ring-size) / 2), black, transparent);
+    opacity: .5;
+  }
+
+  :root[data-paysplit-theme="dark"]:not(:has([data-paysplit-fixed-theme])) .paysplit-account-setup-hero::before {
+    opacity: .28;
+  }
+
+  .paysplit-success-sheet::before {
+    background-size: 43.875rem auto;
+    background-position: center top -16rem;
+  }
+
+  .paysplit-auth[data-auth-flow="welcome"] .paysplit-dialog-heading {
+    isolation: isolate;
+    background: none;
+    padding-block-end: 1.75rem;
+  }
+
+  .paysplit-auth[data-auth-flow="welcome"] .paysplit-dialog-heading::before {
+    block-size: min(36.5rem, 100dvh);
+    background-position: center top -20.5rem;
+  }
+
+  .paysplit-auth[data-auth-flow="welcome"] .paysplit-dialog-heading > button {
+    visibility: hidden;
+  }
+
+  .paysplit-auth[data-auth-flow="welcome"] .paysplit-dialog-heading h2 {
+    font-size: 1.25rem;
+  }
+
+  .paysplit-auth-completion-actions {
+    position: sticky;
+    bottom: 0;
+    padding-block: .75rem max(.75rem, env(safe-area-inset-bottom));
+    background-color: var(--color-canvas);
+  }
+
+  .paysplit-notifications-dialog > .paysplit-dialog-heading {
+    background-color: var(--color-surface);
+  }
+
+  .paysplit-destination-sheet > .paysplit-dialog-heading {
+    padding-block-start: 2.75rem;
+    padding-block-end: 3rem;
+  }
+
+  .paysplit-destination-sheet > .paysplit-dialog-heading > div:first-child {
+    height: 6rem;
+  }
+
+  .paysplit-destination-sheet > .paysplit-dialog-heading h2 {
+    position: relative;
+  }
+
+  .paysplit-destination-sheet form button[type="submit"] {
+    order: -1;
+    min-height: 3.125rem;
+    height: auto;
+    border: 1px solid var(--color-border);
+    background-color: var(--color-surface);
+    color: var(--color-primary-700);
+  }
+
+  .paysplit-destination-sheet .paysplit-create-rule-link {
+    min-height: 3.125rem;
+    background-color: var(--color-primary-500);
+    color: var(--color-on-primary);
+  }
+}
+
+@media (max-width: 47.999rem) and (prefers-reduced-motion: no-preference) {
+  .paysplit-auth[data-auth-flow="welcome"] .paysplit-dialog-heading::before,
+  .paysplit-success-sheet::before {
+    animation: paysplit-celebration-rays 4s ease-out both;
+  }
+
+  img[src="/app-design/onboarding-badge.svg"] {
+    animation: paysplit-celebration-badge 620ms cubic-bezier(.2, .75, .29, 1.2) both;
+  }
+
+  @keyframes paysplit-celebration-rays {
+    from { opacity: .18; scale: .96; }
+    23% { opacity: 1; }
+    to { opacity: .72; scale: 1.06; }
+  }
+
+  @keyframes paysplit-celebration-badge {
+    from { opacity: 0; scale: .72; }
+    to { opacity: 1; scale: 1; }
+  }
+}
+
+@media (max-width: 47.999rem) and (max-height: 680px) {
+  .paysplit-mobile-account-setup {
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .paysplit-mobile-account-setup > .paysplit-dialog-heading {
+    min-height: 2.75rem;
+  }
+
+  .paysplit-mobile-account-setup > .paysplit-dialog-heading + div {
+    padding-block-end: .875rem;
+  }
+
+  .paysplit-account-setup-flow,
+  .paysplit-account-setup-flow ol {
+    gap: .5rem;
+  }
+
+  .paysplit-account-setup-hero {
+    --setup-ring-size: clamp(3.5rem, 12dvh, 4.5rem);
+    gap: .375rem;
+  }
+
+  .paysplit-account-setup-flow li {
+    grid-template-columns: 4.125rem minmax(0, 1fr);
+    align-items: center;
+    gap: .5rem;
+    padding-block: .4375rem;
+  }
+
+  .paysplit-account-setup-flow li > div:first-child {
+    display: grid;
+    justify-items: start;
+    gap: .125rem;
+  }
+}
+
+@media (max-width: 47.999rem) and (max-height: 440px) and (orientation: landscape) {
+  .paysplit-account-setup-flow {
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    align-items: center;
+  }
+
+  .paysplit-account-setup-flow > :is(a, button) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 47.999rem) {
+  .paysplit-profile-screen .paysplit-app-frame > header:nth-child(2) {
+    background: transparent;
+    border-bottom: 0;
+  }
+
+  .paysplit-profile-account-dialog[open] > .paysplit-dialog-heading {
+    background: transparent;
+  }
+
+  .paysplit-profile-account-dialog[open] > .paysplit-dialog-heading + div {
+    padding-top: 1rem;
+  }
+
+  .paysplit-mobile-profile-form form input, .paysplit-mobile-profile-form form button[type="submit"] {
+    min-height: 3.125rem;
+    height: 3.125rem;
+  }
+
+  .paysplit-mobile-profile-form input[readonly] {
+    color: var(--color-field-label);
   }
 }

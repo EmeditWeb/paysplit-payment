@@ -19,7 +19,7 @@ export type MobileFrameOptions = {
   back?: string | (() => void);
   hideNavigation?: boolean;
   actions?: ReactNode;
-  home?: { name: string; date: string; activity?: string };
+  home?: { name: string; date: string };
   toolbar?: ReactNode;
 };
 
@@ -74,7 +74,7 @@ export function MobileAppHeader({
     );
     const profileStyle = `flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-sm text-left ${focus}`;
     return (
-      <header className="paysplit-mobile-home relative isolate flex min-h-64 flex-col justify-between gap-3 overflow-hidden px-4 pt-5 pb-9 text-white md:hidden">
+      <header className="paysplit-mobile-home relative isolate min-h-56 overflow-hidden px-4 pt-3 text-white md:hidden">
         <PaySplitCardArtwork placement="dashboard" cardholderName={home.name} />
         <div className="relative flex items-start justify-between gap-3">
           <h1 className="sr-only">Home</h1>
@@ -103,25 +103,13 @@ export function MobileAppHeader({
             </button>
           ) : null}
         </div>
-        {home.activity && onNotifications ? (
-          <button
-            type="button"
-            onClick={onNotifications}
-            className={`relative grid min-h-12 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-white/20 bg-[#0b192a]/95 px-3 py-2 text-left ${focus}`}
-          >
-            <span className="min-w-0 break-words text-sm">{home.activity}</span>
-            <span className="text-sm font-medium text-[#9bd6ff]">View</span>
-          </button>
-        ) : (
-          <span />
-        )}
       </header>
     );
   }
 
   if (mobile?.toolbar) {
     return (
-      <header className="border-b border-border bg-surface px-4 py-3 md:hidden">
+      <header className="border-b border-border bg-surface px-4 py-1.5 md:hidden">
         <h1 className="sr-only">{mobile.title ?? title}</h1>
         {mobile.toolbar}
       </header>
@@ -130,22 +118,26 @@ export function MobileAppHeader({
 
   const tools = mobile?.actions === undefined ? actions : mobile.actions;
   const back = mobile?.back;
-  const headerTools = !back && mobile?.hideNavigation;
+  const headerTools = mobile?.hideNavigation;
+  const heading = mobile?.title ?? title;
+  if (back) {
+    return (
+      <header className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-border bg-surface px-4 py-1.5 md:hidden">
+        <div className="flex min-w-0 flex-[1_1_9rem] items-center gap-2">
+          <MobileBack back={back} />
+          <h1 className="min-w-0 text-lg leading-tight font-semibold [overflow-wrap:anywhere]">{heading}</h1>
+        </div>
+        {tools ? <div className="ml-auto flex max-w-full flex-wrap justify-end gap-1.5">{tools}</div> : null}
+      </header>
+    );
+  }
   return (
-    <header className="border-b border-border bg-surface px-4 py-3 md:hidden">
-      <div
-        className={
-          back
-            ? "flex min-h-11 items-center gap-3"
-            : "grid min-h-11 grid-cols-[1fr_auto_1fr] items-center gap-2"
-        }
-      >
-        {back ? <MobileBack back={back} /> : <span />}
-        <h1 className={`min-w-0 text-lg leading-tight font-semibold ${back ? "" : "text-center"}`}>
-          {mobile?.title ?? title}
-        </h1>
+    <header className="border-b border-border bg-surface px-4 py-1.5 md:hidden">
+      <div className="grid min-h-11 grid-cols-[1fr_auto_1fr] items-center gap-2">
+        <span />
+        <h1 className="min-w-0 text-center text-lg leading-tight font-semibold">{heading}</h1>
         {headerTools ? <div className="justify-self-end">{tools}</div> : null}
-        {back || headerTools ? null : (
+        {headerTools ? null : (
           <Link
             href="/settings"
             className={`${iconTarget} justify-self-end`}
@@ -156,7 +148,7 @@ export function MobileAppHeader({
         )}
       </div>
       {tools && !headerTools ? (
-        <div className="mt-2 flex flex-wrap items-center justify-end gap-2">{tools}</div>
+        <div className="mt-1 flex flex-wrap items-center justify-end gap-1.5">{tools}</div>
       ) : null}
     </header>
   );
@@ -170,9 +162,11 @@ export function MobileAppNavigation({ active }: { active?: string | undefined })
 export function MobilePager({
   slides,
   label,
+  stableHeight = false,
 }: {
   slides: readonly { key: string; label: string; content: ReactNode }[];
   label: string;
+  stableHeight?: boolean;
 }) {
   const [selected, setSelected] = useState(0);
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -182,7 +176,7 @@ export function MobilePager({
   return (
     <section aria-label={label} className="min-w-0 md:hidden">
       <div
-        className="touch-pan-y"
+        className={stableHeight ? "grid touch-pan-y" : "touch-pan-y"}
         onTouchStart={(event) => {
           const touch = event.touches[0];
           if (touch) swipe.current = { x: touch.clientX, y: touch.clientY };
@@ -197,7 +191,17 @@ export function MobilePager({
           setSelected(Math.max(0, Math.min(slides.length - 1, index + (dx < 0 ? 1 : -1))));
         }}
       >
-        {slide.content}
+        {stableHeight
+          ? slides.map((item, page) => (
+              <div
+                key={item.key}
+                className={`col-start-1 row-start-1 min-w-0 ${page === index ? "" : "invisible"}`}
+                inert={page !== index}
+              >
+                {item.content}
+              </div>
+            ))
+          : slide.content}
       </div>
       {slides.length > 1 ? (
         <fieldset className="flex flex-wrap items-center justify-center" aria-label={`${label} pages`}>

@@ -150,13 +150,13 @@ export function WebFrame({
                 key={href}
                 href={href}
                 aria-current={active === href ? "page" : undefined}
-                className={`flex min-h-12 items-center justify-center border-b-2 px-1 text-center text-xs leading-4 md:h-[63px] md:px-2 md:text-sm xl:px-3 ${focus} ${active === href ? "border-primary-500 font-semibold" : "border-transparent hover:bg-gray-50"}`}
+                className={`flex min-h-12 items-center justify-center border-b-2 px-1 text-center text-xs leading-4 md:h-14 md:px-2 md:text-sm xl:px-3 ${focus} ${active === href ? "border-primary-500 font-semibold" : "border-transparent hover:bg-gray-50"}`}
               >
                 {label}
               </Link>
             ))}
           </nav>
-          <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 py-2 md:col-start-3">
+          <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 py-1 md:col-start-3">
             {onSearch ? (
               <button className={utility} onClick={onSearch} type="button" aria-label="Search">
                 <Image src="/foundations/search.svg" alt="" width={20} height={20} unoptimized />
@@ -193,19 +193,21 @@ export function WebFrame({
         onNotifications={onNotifications}
       />
       <main
-        className={`mx-auto max-w-[1600px] px-4 pt-4 md:pt-0 md:pb-12 xl:px-9 ${mobile?.hideNavigation ? "pb-6" : "paysplit-app-main"}`}
+        className={`mx-auto max-w-[1600px] px-4 pt-2.5 md:pt-0 md:pb-12 xl:px-9 ${mobile?.hideNavigation ? "pb-6" : "paysplit-app-main"}`}
       >
         <div
           className={
             hero
-              ? "relative isolate -mx-4 mb-5 hidden min-h-56 md:flex flex-wrap content-end items-end justify-between gap-4 overflow-hidden bg-black px-4 py-5 text-white md:min-h-[341px] xl:-mx-9 xl:px-9"
-              : "hidden min-h-[100px] flex-wrap items-center justify-between gap-4 py-5 md:flex"
+              ? "relative isolate -mx-4 mb-4 hidden flex-wrap content-end items-end justify-between gap-3 overflow-hidden bg-black px-4 py-4 text-white md:flex md:min-h-[300px] xl:-mx-9 xl:px-9"
+              : "hidden flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2 md:flex"
           }
         >
           {hero}
           <div
             key={title}
-            className={hero ? "paysplit-page-enter relative z-10 min-w-0" : "paysplit-page-enter min-w-0"}
+            className={
+              hero ? "paysplit-page-enter relative z-10 min-w-0" : "paysplit-page-enter min-w-0 leading-tight"
+            }
           >
             <h1
               className={

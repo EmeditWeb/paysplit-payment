@@ -67,6 +67,15 @@ html {
   background: var(--color-canvas);
 }
 
+html:has(.paysplit-dialog:modal),
+body:has(.paysplit-dialog:modal) {
+  overflow: hidden;
+}
+
+.paysplit-dialog {
+  overscroll-behavior-y: contain;
+}
+
 /* Keep the page scrollable by touch, wheel, and keyboard. */
 html, .paysplit-dialog {
   scrollbar-width: none;
@@ -168,5 +177,24 @@ a:focus-visible .paysplit-wordmark {
     from { transform: translateX(0) rotate(0); }
     62% { transform: translateX(6px) rotate(300deg); }
     to { transform: translateX(0) rotate(360deg); }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-toast-phase="shown"] .paysplit-timed-toast {
+    animation: paysplit-toast-enter 160ms ease-out both;
+  }
+
+  [data-toast-phase="leaving"] .paysplit-timed-toast {
+    animation: paysplit-toast-exit 180ms ease-in both;
+  }
+
+  @keyframes paysplit-toast-enter {
+    from { opacity: 0; transform: translateY(.5rem) scale(.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  @keyframes paysplit-toast-exit {
+    to { opacity: 0; transform: translateY(.5rem) scale(.96); }
   }
 }

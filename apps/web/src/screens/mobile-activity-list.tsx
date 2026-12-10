@@ -20,15 +20,15 @@ export function MobileActivityList({
           const previous = index ? rows[index - 1]?.createdAt.slice(0, 7) : undefined;
           const newMonth = row.createdAt.slice(0, 7) !== previous;
           return (
-            <li key={row.id}>
+            <li key={row.id} className="mb-2">
               {newMonth ? (
-                <p className="bg-canvas px-3 py-2 text-sm font-semibold">
+                <p className="flex items-center gap-3 py-2 text-sm font-semibold after:h-px after:flex-1 after:bg-border">
                   {month.format(new Date(row.createdAt))}
                 </p>
               ) : null}
               <Link
                 href={`/transactions/${row.id}`}
-                className={`grid min-h-[64px] grid-cols-[minmax(0,1fr)_minmax(0,42%)] items-center gap-3 border-b border-border bg-surface px-3 py-2.5 ${focus}`}
+                className={`grid min-h-[64px] grid-cols-[minmax(0,1fr)_minmax(0,42%)] items-center gap-3 rounded-xl bg-surface px-3 py-2.5 ${focus}`}
               >
                 <div className="min-w-0">
                   <p className="text-sm font-semibold [overflow-wrap:anywhere]">{row.destination}</p>
