@@ -49,7 +49,7 @@ export type SplitRule = {
   condition: string;
   mode: string;
 };
-export type CashPeriod = { label: string; wallet: Money; beneficiary: Money };
+export type CashPeriod = { label: string; month?: string; wallet: Money; beneficiary: Money };
 export type Account = { accountNumber: string; name: string; bankName: string; status: "active" | "pending" };
 export const asMoney = (amountMinor: number): Money => ({ amountMinor, currency: "NGN" });
 export const page = <T>(data: T[], nextCursor: string | null = null): CursorPage<T> => ({ data, nextCursor });
@@ -234,6 +234,7 @@ export const cashFlow: CashPeriod[] = [
   ["Feb 26", 76, 48],
 ].map(([label, wallet, beneficiary]) => ({
   label: String(label),
+  month: new Date(`${String(label).slice(0, 3)} 1, 20${String(label).slice(-2)} 00:00 UTC`).toISOString(),
   wallet: asMoney(Number(wallet) * 100000),
   beneficiary: asMoney(Number(beneficiary) * 100000),
 }));

@@ -1,4 +1,5 @@
 import { Avatar } from "@paysplit/ui";
+import Link from "next/link";
 import { useState } from "react";
 import { useProfileIdentity } from "./profile-identity";
 import type { Profile, SettingsTab } from "./settings";
@@ -28,7 +29,7 @@ function ProfileMenuRows({
           <button
             type="button"
             onClick={action}
-            className={`flex min-h-[clamp(3rem,6.6dvh,4.25rem)] w-full items-center gap-3 px-3 py-2 text-left text-[15px] font-medium hover:bg-gray-50 ${danger ? "text-danger" : "text-charcoal"} ${focus}`}
+            className={`flex min-h-[clamp(3rem,5.8dvh,4.25rem)] w-full items-center gap-3 px-3 py-2 text-left text-[15px] font-medium hover:bg-gray-50 ${danger ? "text-danger" : "text-charcoal"} ${focus}`}
           >
             <ProfileMenuIcon name={icon} danger={danger} />
             {label}
@@ -53,6 +54,7 @@ export function MobileSettingsMenu({
   profile,
   avatarUrl,
   onSelect,
+  onUsername,
   onAccountDetails,
   onLogout,
   onDelete,
@@ -61,6 +63,7 @@ export function MobileSettingsMenu({
   profile: Profile;
   avatarUrl: string | null;
   onSelect: (tab: SettingsTab) => void;
+  onUsername: () => void;
   onAccountDetails: () => void;
   onLogout: () => void;
   onDelete: () => void;
@@ -70,7 +73,7 @@ export function MobileSettingsMenu({
   const { accountId, username } = useProfileIdentity();
   const [copied, setCopied] = useState(false);
   return (
-    <div className="grid gap-[clamp(1rem,2.4dvh,1.75rem)] md:hidden">
+    <div className="flex min-h-[calc(100dvh-6rem-env(safe-area-inset-bottom))] flex-col gap-[clamp(1rem,2.2dvh,1.75rem)] md:hidden">
       <div className="grid rounded-[20px] border border-border bg-surface px-3 py-1.5">
         <button
           type="button"
@@ -83,11 +86,19 @@ export function MobileSettingsMenu({
             <span className="block text-sm font-semibold [overflow-wrap:anywhere]">
               {name || "Your profile"}
             </span>
-            <span className="block text-sm text-field-hint [overflow-wrap:anywhere]">
-              {username ? `@${username}` : "Set your username"}
-            </span>
           </span>
           <ProfileMenuIcon name="details" />
+        </button>
+        <button
+          type="button"
+          aria-label={username ? "Edit username" : "Set your username"}
+          onClick={onUsername}
+          className={`flex min-h-12 items-center justify-between gap-2 rounded-sm border-t border-border text-left text-sm ${focus}`}
+        >
+          <span>Username</span>
+          <span className="text-primary-700 [overflow-wrap:anywhere]">
+            {username ? `@${username}` : "Set your username"}
+          </span>
         </button>
         <div className="flex min-h-12 items-center gap-2 border-t border-border text-xs">
           <span className="shrink-0 text-field-hint">Account ID</span>
@@ -152,6 +163,24 @@ export function MobileSettingsMenu({
           ]}
         />
       </section>
+      <nav
+        aria-label="Legal"
+        className="mt-auto -mb-5 flex items-center justify-center gap-[9px] text-xs text-field-hint"
+      >
+        <Link
+          href="/settings/terms"
+          className={`flex min-h-11 items-center rounded-sm px-2 no-underline hover:text-charcoal ${focus}`}
+        >
+          Terms of Service
+        </Link>
+        <span aria-hidden="true" className="h-3 w-px bg-field-hint" />
+        <Link
+          href="/settings/privacy"
+          className={`flex min-h-11 items-center rounded-sm px-2 no-underline hover:text-charcoal ${focus}`}
+        >
+          Privacy Policy
+        </Link>
+      </nav>
     </div>
   );
 }

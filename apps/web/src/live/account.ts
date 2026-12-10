@@ -167,6 +167,7 @@ export function dashboardData(
     nextSplitAt: hasActiveRule ? (split?.setup.salarySource?.nextPayday ?? null) : null,
     cashFlow: (summary?.cashFlow ?? []).map(
       (p): CashPeriod => ({
+        month: p.month,
         label: monthName.format(new Date(p.month)),
         wallet: p.wallet,
         beneficiary: p.beneficiary,

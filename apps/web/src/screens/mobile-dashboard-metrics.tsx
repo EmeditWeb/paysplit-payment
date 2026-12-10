@@ -52,10 +52,12 @@ function MobileMetric({
   return (
     <article className="grid h-full min-h-[139px] min-w-0 content-between gap-1.5 rounded-[20px] border border-primary-100 bg-surface px-3 pt-3 pb-2.5">
       <div className="flex items-center gap-1">
-        <h3 className="text-sm font-medium">{title}</h3>
+        <h3 className={`text-sm font-medium ${headerAction ? "text-primary-700" : "text-field-label"}`}>
+          {title}
+        </h3>
         {headerAction ? <span className="-my-3">{headerAction}</span> : null}
       </div>
-      <p className="min-w-0 text-[clamp(1.625rem,8vw,2rem)] leading-tight font-semibold tabular-nums [overflow-wrap:anywhere]">
+      <p className="min-w-0 text-[clamp(1.625rem,8vw,2rem)] leading-tight font-semibold tabular-nums text-charcoal [overflow-wrap:anywhere]">
         {value}
       </p>
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-2 text-xs text-field-hint">
@@ -81,11 +83,13 @@ function DesktopMetric({
       className={`flex min-h-[168px] min-w-0 flex-col justify-between rounded-[18px] px-4 py-5 xl:px-5 ${headerAction ? "bg-surface" : "bg-linear-to-b from-primary-50 via-primary-50/45 to-canvas"}`}
     >
       <div className="flex items-center gap-1">
-        <h2 className="text-sm font-medium">{title}</h2>
+        <h2 className={`text-sm font-medium ${headerAction ? "text-primary-700" : "text-field-label"}`}>
+          {title}
+        </h2>
         {headerAction ? <span className="-my-3">{headerAction}</span> : null}
       </div>
       <p
-        className={`mt-4 min-w-0 leading-tight font-semibold tabular-nums [overflow-wrap:anywhere] ${headerAction ? "text-4xl" : "text-[clamp(1.125rem,2vw,1.75rem)]"}`}
+        className={`mt-4 min-w-0 leading-tight font-semibold tabular-nums text-charcoal [overflow-wrap:anywhere] ${headerAction ? "text-4xl" : "text-[clamp(1.125rem,2vw,1.75rem)]"}`}
       >
         {value}
       </p>
@@ -121,7 +125,7 @@ export function DashboardMetrics({ data, onProfile }: { data: DashboardData; onP
           <button
             type="button"
             onClick={onProfile}
-            className={`min-h-11 text-primary-700 underline underline-offset-2 ${focus}`}
+            className={`min-h-11 font-medium text-primary-700 no-underline hover:text-primary-600 ${focus}`}
           >
             View Account Details
           </button>
@@ -169,7 +173,7 @@ export function DashboardMetrics({ data, onProfile }: { data: DashboardData; onP
           <button
             type="button"
             onClick={onProfile}
-            className={`-my-2 inline-flex min-h-11 items-center text-primary-700 underline underline-offset-2 ${focus}`}
+            className={`-my-2 inline-flex min-h-11 items-center font-medium text-primary-700 no-underline hover:text-primary-600 ${focus}`}
           >
             View Account Details
           </button>

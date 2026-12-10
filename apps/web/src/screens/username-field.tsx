@@ -4,12 +4,13 @@ import { useProfileIdentity } from "./profile-identity";
 import { focus } from "./shared";
 
 /** The username box. Until the member has a username, it offers free ones that fill the box when pressed. */
-export function UsernameField({ error }: { error?: string | undefined }) {
+export function UsernameField({ error, id }: { error?: string | undefined; id?: string }) {
   const { username = "", usernameSuggestions = [] } = useProfileIdentity();
   const [value, setValue] = useState(username);
   return (
     <div className="grid content-start gap-2">
       <Input
+        id={id}
         label="Username"
         name="username"
         value={value}

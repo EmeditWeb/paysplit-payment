@@ -526,7 +526,8 @@
   }
 
   .paysplit-mobile-profile-form input[readonly] {
-    color: var(--color-field-label);
+    background-color: var(--color-canvas);
+    color: var(--color-field-hint);
   }
 }
 

@@ -152,7 +152,8 @@ export function Ledger({
   onFilterChange,
   onLoadMore,
   mobileToolbar = false,
-}: LedgerProps & { mobileToolbar?: boolean }) {
+  emptyTitle,
+}: LedgerProps & { mobileToolbar?: boolean; emptyTitle?: string }) {
   const [selected, setSelected] = useState<string[]>([]);
   return (
     <Panel
@@ -174,6 +175,7 @@ export function Ledger({
       <div className="md:hidden">
         <MobileActivityList
           rows={transactions.data}
+          emptyTitle={emptyTitle}
           onLoadMore={transactions.nextCursor ? onLoadMore : undefined}
         />
       </div>
@@ -185,7 +187,12 @@ export function Ledger({
           selectedIds={selected}
           onSelectionChange={setSelected}
           {...(onLoadMore ? { onLoadMore } : {})}
-          emptyState={<EmptyState title="No activity yet" description="Activities will be displayed here." />}
+          emptyState={
+            <EmptyState
+              title={emptyTitle ?? "No activity yet"}
+              description="Activities will be displayed here."
+            />
+          }
         />
       </div>
     </Panel>

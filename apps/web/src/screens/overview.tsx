@@ -14,7 +14,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
-import { CashFlow, dashboardMoney, SalaryPartition } from "./dashboard-financials";
+import { CashFlow, dashboardMoney, hasCashFlow, SalaryPartition } from "./dashboard-financials";
 import { DashboardNotifications } from "./dashboard-notifications";
 import type { Account, CashPeriod, Transaction, Wallet } from "./fixtures";
 import { Ledger } from "./ledger";
@@ -158,11 +158,13 @@ export function DashboardScreen({
                 balance={data.balance}
                 changeBasisPoints={data.changeBasisPoints}
               />
-              <div className="md:hidden">
-                <ActionLink outline href="/analytics">
-                  View analytics
-                </ActionLink>
-              </div>
+              {hasCashFlow(data.cashFlow) ? (
+                <div className="md:hidden">
+                  <ActionLink outline href="/analytics">
+                    View analytics
+                  </ActionLink>
+                </div>
+              ) : null}
             </div>
             <div className="max-md:order-1 md:grid">
               <SalaryPartition parts={data.parts} remaining={data.remaining} planned={data.partsPlanned} />
@@ -171,6 +173,7 @@ export function DashboardScreen({
               <Ledger
                 transactions={{ data: data.transactions.data.slice(0, 3), nextCursor: null }}
                 title="Recent Activity & Splits"
+                emptyTitle="No activity yet"
               />
               <div className="mt-2">
                 <ActionLink outline href="/transactions">

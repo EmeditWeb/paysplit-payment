@@ -12,7 +12,8 @@ import {
 } from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { Account, Wallet } from "./fixtures";
 import {
   MobileAccountDetails,
@@ -133,7 +134,10 @@ export function SettingsScreen({
   const [actionError, setActionError] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
-  const [mobileDetails, setMobileDetails] = useState(tab !== "profile");
+  const [mobileView, setMobileView] = useState<"details" | "username" | null>(
+    tab === "profile" ? null : "details",
+  );
+  const mobileUsernameId = useId();
   const { firstName, lastName, email, phoneNumber, employerName, payday, monthlySalary } = profile;
   const profileFields: Field[] = [
     { name: "firstName", label: "First name", initial: firstName, autoComplete: "given-name" },
@@ -160,7 +164,15 @@ export function SettingsScreen({
   const form = { onSubmit, submitting, ...(errors ? { errors } : {}) };
   const selectMobile = (next: SettingsTab) => {
     onTabChange(next);
-    setMobileDetails(true);
+    setMobileView("details");
+  };
+  const openUsername = () => {
+    flushSync(() => {
+      onTabChange("profile");
+      setMobileView("username");
+    });
+    // Keep focus within the tap event so phones can open their keyboard.
+    document.getElementById(mobileUsernameId)?.focus();
   };
   const openAction = (next: NonNullable<typeof action>) => {
     setActionError("");
@@ -198,11 +210,11 @@ export function SettingsScreen({
       <WebFrame
         title="Profile & Settings"
         mobile={{
-          title: mobileDetails ? mobileTitles[tab] : "Profile",
-          ...(mobileDetails ? { back: () => setMobileDetails(false) } : {}),
+          title: mobileView === "username" ? "Username" : mobileView ? mobileTitles[tab] : "Profile",
+          ...(mobileView ? { back: () => setMobileView(null) } : {}),
           hideNavigation: true,
-          actions: mobileDetails ? null : <ThemeToggle />,
-          leadingAction: mobileDetails ? null : (
+          actions: mobileView ? null : <ThemeToggle />,
+          leadingAction: mobileView ? null : (
             <Link
               href="/dashboard"
               aria-label="Back to Home"
@@ -228,19 +240,20 @@ export function SettingsScreen({
             }}
           />
 
-          {!mobileDetails ? (
+          {!mobileView ? (
             <MobileSettingsMenu
               profile={profile}
               avatarUrl={member.avatarUrl}
               onAccountDetails={() => onAccountChange(true)}
               onSelect={selectMobile}
+              onUsername={openUsername}
               onLogout={() => openAction("logout")}
               onDelete={() => openAction("delete")}
               onSecurity={() => openAction("security")}
             />
           ) : null}
           <div
-            className={`${mobileDetails ? "grid" : "hidden md:grid"} gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]`}
+            className={`${mobileView ? "grid" : "hidden md:grid"} gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]`}
           >
             <aside className="hidden content-start gap-4 md:grid">
               <Panel title="Profile">
@@ -474,7 +487,21 @@ export function SettingsScreen({
                 </Panel>
               </div>
               <div key={tab} className="paysplit-swap min-w-0 md:hidden">
-                {tab === "profile" && (
+                {mobileView === "username" ? (
+                  <div className="paysplit-mobile-profile-form">
+                    <ScreenForm
+                      {...form}
+                      fields={[{ name: "username", label: "Username" }]}
+                      renderField={() => <UsernameField error={errors?.username} id={mobileUsernameId} />}
+                      label="Save username"
+                      onSubmit={({ username }) => {
+                        if (typeof username !== "string" || !username.trim()) return;
+                        onSubmit({ username, firstName, lastName });
+                      }}
+                    />
+                  </div>
+                ) : null}
+                {tab === "profile" && mobileView === "details" && (
                   <MobileProfileDetails
                     {...form}
                     profile={profile}

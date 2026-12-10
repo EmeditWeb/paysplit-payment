@@ -30,11 +30,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
   return (
     <ProfileSession
       accountId={me?.accountId}
+      canSetMobileNumber={member.onboarding === "kyc" && kyc?.nextStep === "profile"}
       username={me?.username ?? undefined}
       suggestions={suggestions ?? []}
     >
       <LiveSettings
-        member={member}
+        member={{ ...member, phoneNumber: kyc?.maskedPhone ?? member.phoneNumber }}
         username={me?.username ?? ""}
         notifications={notificationPreferencesFrom(me?.notifications)}
         account={salaryAccountFor(member, kyc)}
