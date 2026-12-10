@@ -43,6 +43,8 @@ export function createKyc(
 
   async function state(member: ClerkMember): Promise<KycState> {
     const { member: row, check, account } = await s.kyc.state(member.id);
+    // Every page asks for this first, so a new sign-up gets their record and account ID on their first visit.
+    if (!row) await s.accounts.ensure(member);
     const status: KycStatus = row?.kycStatus ?? "not_started";
     const nextStep: KycState["nextStep"] = !row?.phoneNumber
       ? "profile"

@@ -1,10 +1,24 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { AppError, Avatar, avatarLimits, ErrorBody, Me, onboardingFrom, roleFrom } from "@paysplit/contracts";
+import {
+  AccountId,
+  AppError,
+  Avatar,
+  avatarLimits,
+  ErrorBody,
+  Me,
+  MemberSummary,
+  onboardingFrom,
+  roleFrom,
+  UsernameInput,
+  UsernameSuggestions,
+} from "@paysplit/contracts";
 import type { FileRecord } from "@paysplit/db";
 import { bodyLimit } from "hono/body-limit";
+import { validationHook } from "../errors.js";
 import { compressAvatar } from "../images.js";
 import type { Services } from "../services.js";
-import { requireSession, type SessionEnv } from "./session.js";
+import { usernameIdeas } from "../usernames.js";
+import { requirePermission, requireSession, type SessionEnv } from "./session.js";
 
 type MeEnv = SessionEnv;
 
@@ -26,6 +40,54 @@ const getMe = createRoute({
   responses: {
     200: { description: "The member", content: { "application/json": { schema: Me } } },
     ...errors({ 401: "Missing or invalid session token", 503: "Accounts are not configured" }),
+  },
+});
+
+const putUsername = createRoute({
+  method: "put",
+  path: "/me/username",
+  tags: ["Me"],
+  summary: "Choose or change the username",
+  description: "3 to 20 letters, numbers or underscores, starting with a letter. Saved in lowercase.",
+  security,
+  request: { body: { required: true, content: { "application/json": { schema: UsernameInput } } } },
+  responses: {
+    200: { description: "Saved", content: { "application/json": { schema: UsernameInput } } },
+    ...errors({
+      400: "Not a usable username",
+      401: "Missing or invalid session token",
+      409: "Someone else has that username",
+    }),
+  },
+});
+
+const getUsernameSuggestions = createRoute({
+  method: "get",
+  path: "/me/username-suggestions",
+  tags: ["Me"],
+  summary: "Up to 4 free usernames based on the member's name",
+  security,
+  responses: {
+    200: { description: "Suggestions", content: { "application/json": { schema: UsernameSuggestions } } },
+    ...errors({ 401: "Missing or invalid session token" }),
+  },
+});
+
+const findMember = createRoute({
+  method: "get",
+  path: "/members/{accountId}",
+  tags: ["Members"],
+  summary: "Look a member up by their 9-digit account ID (staff only)",
+  security,
+  request: { params: z.object({ accountId: AccountId }) },
+  responses: {
+    200: { description: "The member", content: { "application/json": { schema: MemberSummary } } },
+    ...errors({
+      400: "Not an account ID",
+      401: "Missing or invalid session token",
+      403: "Not a member of staff",
+      404: "No such account",
+    }),
   },
 });
 
@@ -82,7 +144,8 @@ const toAvatar = (row: FileRecord): Avatar => ({
 export function meRoutes(services: Services | undefined) {
   const session = requireSession(services);
 
-  const app = new OpenAPIHono<MeEnv>();
+  const app = new OpenAPIHono<MeEnv>({ defaultHook: validationHook });
+  app.use("/members/*", requirePermission(services, "users:read"));
   app.use("/me", session);
   app.use("/me/*", session);
   // Photos need more room than the API-wide 100 KB limit; anything bigger than this never reaches sharp.
@@ -103,15 +166,56 @@ export function meRoutes(services: Services | undefined) {
       const userId = c.get("userId");
       const [member, avatar] = await Promise.all([s.getMember(userId), s.avatars.find(userId)]);
       if (!member) throw new AppError("UNAUTHENTICATED");
+      const { accountId, username } = await s.accounts.ensure(member);
       return c.json(
         {
           id: member.id,
+          accountId,
+          username,
           firstName: member.firstName,
           lastName: member.lastName,
           email: member.email,
           role: roleFrom(member.publicMetadata),
           onboarding: onboardingFrom(member.publicMetadata),
           avatar: avatar ? toAvatar(avatar) : null,
+        },
+        200,
+      );
+    })
+    .openapi(putUsername, async (c) => {
+      const s = services as Services;
+      const { username } = c.req.valid("json");
+      const member = await s.getMember(c.get("userId"));
+      if (!member) throw new AppError("UNAUTHENTICATED");
+      await s.accounts.ensure(member);
+      if (!(await s.accounts.setUsername(member.id, username))) {
+        const message = "That username is taken. Try another.";
+        throw new AppError("CONFLICT", { message, details: [{ field: "username", message }] });
+      }
+      return c.json({ username }, 200);
+    })
+    .openapi(getUsernameSuggestions, async (c) => {
+      const s = services as Services;
+      const member = await s.getMember(c.get("userId"));
+      if (!member) throw new AppError("UNAUTHENTICATED");
+      const ideas = usernameIdeas(member.firstName, member.lastName);
+      const taken = await s.accounts.takenUsernames(ideas);
+      return c.json({ data: ideas.filter((idea) => !taken.includes(idea)).slice(0, 4) }, 200);
+    })
+    .openapi(findMember, async (c) => {
+      const row = await (services as Services).accounts.findByAccountId(c.req.valid("param").accountId);
+      if (!row) throw new AppError("NOT_FOUND");
+      const { id, accountId, username, firstName, lastName, email, kycStatus } = row;
+      return c.json(
+        {
+          id,
+          accountId,
+          username,
+          firstName,
+          lastName,
+          email,
+          kycStatus,
+          createdAt: row.createdAt.toISOString(),
         },
         200,
       );

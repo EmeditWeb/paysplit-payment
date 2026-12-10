@@ -78,6 +78,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
       phoneNumber: null,
     } as IdentityRecord,
     matchConfidence: 99,
+    role: "customer",
     accountProviderDown: false,
   };
   const simulated = createSimulatedProvider();
@@ -108,8 +109,43 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
       id,
       ...(users[id] ?? { firstName: "Ada", lastName: "Okafor" }),
       email: `${id}@example.com`,
-      publicMetadata: { role: "customer", onboarding: onboarding.get(id) ?? "kyc" },
+      publicMetadata: { role: control.role, onboarding: onboarding.get(id) ?? "kyc" },
     }),
+    accounts: {
+      ensure: async ({ id, email, firstName, lastName }) => {
+        const row: Member = members.get(id) ?? {
+          id,
+          accountId: String(100_000_001 + members.size),
+          username: null,
+          email,
+          firstName,
+          lastName,
+          payday: null,
+          employerName: null,
+          expectedSalaryKobo: null,
+          country: null,
+          phoneNumber: null,
+          kycStatus: "not_started",
+          kycUpdatedAt: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        };
+        members.set(id, row);
+        return row;
+      },
+      setUsername: async (memberId, username) => {
+        if ([...members.values()].some((m) => m.username === username && m.id !== memberId)) return false;
+        const row = members.get(memberId);
+        if (row) members.set(memberId, { ...row, username });
+        return true;
+      },
+      takenUsernames: async (usernames) =>
+        [...members.values()].flatMap((m) =>
+          m.username && usernames.includes(m.username) ? m.username : [],
+        ),
+      findByAccountId: async (accountId) =>
+        [...members.values()].find((m) => m.accountId === accountId) ?? null,
+    },
     setAvatarUrl: async (id, url) => {
       avatarUrls.set(id, url);
     },
@@ -336,21 +372,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
         return { member, check, account: accounts.get(memberId) ?? null };
       },
       saveProfile: async (m, profile) => {
-        const existing = members.get(m.id);
-        members.set(m.id, {
-          id: m.id,
-          email: m.email,
-          firstName: m.firstName,
-          lastName: m.lastName,
-          payday: existing?.payday ?? null,
-          employerName: existing?.employerName ?? null,
-          expectedSalaryKobo: existing?.expectedSalaryKobo ?? null,
-          kycStatus: existing?.kycStatus ?? "not_started",
-          kycUpdatedAt: existing?.kycUpdatedAt ?? null,
-          createdAt: existing?.createdAt ?? new Date(),
-          updatedAt: new Date(),
-          ...profile,
-        });
+        members.set(m.id, { ...(await services.accounts.ensure(m)), ...profile, updatedAt: new Date() });
       },
       checksSince: async (memberId, since) =>
         checks.filter((c) => c.memberId === memberId && c.createdAt >= since).length,

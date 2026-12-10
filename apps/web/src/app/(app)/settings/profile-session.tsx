@@ -1,17 +1,27 @@
 "use client";
 
-import { useClerk, useUser } from "@clerk/nextjs";
+import { useClerk } from "@clerk/nextjs";
 import type { ReactNode } from "react";
 import { ProfileIdentityProvider } from "@/screens/profile-identity";
 
-export function ProfileSession({ children }: { children: ReactNode }) {
+export function ProfileSession({
+  accountId,
+  username,
+  suggestions,
+  children,
+}: {
+  accountId: string | undefined;
+  username: string | undefined;
+  suggestions: string[];
+  children: ReactNode;
+}) {
   const { signOut, openUserProfile } = useClerk();
-  const { user } = useUser();
   return (
     <ProfileIdentityProvider
       value={{
-        accountId: user?.id,
-        username: user?.username ?? undefined,
+        accountId,
+        username,
+        usernameSuggestions: suggestions,
         onSignOut: () => signOut({ redirectUrl: "/sign-in" }),
         onManageSecurity: () => openUserProfile(),
       }}

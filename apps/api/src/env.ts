@@ -22,6 +22,18 @@ const EnvSchema = z.object({
   FLUTTERWAVE_SECRET_KEY: z.string().min(1).optional(),
   /** The secret hash set on the webhook page in Flutterwave. Without it every webhook is refused. */
   FLUTTERWAVE_WEBHOOK_HASH: z.string().min(16).optional(),
+  /** A proxy with a fixed address, for payouts only. Without it they leave from wherever the API runs. */
+  PAYOUT_PROXY: z
+    .string()
+    .trim()
+    // Proxy sites also hand these out as address:port:user:password.
+    .transform((s) => s.replace(/^([\w.-]+):(\d+):([^:@/]+):([^:@/]+)$/, "http://$3:$4@$1:$2"))
+    // Nothing may follow the address: text copied along with it would stop the API from starting.
+    .refine((s) => {
+      const url = URL.parse(s);
+      return !!url && /^https?:$/.test(url.protocol) && url.pathname === "/";
+    })
+    .optional(),
   /** Without it, open pages don't hear about changes until they are reloaded. */
   ABLY_API_KEY: z.string().includes(":").optional(),
   /** Vercel sends this with the daily job. Without it the job is refused. */

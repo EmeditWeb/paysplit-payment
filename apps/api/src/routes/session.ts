@@ -1,4 +1,4 @@
-import { AppError } from "@paysplit/contracts";
+import { AppError, can, type Permission, roleFrom } from "@paysplit/contracts";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import type { AppEnv } from "../app.js";
@@ -35,6 +35,17 @@ export const requireMember = (services: Services | undefined) =>
     const userId = await authenticate(services, c);
     c.set("userId", userId);
     c.set("member", await loadMember(services as Services, userId));
+    await next();
+  });
+
+/** Staff only: the role comes from Clerk metadata, which members can't change. */
+export const requirePermission = (services: Services | undefined, permission: Permission) =>
+  createMiddleware<MemberEnv>(async (c, next) => {
+    const userId = await authenticate(services, c);
+    const member = await loadMember(services as Services, userId);
+    if (!can(roleFrom(member.publicMetadata), permission)) throw new AppError("FORBIDDEN");
+    c.set("userId", userId);
+    c.set("member", member);
     await next();
   });
 

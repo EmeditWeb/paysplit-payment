@@ -38,6 +38,8 @@ describe("GET /v1/me", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       id: "user_1",
+      accountId: "100000001",
+      username: null,
       firstName: "Ada",
       lastName: "Okafor",
       email: "user_1@example.com",
@@ -50,6 +52,62 @@ describe("GET /v1/me", () => {
   it("is unavailable when accounts are not configured", async () => {
     const bare = createApp({ env, logger });
     expect((await bare.request("/v1/me", { headers: auth })).status).toBe(503);
+  });
+});
+
+describe("account IDs and usernames", () => {
+  const me = async (token = "good") =>
+    (await app.request("/v1/me", { headers: { Authorization: `Bearer ${token}` } })).json();
+  const choose = (username: unknown, token = "good") =>
+    app.request("/v1/me/username", {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ username }),
+    });
+  const look = (accountId: string) => app.request(`/v1/members/${accountId}`, { headers: auth });
+
+  it("gives a new sign-up an account ID on their first page, and keeps it", async () => {
+    await app.request("/v1/kyc", { headers: auth });
+    expect(fake.members.get("user_1")?.accountId).toBe("100000001");
+    expect(await me()).toMatchObject({ accountId: "100000001" });
+    expect(await me("other")).toMatchObject({ accountId: "100000002" });
+    expect(await me()).toMatchObject({ accountId: "100000001" });
+  });
+
+  it("saves a username in lowercase, and refuses one that is taken", async () => {
+    expect((await choose(" Ada_O ")).status).toBe(200);
+    expect(await me()).toMatchObject({ username: "ada_o" });
+    const taken = await choose("ADA_O", "other");
+    expect(taken.status).toBe(409);
+    expect((await taken.json()).error.details[0].field).toBe("username");
+    expect((await choose("ada_o")).status).toBe(200);
+  });
+
+  it.each(["ab", "1ada", "ada okafor", "ada-o", "a".repeat(21), "PaySplit", "support", "", null])(
+    "refuses %j as a username",
+    async (name) => {
+      expect((await choose(name)).status).toBe(400);
+    },
+  );
+
+  it("suggests usernames from the member's name, leaving out taken ones", async () => {
+    const suggestions = async () =>
+      (await (await app.request("/v1/me/username-suggestions", { headers: auth })).json()).data;
+    expect((await suggestions()).slice(0, 2)).toEqual(["adaokafor", "ada_okafor"]);
+    await choose("adaokafor", "other");
+    const next = await suggestions();
+    expect(next).toHaveLength(4);
+    expect(next).not.toContain("adaokafor");
+  });
+
+  it("lets staff find a member by account ID, and nobody else", async () => {
+    await me("other");
+    expect((await look("100000001")).status).toBe(403);
+    expect((await app.request("/v1/members/100000001")).status).toBe(401);
+    fake.control.role = "support";
+    expect(await (await look("100000001")).json()).toMatchObject({ id: "user_2", firstName: "Bola" });
+    expect((await look("999999999")).status).toBe(404);
+    expect((await look("user_2")).status).toBe(400);
   });
 });
 

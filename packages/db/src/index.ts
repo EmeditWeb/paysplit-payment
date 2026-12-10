@@ -1,7 +1,7 @@
 import { Pool } from "@neondatabase/serverless";
 import { sql } from "drizzle-orm";
 
-export { and, asc, desc, eq, gte, lt, ne, sql } from "drizzle-orm";
+export { and, asc, desc, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 
 import { drizzle } from "drizzle-orm/neon-serverless";
 import * as schema from "./schema.js";

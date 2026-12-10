@@ -19,6 +19,8 @@ const bankListMs = 60 * 60 * 1000;
 export function createFlutterwave(opts: {
   secretKey: string;
   fetch?: typeof fetch;
+  /** Used only to send payouts, which Flutterwave accepts from listed addresses alone. */
+  payoutFetch?: typeof fetch | undefined;
   now?: () => number;
 }): PaymentProvider {
   const http = opts.fetch ?? fetch;
@@ -28,8 +30,8 @@ export function createFlutterwave(opts: {
   const sentAs = (reference: string) => (testMode ? reference + testSuffix : reference);
   let bankList: { banks: Bank[]; at: number } | null = null;
 
-  async function call<T>(method: "GET" | "POST", path: string, body?: unknown) {
-    const res = await http(`https://api.flutterwave.com/v3${path}`, {
+  async function call<T>(method: "GET" | "POST", path: string, body?: unknown, via = http) {
+    const res = await via(`https://api.flutterwave.com/v3${path}`, {
       method,
       headers: { Authorization: `Bearer ${opts.secretKey}`, "Content-Type": "application/json" },
       ...(body ? { body: JSON.stringify(body) } : {}),
@@ -174,14 +176,20 @@ export function createFlutterwave(opts: {
       : {}),
 
     async sendPayout(input) {
-      const { status, data, message } = await call<Transfer>("POST", "/transfers", {
+      const transfer = {
         account_bank: input.bankCode,
         account_number: input.accountNumber,
         amount: Number(input.amountKobo) / 100,
         currency: "NGN",
         narration: input.narration,
         reference: sentAs(input.reference),
-      });
+      };
+      const { status, data, message } = await call<Transfer>(
+        "POST",
+        "/transfers",
+        transfer,
+        opts.payoutFetch ?? http,
+      );
       if (status === 200 && data) return payout(input.reference, data);
       if (status === 400) {
         // Already sent: a lookup or the webhook will say how it ended.

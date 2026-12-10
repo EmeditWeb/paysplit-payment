@@ -109,9 +109,12 @@ webhooks and one reconciliation.
 NGN and USD. Members get a labelled test card from our own `CardProvider` adapter until an issuer is available.
 
 **Known constraint:** Flutterwave only accepts transfer calls from whitelisted IP addresses. Vercel functions have no
-fixed outgoing IP, so payouts from production need one. Vercel's static IPs cost $100 a month per project. **Recommended:**
-[Fixie](https://usefixie.com/pricing), a proxy with two fixed addresses and a free plan of 500 requests a month. Only
-transfer calls need to go through it, and sending one is a single request. Not set up yet.
+fixed outgoing IP, so payouts from production need one. Vercel's static IPs cost $100 a month per project, and
+Fixie's free plan led to a card form. **Choice:** one datacenter proxy from [Webshare](https://www.webshare.io/pricing)'s free plan
+(1 GB a month, no card), set as `PAYOUT_PROXY`. Only transfer calls go through it. The connection is encrypted to Flutterwave,
+so the proxy sees neither the key nor the payout. If it is down, the payout stays pending and is sent later; it never goes out
+another way. **Trade-off:** other Webshare customers share the address, so the address list protects less than usual and the
+secret key matters more. Real money needs an address of our own, which is a change of one setting.
 
 ## Background jobs: Vercel Cron
 

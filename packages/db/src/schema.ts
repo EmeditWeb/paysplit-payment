@@ -57,6 +57,12 @@ export const members = pgTable(
   "members",
   {
     id: text("id").primaryKey(),
+    /** The short number members see and quote. Random, so it gives away neither other members nor how many there are. */
+    accountId: text("account_id")
+      .notNull()
+      .default(sql`(100000000 + floor(random() * 900000000))::bigint::text`),
+    /** Chosen by the member, always lowercase. */
+    username: text("username"),
     email: text("email").notNull(),
     firstName: text("first_name").notNull(),
     lastName: text("last_name").notNull(),
@@ -74,6 +80,10 @@ export const members = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
+    uniqueIndex("members_account_id").on(t.accountId),
+    uniqueIndex("members_username").on(t.username),
+    check("members_account_id_shape", sql`${t.accountId} ~ '^[1-9][0-9]{8}$'`),
+    check("members_username_shape", sql`${t.username} ~ '^[a-z][a-z0-9_]{2,19}$'`),
     check("members_payday_range", sql`${t.payday} between 1 and 31`),
     check("members_expected_salary_positive", sql`${t.expectedSalaryKobo} > 0`),
   ],

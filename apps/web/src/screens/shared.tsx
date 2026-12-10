@@ -16,6 +16,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { createContext, type FormEvent, Fragment, type ReactNode, useContext, useId } from "react";
+import { DayField } from "./day-field";
 import { MobileAppHeader, MobileAppNavigation, type MobileFrameOptions } from "./mobile-app-frame";
 import { ScreenLoading } from "./screen-loading";
 import { ThemeToggle } from "./theme-toggle";
@@ -33,7 +34,7 @@ export type Field = {
   label: string;
   placeholder?: string;
   type?: "email" | "password" | "tel" | "date" | "file" | "text" | "checkbox";
-  format?: "money" | "basisPoints" | "integer";
+  format?: "money" | "basisPoints" | "integer" | "dayOfMonth";
   options?: readonly string[];
   initial?: string;
   optional?: boolean;
@@ -380,6 +381,8 @@ export function FormFields({
               defaultChecked={field.initial === "true"}
             />
           );
+        if (field.format === "dayOfMonth")
+          return <DayField key={field.name} {...common} initial={field.initial} />;
         if (field.options)
           return (
             <Select
@@ -450,7 +453,8 @@ export function ScreenForm({
           values[field.name] = ngn(decimalMinor(value));
         else if (typeof value === "string" && field.format === "basisPoints")
           values[field.name] = decimalMinor(value);
-        else if (typeof value === "string" && field.format === "integer") values[field.name] = Number(value);
+        else if (typeof value === "string" && (field.format === "integer" || field.format === "dayOfMonth"))
+          values[field.name] = Number(value);
         else values[field.name] = value;
       }
     }

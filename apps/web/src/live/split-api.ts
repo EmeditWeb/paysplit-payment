@@ -31,6 +31,9 @@ export type RuleDraft = {
 const save = <T>(token: Token, path: string, body: unknown, id?: string) =>
   call<T>(token, id ? `${path}/${id}` : path, json(id ? "PUT" : "POST", body));
 
+export const saveUsername = (token: Token, username: string) =>
+  call<{ username: string }>(token, "/v1/me/username", json("PUT", { username }));
+
 export const moneyApi = {
   testSalary: (token: Token, money: Money) =>
     call<TestSalaryResult>(token, "/v1/test-salaries", json("POST", { money })),

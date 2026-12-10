@@ -5,6 +5,7 @@ import { createContext, type ReactNode, useContext } from "react";
 type ProfileIdentity = {
   accountId?: string | undefined;
   username?: string | undefined;
+  usernameSuggestions?: string[];
   onSignOut?: () => void | Promise<void>;
   onManageSecurity?: () => void;
 };

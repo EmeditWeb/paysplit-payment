@@ -1,0 +1,48 @@
+import { type Db, eq, inArray, members } from "@paysplit/db";
+import { postgresError } from "./kyc-store.js";
+import type { AccountStore } from "./services.js";
+
+export function createAccountStore(db: Db): AccountStore {
+  const find = async (id: string) =>
+    (await db.select().from(members).where(eq(members.id, id)).limit(1))[0] ?? null;
+
+  return {
+    async ensure({ id, email, firstName, lastName }) {
+      // Nothing is inserted when the member exists, or when the random account ID is taken: then try another.
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const found = await find(id);
+        if (found) return found;
+        const [created] = await db
+          .insert(members)
+          .values({ id, email, firstName, lastName })
+          .onConflictDoNothing()
+          .returning();
+        if (created) return created;
+      }
+      throw new Error("No free account ID after 5 tries");
+    },
+
+    async setUsername(memberId, username) {
+      try {
+        await db.update(members).set({ username, updatedAt: new Date() }).where(eq(members.id, memberId));
+        return true;
+      } catch (err) {
+        if (postgresError(err) === "23505") return false;
+        throw err;
+      }
+    },
+
+    async takenUsernames(usernames) {
+      const rows = await db
+        .select({ username: members.username })
+        .from(members)
+        .where(inArray(members.username, usernames));
+      return rows.flatMap((row) => row.username ?? []);
+    },
+
+    async findByAccountId(accountId) {
+      const [row] = await db.select().from(members).where(eq(members.accountId, accountId)).limit(1);
+      return row ?? null;
+    },
+  };
+}

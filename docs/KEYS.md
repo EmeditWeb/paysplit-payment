@@ -113,7 +113,16 @@ One face check uses 6 requests (3 pictures, 2 readings each), so the free plan c
 
 Without it everything works, but an open page only shows changes made elsewhere after a reload.
 
-### 7. Vercel (hosting): no key in `.env`
+### 7. Webshare (fixed address for payouts) → `PAYOUT_PROXY`
+
+Flutterwave only accepts payouts from listed addresses, and Vercel's address changes.
+
+1. Sign up at <https://dashboard.webshare.io/register> (free, no card) and open **Proxy List**.
+2. Pick one proxy. Run `pnpm secrets:set PAYOUT_PROXY` and paste it as `address:port:user:password`. It is a secret.
+3. Add that proxy's address in Flutterwave under **Settings → IP Whitelisting**.
+4. Add `PAYOUT_PROXY` to the `paysplit-api` project on Vercel as a **Secret**, then redeploy.
+
+### 8. Vercel (hosting): no key in `.env`
 
 1. Go to <https://vercel.com/signup> and sign up **with GitHub, using the EmeditWeb account**.
 2. When asked, allow Vercel to access the `EmeditWeb/paysplit-payment` repository (you can choose "Only select repositories").

@@ -8,6 +8,7 @@ import { loadEnv } from "./env.js";
 import { createLogger } from "./logger.js";
 import { createAbly, noRealtime } from "./providers/ably.js";
 import { createDojahProvider } from "./providers/dojah.js";
+import { fixedAddressFetch } from "./providers/fixed-address.js";
 import { createFlutterwave, flutterwaveTestAccount } from "./providers/flutterwave.js";
 import { createLuxandReader } from "./providers/luxand.js";
 import { createSimulatedProvider } from "./providers/simulated.js";
@@ -19,7 +20,10 @@ const logger = createLogger(env.LOG_LEVEL);
 const db = env.DATABASE_URL ? createDb(env.DATABASE_URL) : undefined;
 
 const provider = env.FLUTTERWAVE_SECRET_KEY
-  ? createFlutterwave({ secretKey: env.FLUTTERWAVE_SECRET_KEY })
+  ? createFlutterwave({
+      secretKey: env.FLUTTERWAVE_SECRET_KEY,
+      payoutFetch: env.PAYOUT_PROXY ? fixedAddressFetch(env.PAYOUT_PROXY) : undefined,
+    })
   : createSimulatedProvider();
 
 const services =

@@ -171,6 +171,10 @@ those screens as each milestone lands. "Figma screens" in the milestones below m
   had a test pay-in only in the admin app.
 - Brought forward from M5: the bell, the transaction list with search and paging, receipts on screen, and the dashboard
   figures. Without them there was no way to see that money had moved. PDF and email receipts stay in M5.
+- Added: a 9-digit account ID for every member and a username they choose (asked for on 2026-12-10). Staff can look a member
+  up by account ID through the API (`GET /v1/members/{accountId}`); the admin screen for it comes in M6.
+  New members are offered free usernames. Wanted later: finding another member, and sending them money, by username.
+- Changed: the expected payday is picked from a grid of days instead of typed (asked for on 2026-12-10).
 - Inngest is not used. The credit and split are one database transaction and each payout is safe to repeat, so one
   daily Vercel Cron job covers what is left. Fewer moving parts and no extra keys. It can come back for M5's scheduled emails.
 - The daily check compares balances with ledger entries. It does not compare with Flutterwave's own balance: in test mode
@@ -212,7 +216,8 @@ Audit at the end of every milestone: `/ponytail-audit` (or `/code-review`) on th
 - ~~Git host~~: done. GitHub, EmeditWeb/paysplit-payment (private).
 - ~~API rules~~: done. 8 API patterns are in CLAUDE.md (local only, git-ignored).
 - ~~Realtime provider~~: done. Ably, free plan.
-- Fixed outgoing address for live payouts: Fixie's free plan is recommended over Vercel static IPs ($100 a month).
+- Fixed outgoing address for live payouts: Webshare's free proxy (`PAYOUT_PROXY`), tested
+  with Flutterwave. Real money needs an address of our own.
 - ~~Figma file access~~: done. Screen-by-screen node map and tokens in `docs/FIGMA.md`.
 - Icons: use the `iconsax-react` package (same icon set as the Figma Icons page) instead of exporting SVGs.
 - 404 and error/empty screens are not in Figma: we design them in the same system.

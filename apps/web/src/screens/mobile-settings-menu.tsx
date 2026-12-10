@@ -84,7 +84,7 @@ export function MobileSettingsMenu({
               {name || "Your profile"}
             </span>
             <span className="block text-sm text-field-hint [overflow-wrap:anywhere]">
-              {username ? `@${username}` : "Username not set"}
+              {username ? `@${username}` : "Set your username"}
             </span>
           </span>
           <ProfileMenuIcon name="details" />

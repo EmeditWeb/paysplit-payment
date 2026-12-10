@@ -5,6 +5,7 @@ import {
   type BeneficiaryView,
   type CardView,
   type KycState,
+  type Me,
   type MoneySummary,
   type NotificationView,
   type OnboardingStage,
@@ -60,6 +61,12 @@ const loadList = async <T>(path: string) => (await load<{ data: T[] }>(path))?.d
 
 /** Where the member is in KYC, fetched once per request. */
 export const loadKyc = cache(() => load<KycState>("/v1/kyc"));
+
+/** The member's account ID and username. */
+export const loadMe = () => load<Me>("/v1/me");
+
+/** Free usernames to offer a member who hasn't chosen one. */
+export const loadUsernameSuggestions = () => loadList<string>("/v1/me/username-suggestions");
 
 /** The member's card, issued on first use. Only verified members have one. */
 export const loadCard = () => load<CardView>("/v1/card", "POST");

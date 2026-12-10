@@ -29,6 +29,7 @@ import {
   WebFrame,
 } from "./shared";
 import { ThemeToggle } from "./theme-toggle";
+import { UsernameField } from "./username-field";
 
 const tabs = [
   { key: "profile", label: "Personal details" },
@@ -130,6 +131,7 @@ export function SettingsScreen({
   const profileFields: Field[] = [
     { name: "firstName", label: "First name", initial: firstName, autoComplete: "given-name" },
     { name: "lastName", label: "Last name", initial: lastName, autoComplete: "family-name" },
+    { name: "username", label: "Username" },
     { name: "email", label: "Email address", initial: email, type: "email", autoComplete: "email" },
     { name: "phoneNumber", label: "Phone Number", initial: phoneNumber, type: "tel", autoComplete: "tel" },
   ];
@@ -137,9 +139,9 @@ export function SettingsScreen({
     { name: "employerName", label: "Employer", initial: employerName },
     {
       name: "payday",
-      label: "Expected Payday Day of Month",
+      label: "Expected Payday",
       initial: payday ? String(payday) : "",
-      format: "integer",
+      format: "dayOfMonth",
     },
     {
       name: "monthlySalary",
@@ -233,6 +235,9 @@ export function SettingsScreen({
                     <p className="text-xl font-semibold">
                       {firstName} {lastName}
                     </p>
+                    {identity.username ? (
+                      <p className="text-sm text-field-hint">@{identity.username}</p>
+                    ) : null}
                     <StatusBadge tone="info">{tier}</StatusBadge>
                     <div>
                       <ProfilePhotoButton
@@ -312,7 +317,14 @@ export function SettingsScreen({
                   }
                 >
                   {tab === "profile" ? (
-                    <ScreenForm {...form} fields={profileFields} label="Save changes" />
+                    <ScreenForm
+                      {...form}
+                      fields={profileFields}
+                      label="Save changes"
+                      renderField={(field) =>
+                        field.name === "username" ? <UsernameField error={errors?.username} /> : null
+                      }
+                    />
                   ) : null}
                   {tab === "salary" ? (
                     <ScreenForm {...form} fields={salaryFields} label="Save salary details" />

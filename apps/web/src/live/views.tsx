@@ -21,7 +21,7 @@ import { kycApi, type LivenessChallenge } from "./kyc-api";
 import { exportAll, TestSalary } from "./money-actions";
 import { useNotice } from "./notice";
 import { uploadPhoto } from "./photo";
-import { moneyApi, splitApi } from "./split-api";
+import { moneyApi, saveUsername, splitApi } from "./split-api";
 import { toTransaction } from "./split-data";
 
 const zero = { amountMinor: 0, currency: "NGN" } as const;
@@ -314,6 +314,7 @@ function toDevice(session: SessionWithActivitiesResource, currentId: string | un
 
 export function LiveSettings({
   member,
+  username,
   account,
   salarySource,
   wallets,
@@ -321,6 +322,7 @@ export function LiveSettings({
   tier,
 }: {
   member: Member;
+  username: string;
   account: Account;
   salarySource: SetupState["salarySource"];
   wallets: Wallet[];
@@ -382,6 +384,8 @@ export function LiveSettings({
         });
         show({ tone: "success", title: "Password updated" });
       } else {
+        const chosen = text(values, "username");
+        if (chosen && chosen !== username) await saveUsername(await getToken(), chosen);
         await user.update({ firstName: text(values, "firstName"), lastName: text(values, "lastName") });
         show({ tone: "success", title: "Profile saved" });
         router.refresh();

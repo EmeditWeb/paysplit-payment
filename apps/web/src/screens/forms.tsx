@@ -25,9 +25,7 @@ export const incomeFields: Field[] = [
   {
     name: "payday",
     label: "Expected payday",
-    format: "integer",
-    placeholder: "e.g. 28",
-    hint: "Enter a day from 1 to 31.",
+    format: "dayOfMonth",
   },
 ];
 const walletFields: Field[] = [

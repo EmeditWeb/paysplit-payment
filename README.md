@@ -231,7 +231,7 @@ The API follows eight conventions so that any endpoint can be guessed from any o
 
 Plus health: `GET /v1/health`, `GET /v1/ready`, request IDs on every response, structured logs, rate limits, verified webhooks.
 
-Live so far: `GET /v1/me` (the signed-in member) and `PUT` / `DELETE /v1/me/avatar` (profile photo). Calls carry the
+Accounts: `GET /v1/me` (the signed-in member), `PUT /v1/me/username`, `GET /v1/me/username-suggestions`, `GET /v1/members/{accountId}` (staff only) and `PUT` / `DELETE /v1/me/avatar` (profile photo). Calls carry the
 Clerk session token as `Authorization: Bearer <token>`; the API only accepts tokens minted for our web and admin apps.
 Full reference at [/docs](https://paysplit-api.vercel.app/docs).
 

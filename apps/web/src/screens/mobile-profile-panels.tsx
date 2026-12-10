@@ -4,6 +4,7 @@ import { ProfileMenuIcon } from "./mobile-settings-menu";
 import { ProfilePhotoButton } from "./profile-photo-button";
 import type { Device, Profile } from "./settings";
 import { type Field, type FormContract, focus, formatDate, ScreenForm } from "./shared";
+import { UsernameField } from "./username-field";
 
 export function MobileProfileDetails({
   profile,
@@ -38,19 +39,24 @@ export function MobileProfileDetails({
         </div>
       </div>
       <ScreenForm
-        fields={[field]}
+        fields={[field, { name: "username", label: "Username" }]}
+        renderField={({ name }) =>
+          name === "username" ? <UsernameField error={form.errors?.username} /> : null
+        }
         {...form}
         label="Save changes"
         onSubmit={(values) => {
           const name = String(values.fullName ?? "").trim();
           const separator = name.indexOf(" ");
-          if (name === fullName) form.onSubmit({ firstName, lastName });
+          const username = values.username ?? "";
+          if (name === fullName) form.onSubmit({ username, firstName, lastName });
           else if (lastName && name.endsWith(` ${lastName}`))
-            form.onSubmit({ firstName: name.slice(0, -lastName.length).trim(), lastName });
+            form.onSubmit({ username, firstName: name.slice(0, -lastName.length).trim(), lastName });
           else if (firstName && name.startsWith(`${firstName} `))
-            form.onSubmit({ firstName, lastName: name.slice(firstName.length).trim() });
+            form.onSubmit({ username, firstName, lastName: name.slice(firstName.length).trim() });
           else
             form.onSubmit({
+              username,
               firstName: separator < 0 ? name : name.slice(0, separator),
               lastName: separator < 0 ? "" : name.slice(separator + 1).trim(),
             });
@@ -65,7 +71,13 @@ export function MobileProfileDetails({
           placeholder="Not set"
           readOnly
         />
-        <Input label="Expected Payday" value={payday ?? ""} placeholder="Not set" readOnly />
+        <Input
+          label="Expected Payday"
+          value={payday ?? ""}
+          placeholder="Not set"
+          readOnly
+          onClick={onSalary}
+        />
       </ScreenForm>
       <Button variant="outline" onClick={onSalary}>
         Salary income source

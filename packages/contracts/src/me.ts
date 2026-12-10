@@ -22,9 +22,37 @@ export const Avatar = z.object({
 });
 export type Avatar = z.infer<typeof Avatar>;
 
-/** The signed-in member. `id` is the Clerk user id until the users table arrives. */
+/** The 9-digit number members see and quote. It stands for the longer Clerk user id. */
+export const AccountId = z.string().regex(/^[1-9]\d{8}$/, "An account ID has 9 digits.");
+
+const reservedNames = [
+  "admin",
+  "administrator",
+  "help",
+  "official",
+  "paysplit",
+  "root",
+  "security",
+  "support",
+];
+
+export const UsernameInput = z.object({
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z][a-z0-9_]{2,19}$/, "Use 3 to 20 letters, numbers or underscores, starting with a letter.")
+    .refine((name) => !reservedNames.includes(name), "That username isn't available."),
+});
+
+/** Usernames nobody has, built from the member's name. */
+export const UsernameSuggestions = z.object({ data: z.array(z.string()) });
+
+/** The signed-in member. `id` is the Clerk user id. */
 export const Me = z.object({
   id: z.string(),
+  accountId: AccountId,
+  username: z.string().nullable(),
   firstName: z.string(),
   lastName: z.string(),
   email: z.string(),
@@ -33,6 +61,19 @@ export const Me = z.object({
   avatar: Avatar.nullable(),
 });
 export type Me = z.infer<typeof Me>;
+
+/** What staff see when they look a member up. */
+export const MemberSummary = z.object({
+  id: z.string(),
+  accountId: AccountId,
+  username: z.string().nullable(),
+  firstName: z.string(),
+  lastName: z.string(),
+  email: z.string(),
+  kycStatus: z.string(),
+  createdAt: z.iso.datetime(),
+});
+export type MemberSummary = z.infer<typeof MemberSummary>;
 
 // Only https URLs from a Vercel Blob public store count; anything else in metadata is ignored.
 const blobUrl = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\//;

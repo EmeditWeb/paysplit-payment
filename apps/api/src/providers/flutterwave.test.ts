@@ -94,6 +94,23 @@ describe("Flutterwave pay-ins and payouts", () => {
     expect(String(http.mock.calls[0]?.[0])).toContain("from=2026-12-07&to=2026-12-11&status=successful");
   });
 
+  it("sends only payouts through the fixed address, and leaves one open when it can't be reached", async () => {
+    const direct = reply(200, { data: [] });
+    const fixed = reply(200, { data: { id: 7, status: "NEW" } });
+    const flw = createFlutterwave({ secretKey, fetch: direct, payoutFetch: fixed });
+    await flw.sendPayout(send);
+    await flw.findPayout("ps-1");
+    expect(fixed).toHaveBeenCalledTimes(1);
+    expect(direct).toHaveBeenCalledTimes(1);
+
+    const down = vi.fn(async () => {
+      throw new TypeError("proxy refused");
+    });
+    const stuck = createFlutterwave({ secretKey, fetch: direct, payoutFetch: down });
+    await expect(stuck.sendPayout(send)).rejects.toMatchObject({ code: "SERVICE_UNAVAILABLE" });
+    expect(direct).toHaveBeenCalledTimes(1);
+  });
+
   it("tells no payment apart from a provider problem", async () => {
     expect(await using(400, {}).findPayIn({ reference: "x" })).toBeNull();
     await expect(using(500, {}).findPayIn({ reference: "x" })).rejects.toMatchObject({

@@ -49,6 +49,7 @@ export type Services = {
   };
   /** Mirrors the onboarding stage into Clerk, which the web app reads to lock and unlock features. */
   setOnboarding(userId: string, stage: OnboardingStage): Promise<void>;
+  accounts: AccountStore;
   kyc: KycStore;
   verification: VerificationProvider;
   /** Reads faces and expressions in face check frames. */
@@ -86,8 +87,19 @@ export type NewKycCheck = Pick<
   | "reason"
 >;
 
+/** The member's own record: their 9-digit account ID and username. */
+export type AccountStore = {
+  /** The member's row, created with a new account ID the first time we see them. */
+  ensure(member: ClerkMember): Promise<Member>;
+  /** false when someone else has the name. */
+  setUsername(memberId: string, username: string): Promise<boolean>;
+  /** Which of these usernames someone already has. */
+  takenUsernames(usernames: string[]): Promise<string[]>;
+  findByAccountId(accountId: string): Promise<Member | null>;
+};
+
 export type KycStore = {
-  /** The member row (null before the profile step), their latest check, and their salary account. */
+  /** The member row (null until their first visit), their latest check, and their salary account. */
   state(
     memberId: string,
   ): Promise<{ member: Member | null; check: KycCheck | null; account: SalaryAccountRow | null }>;
