@@ -143,7 +143,12 @@ function ReviewScreen({
     ),
     empty,
   );
-  const dashboard = variant === "onboarding" ? { ...fixture, onboarding: "kyc" as const } : fixture;
+  const dashboard =
+    variant === "onboarding"
+      ? { ...fixture, onboarding: "kyc" as const }
+      : variant === "onboarding-setup"
+        ? { ...fixture, onboarding: "setup" as const }
+        : fixture;
 
   if (screen === "auth") {
     return (
@@ -335,12 +340,11 @@ function ReviewScreen({
       onExport={succeeded}
       onSignOut={succeeded}
       openModal={
-        variant === "profile" ||
-        variant === "notifications" ||
-        variant === "signOut" ||
-        variant === "onboarding"
-          ? variant
-          : null
+        variant.startsWith("onboarding")
+          ? "onboarding"
+          : variant === "profile" || variant === "notifications" || variant === "signOut"
+            ? variant
+            : null
       }
     />
   );

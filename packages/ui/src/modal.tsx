@@ -20,6 +20,7 @@ export type ModalProps = {
   mobileToolbar?: boolean;
   mobileAction?: ReactNode;
   mobileIcon?: boolean;
+  className?: string;
 };
 
 export function Modal({
@@ -39,6 +40,7 @@ export function Modal({
   mobileToolbar = false,
   mobileAction,
   mobileIcon = false,
+  className = "",
 }: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -60,7 +62,7 @@ export function Modal({
         event.preventDefault();
         onClose();
       }}
-      className={`paysplit-dialog fixed inset-x-0 bottom-0 m-0 max-h-[calc(100dvh-1rem)] w-full max-w-none overflow-y-auto rounded-t-[20px] bg-surface text-charcoal shadow-xl backdrop:bg-black/50 md:inset-0 md:m-auto md:w-[calc(100%-2rem)] md:rounded-[20px] md:max-w-(--dialog-width) ${mobilePage ? "paysplit-app-dialog-page max-md:inset-0 max-md:h-dvh max-md:max-h-dvh max-md:rounded-none max-md:shadow-none" : ""}`}
+      className={`paysplit-dialog fixed inset-x-0 bottom-0 m-0 max-h-[calc(100dvh-1rem)] w-full max-w-none overflow-y-auto rounded-t-[20px] bg-surface text-charcoal shadow-xl backdrop:bg-black/50 md:inset-0 md:m-auto md:w-[calc(100%-2rem)] md:rounded-[20px] md:max-w-(--dialog-width) ${mobilePage ? "paysplit-app-dialog-page max-md:inset-0 max-md:h-dvh max-md:max-h-dvh max-md:rounded-none max-md:shadow-none" : ""} ${className}`}
     >
       <div
         className={`paysplit-dialog-heading relative px-4 pb-5 text-center sm:px-6 ${headerImageSrc ? "pt-16" : "pt-6"} ${toolbar ? "max-md:flex max-md:min-h-[4.75rem] max-md:items-center max-md:gap-3 max-md:px-4 max-md:py-3 max-md:text-left" : mobilePage ? "max-md:pt-20 max-md:pb-7" : ""}`}
@@ -140,7 +142,9 @@ export function Modal({
       </div>
       <div className="px-4 pb-6 sm:px-6">{children}</div>
       {actions ? (
-        <div className="flex flex-wrap gap-3 border-t border-border px-4 py-6 sm:px-6">{actions}</div>
+        <div className="paysplit-dialog-actions flex flex-wrap gap-3 border-t border-border px-4 py-6 sm:px-6">
+          {actions}
+        </div>
       ) : null}
     </dialog>
   );

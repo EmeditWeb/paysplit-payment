@@ -4,7 +4,7 @@ import { EmptyState, formatMoney } from "@paysplit/ui";
 import Image from "next/image";
 import { useState } from "react";
 import type { Transaction } from "./fixtures";
-import { focus, formatDate, Tabs } from "./shared";
+import { focus, formatDate } from "./shared";
 
 const filters = [
   { key: "all", label: "All" },
@@ -19,13 +19,31 @@ export function notificationTitle(transaction: Transaction) {
   return `${transaction.destinationType === "wallet" ? "Wallet activity" : "Transfer"} ${status}`;
 }
 
-export function DashboardNotifications({ transactions }: { transactions: readonly Transaction[] }) {
+const dayKey = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Africa/Lagos",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+export function DashboardNotifications({
+  transactions,
+  referenceDate,
+}: {
+  transactions: readonly Transaction[];
+  referenceDate: string;
+}) {
+  const today = new Date(referenceDate);
+  const yesterday = new Date(today.getTime() - 86_400_000);
+  const todayKey = dayKey.format(today);
+  const yesterdayKey = dayKey.format(yesterday);
   const [filter, setFilter] = useState<(typeof filters)[number]["key"]>("all");
   const [read, setRead] = useState<ReadonlySet<string>>(() => new Set());
   const groups = new Map<string, Transaction[]>();
-  for (const item of transactions) {
+  for (const item of [...transactions].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))) {
     if (filter !== "all" && read.has(item.id) !== (filter === "read")) continue;
-    const date = formatDate(item.createdAt);
+    const key = dayKey.format(new Date(item.createdAt));
+    const date = key === todayKey ? "Today" : key === yesterdayKey ? "Yesterday" : formatDate(item.createdAt);
     const group = groups.get(date);
     if (group) group.push(item);
     else groups.set(date, [item]);
@@ -34,13 +52,25 @@ export function DashboardNotifications({ transactions }: { transactions: readonl
   return (
     <div className="grid content-start gap-4">
       <div className="-mx-4 border-b border-border bg-surface px-4 pb-3 sm:-mx-6 sm:px-6 md:mx-0 md:border-0 md:px-0">
-        <Tabs items={filters} value={filter} onChange={setFilter} label="Notification filters" />
+        <fieldset aria-label="Notification filters" className="inline-flex rounded-xl bg-gray-100 p-0.5">
+          {filters.map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={filter === key}
+              onClick={() => setFilter(key)}
+              className={`min-h-12 rounded-[10px] px-2.5 text-sm aria-pressed:bg-surface aria-pressed:font-medium ${focus}`}
+            >
+              {label}
+            </button>
+          ))}
+        </fieldset>
       </div>
       {groups.size ? (
         [...groups].map(([date, items]) => (
           <section key={date} aria-label={date}>
-            <h3 className="mb-2 text-sm font-semibold">{date}</h3>
-            <ul className="grid gap-2">
+            <h3 className="mb-2 text-base font-semibold">{date}</h3>
+            <ul className="grid gap-3">
               {items.map((item) => {
                 const unread = !read.has(item.id);
                 const icon =
@@ -53,7 +83,7 @@ export function DashboardNotifications({ transactions }: { transactions: readonl
                   <li key={item.id}>
                     <button
                       type="button"
-                      className={`grid min-h-[72px] w-full grid-cols-[1.875rem_minmax(0,1fr)_0.5rem] items-start gap-3 rounded-xl border border-border bg-surface px-3 py-3 text-left ${focus}`}
+                      className={`grid min-h-[69px] w-full grid-cols-[1.875rem_minmax(0,1fr)_0.5rem] items-center gap-3 rounded-xl bg-surface px-3 py-3 text-left ${focus}`}
                       onClick={() =>
                         setRead((current) =>
                           current.has(item.id) ? current : new Set([...current, item.id]),
@@ -68,7 +98,9 @@ export function DashboardNotifications({ transactions }: { transactions: readonl
                         unoptimized
                       />
                       <span className="min-w-0">
-                        <span className="block text-sm font-semibold">{notificationTitle(item)}</span>
+                        <span className="block text-base leading-5 font-medium">
+                          {notificationTitle(item)}
+                        </span>
                         <span className="mt-1 block text-sm text-gray-700 [overflow-wrap:anywhere]">
                           {item.destination} · {formatMoney(item.money)}
                         </span>

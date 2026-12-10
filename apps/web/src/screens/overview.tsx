@@ -18,6 +18,7 @@ import { DashboardNotifications, notificationTitle } from "./dashboard-notificat
 import type { Account, CashPeriod, Transaction, Wallet } from "./fixtures";
 import { Ledger } from "./ledger";
 import { DashboardMetrics } from "./mobile-dashboard-metrics";
+import { MobileSetupFlow } from "./mobile-setup-flow";
 import { PaySplitCardArtwork } from "./paysplit-card-art";
 import {
   ActionLink,
@@ -342,27 +343,49 @@ export function DashboardScreen({ data, onExport, onSignOut, openModal, ...state
         <Modal
           open={modal === "onboarding"}
           onClose={() => setModal(null)}
-          title="Complete Onboarding"
+          title="Complete Account Setup"
+          className="paysplit-mobile-account-setup"
           description="Verify your account and complete setup to activate salary splitting."
-          actions={<ActionLink href={data.onboarding === "setup" ? "/setup" : "/kyc"}>Start</ActionLink>}
+          actions={
+            <div className="hidden md:block">
+              {data.onboarding === "verified" ? (
+                <Button onClick={() => setModal(null)}>Go to Dashboard</Button>
+              ) : (
+                <ActionLink href={data.onboarding === "setup" ? "/setup" : "/kyc"}>
+                  {data.onboarding === "setup" ? "Continue to Setup Checklist" : "Continue to KYC"}
+                </ActionLink>
+              )}
+            </div>
+          }
         >
-          <Details
-            items={[
-              { label: "Signup Account", value: "Complete" },
-              { label: "Complete KYC", value: data.onboarding === "setup" ? "Complete" : "Verify identity" },
-              { label: "Setup Checklist", value: "Add salary source and set your first rule" },
-            ]}
+          <MobileSetupFlow
+            stage={data.onboarding}
+            completeAction={<Button onClick={() => setModal(null)}>Go to Dashboard</Button>}
           />
+          <div className="hidden md:block">
+            <Details
+              items={[
+                { label: "Signup Account", value: "Complete" },
+                { label: "Complete KYC", value: data.onboarding === "kyc" ? "Verify identity" : "Complete" },
+                {
+                  label: "Setup Checklist",
+                  value:
+                    data.onboarding === "verified" ? "Complete" : "Add salary source and set your first rule",
+                },
+              ]}
+            />
+          </div>
         </Modal>
       </ScreenContent>
       <Modal
         open={modal === "notifications"}
         onClose={() => setModal(null)}
         title="Notifications"
+        className="paysplit-notifications-dialog"
         mobilePage
         mobileToolbar
       >
-        <DashboardNotifications transactions={data.transactions.data} />
+        <DashboardNotifications transactions={data.transactions.data} referenceDate={data.createdAt} />
       </Modal>
     </WebFrame>
   );

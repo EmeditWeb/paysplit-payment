@@ -84,7 +84,7 @@ export function DestinationForm({
       label={label}
       secondary={
         onAlternate ? (
-          <Button variant="outline" onClick={onAlternate}>
+          <Button variant="outline" className="paysplit-create-rule-link" onClick={onAlternate}>
             Create Rule
           </Button>
         ) : null

@@ -10,7 +10,7 @@ export function MobileWelcome() {
   const logo = useRef<HTMLAnchorElement>(null);
   useEffect(() => logo.current?.classList.add("paysplit-splash-logo"), []);
   return (
-    <main className="grid min-h-dvh place-items-center bg-primary-500 md:hidden">
+    <main className="paysplit-splash relative grid min-h-dvh place-items-center text-white md:hidden">
       <h1 className="sr-only">PaySplit</h1>
       <Link
         ref={logo}
@@ -26,6 +26,16 @@ export function MobileWelcome() {
       >
         <Image src="/app-design/splash.svg" width={80} height={80} alt="" unoptimized />
       </Link>
+      <div className="absolute inset-x-4 bottom-[max(2.25rem,env(safe-area-inset-bottom))] grid justify-items-center gap-[18px] text-center">
+        <p className="text-sm font-medium tracking-tight sm:text-base">
+          Split your salary automatically with PaySplit.
+        </p>
+        <div className="paysplit-splash-loader flex gap-2" role="status" aria-label="Loading PaySplit">
+          <span aria-hidden="true" />
+          <span aria-hidden="true" />
+          <span aria-hidden="true" />
+        </div>
+      </div>
     </main>
   );
 }

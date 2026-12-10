@@ -170,9 +170,11 @@ export function MobileAppNavigation({ active }: { active?: string | undefined })
 export function MobilePager({
   slides,
   label,
+  stableHeight = false,
 }: {
   slides: readonly { key: string; label: string; content: ReactNode }[];
   label: string;
+  stableHeight?: boolean;
 }) {
   const [selected, setSelected] = useState(0);
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -182,7 +184,7 @@ export function MobilePager({
   return (
     <section aria-label={label} className="min-w-0 md:hidden">
       <div
-        className="touch-pan-y"
+        className={stableHeight ? "grid touch-pan-y" : "touch-pan-y"}
         onTouchStart={(event) => {
           const touch = event.touches[0];
           if (touch) swipe.current = { x: touch.clientX, y: touch.clientY };
@@ -197,7 +199,17 @@ export function MobilePager({
           setSelected(Math.max(0, Math.min(slides.length - 1, index + (dx < 0 ? 1 : -1))));
         }}
       >
-        {slide.content}
+        {stableHeight
+          ? slides.map((item, page) => (
+              <div
+                key={item.key}
+                className={`col-start-1 row-start-1 min-w-0 ${page === index ? "" : "invisible"}`}
+                inert={page !== index}
+              >
+                {item.content}
+              </div>
+            ))
+          : slide.content}
       </div>
       {slides.length > 1 ? (
         <fieldset className="flex flex-wrap items-center justify-center" aria-label={`${label} pages`}>
