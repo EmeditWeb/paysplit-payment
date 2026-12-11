@@ -207,7 +207,7 @@ export function Ledger({
       title={title}
       className={
         recent
-          ? "md:h-full md:rounded-[24px] md:bg-gray-50 md:p-2 md:[&>div:first-child]:px-3"
+          ? "md:grid md:h-full md:grid-rows-[auto_minmax(0,1fr)] md:rounded-[24px] md:bg-gray-50 md:p-2 md:[&>div:first-child]:px-3"
           : mobileToolbar
             ? "paysplit-mobile-ledger md:border-border md:bg-surface"
             : ""
@@ -271,7 +271,11 @@ export function Ledger({
           {...(onLoadMore ? { onLoadMore } : {})}
           emptyState={
             <EmptyState
-              title={emptyTitle ?? "No activity yet"}
+              title={
+                recent && (search.trim() || filter !== "all")
+                  ? "No matching activity"
+                  : (emptyTitle ?? "No activity yet")
+              }
               description="Activities will be displayed here."
             />
           }
