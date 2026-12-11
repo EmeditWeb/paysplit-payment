@@ -16,17 +16,7 @@ import { useState } from "react";
 import { dashboardMoney } from "./dashboard-financials";
 import { type Transaction, transactionTones } from "./fixtures";
 import { MobileActivityList } from "./mobile-activity-list";
-import {
-  Details,
-  focus,
-  formatDate,
-  Panel,
-  ScreenContent,
-  type ScreenState,
-  Tabs,
-  useGate,
-  WebFrame,
-} from "./shared";
+import { focus, formatDate, Panel, ScreenContent, type ScreenState, Tabs, useGate, WebFrame } from "./shared";
 
 const types = [
   { key: "all", label: "All" },
@@ -39,11 +29,17 @@ const transactionTime = new Intl.DateTimeFormat("en-NG", {
   hour: "numeric",
   minute: "2-digit",
 });
+const walletTypes = [
+  { key: "all", label: "All" },
+  { key: "in", label: "Money in" },
+  { key: "out", label: "Money out" },
+] as const;
+type WalletFilter = (typeof walletTypes)[number]["key"];
+
 const columns: TableColumn<Transaction>[] = [
   {
     key: "destination",
     label: "Destination",
-    primary: true,
     render: ({ destination, destinationType }) => (
       <span className="flex min-w-0 items-center gap-2">
         <Image
@@ -72,8 +68,7 @@ const columns: TableColumn<Transaction>[] = [
     label: "Date",
     render: ({ createdAt }) => (
       <time dateTime={createdAt}>
-        <span className="block">{formatDate(createdAt)}</span>
-        <span className="block text-xs text-field-hint">{transactionTime.format(new Date(createdAt))}</span>
+        {formatDate(createdAt)} | {transactionTime.format(new Date(createdAt))}
       </time>
     ),
   },
@@ -82,7 +77,7 @@ const columns: TableColumn<Transaction>[] = [
     label: "Status",
     render: ({ status }) => (
       <StatusBadge tone={transactionTones[status]}>
-        <span className="capitalize">{status}</span>
+        <span className="capitalize">{status === "successful" ? "Success" : status}</span>
       </StatusBadge>
     ),
   },
@@ -91,7 +86,7 @@ const columns: TableColumn<Transaction>[] = [
     label: "Amount",
     render: ({ money, destinationType }) => (
       <span
-        className={`font-medium tabular-nums ${money.amountMinor < 0 ? "text-danger" : destinationType === "salary" ? "text-success" : "text-primary-700"}`}
+        className={`font-medium tabular-nums ${destinationType === "wallet" ? "text-primary-700" : money.amountMinor < 0 ? "text-danger" : "text-success"}`}
       >
         {dashboardMoney(money)}
       </span>
@@ -100,17 +95,29 @@ const columns: TableColumn<Transaction>[] = [
   {
     key: "reference",
     label: "Reference",
-    render: ({ id, reference }) => (
-      <Link
-        href={`/transactions/${id}`}
-        className={`inline-flex min-h-11 items-center text-primary-700 ${focus}`}
-      >
-        {reference}
-        <span aria-hidden="true" className="ml-2 size-1.5 shrink-0 rotate-45 border-t border-r" />
-      </Link>
-    ),
+    render: ({ reference }) => reference,
   },
 ];
+
+const transactionAction: TableColumn<Transaction> = {
+  key: "action",
+  label: "",
+  render: ({ id, reference }) => (
+    <Link
+      href={`/transactions/${id}`}
+      aria-label={`View transaction ${reference}`}
+      className={`ml-auto grid size-9 place-items-center rounded-lg hover:bg-gray-50 ${focus}`}
+    >
+      <span aria-hidden="true" className="size-2 rotate-45 border-t border-r" />
+    </Link>
+  ),
+};
+const historyColumns = [
+  ...columns.filter(({ key }) => key === "reference"),
+  ...columns.filter(({ key }) => key !== "reference"),
+  transactionAction,
+];
+
 export type LedgerProps = {
   transactions: CursorPage<Transaction>;
   title?: string;
@@ -119,13 +126,14 @@ export type LedgerProps = {
   onSearchChange?: (value: string) => void;
   onFilterChange?: (filter: LedgerFilter) => void;
   onLoadMore?: () => void;
+  loadingMore?: boolean;
 };
 function LedgerSearch({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
     <label className="relative block min-w-0 max-md:w-full">
       <span className="sr-only">Search transactions</span>
       <Image
-        className="pointer-events-none absolute top-3.5 left-3"
+        className="pointer-events-none absolute top-2.5 left-3"
         src="/foundations/search.svg"
         alt=""
         width={20}
@@ -137,7 +145,7 @@ function LedgerSearch({ value, onChange }: { value: string; onChange: (value: st
         value={value}
         onChange={(event) => onChange(event.currentTarget.value)}
         placeholder="Search"
-        className={`h-11 w-36 max-w-full rounded-xl border border-border bg-surface pl-10 pr-3 text-sm max-md:w-full ${focus}`}
+        className={`h-10 w-36 max-w-full rounded-xl border border-border bg-surface pl-10 pr-3 text-sm max-md:w-full ${focus}`}
       />
     </label>
   );
@@ -152,11 +160,46 @@ export function Ledger({
   onFilterChange,
   onLoadMore,
   mobileToolbar = false,
+  walletActivity = false,
+  loadingMore = false,
   emptyTitle,
   recent = false,
   recentCount,
-}: LedgerProps & { mobileToolbar?: boolean; emptyTitle?: string; recent?: boolean; recentCount?: number }) {
+}: LedgerProps & {
+  mobileToolbar?: boolean;
+  walletActivity?: boolean;
+  emptyTitle?: string;
+  recent?: boolean;
+  recentCount?: number;
+}) {
   const [selected, setSelected] = useState<string[]>([]);
+  const [walletFilter, setWalletFilter] = useState<WalletFilter>("all");
+  const [walletSearch, setWalletSearch] = useState("");
+  const [pageIndex, setPageIndex] = useState(0);
+  const term = walletSearch.trim().toLowerCase();
+  const activity = walletActivity
+    ? transactions.data.filter((row) => {
+        // Transaction amounts are signed from the salary account's point of view.
+        const matchesDirection =
+          walletFilter === "all" ||
+          (walletFilter === "in" ? row.money.amountMinor < 0 : row.money.amountMinor > 0);
+        return (
+          matchesDirection &&
+          [row.destination, row.category, row.reference].some((value) => value.toLowerCase().includes(term))
+        );
+      })
+    : transactions.data;
+  const pageSize = 10;
+  const loadedPages = Math.max(1, Math.ceil(activity.length / pageSize));
+  const activePage = Math.min(loadedPages - 1, pageIndex);
+  const desktopRows = recent ? activity : activity.slice(activePage * pageSize, (activePage + 1) * pageSize);
+  const availablePages = Array.from({ length: loadedPages }, (_, index) => index);
+  const visiblePages = availablePages.filter(
+    (index) => index === 0 || index === loadedPages - 1 || Math.abs(index - activePage) <= 2,
+  );
+  const canLoadMore = Boolean(transactions.nextCursor && onLoadMore);
+  const pageButton = `grid size-8 shrink-0 place-items-center rounded-full text-xs hover:bg-gray-100 ${focus}`;
+
   const fullLedger = recent ? (
     <Link
       href="/transactions"
@@ -165,52 +208,41 @@ export function Ledger({
       View Full Ledger <span aria-hidden="true" className="size-2 rotate-45 border-t border-r" />
     </Link>
   ) : null;
-  const recentColumns = columns.map((column): TableColumn<Transaction> => {
-    if (column.key === "destination") return { ...column, label: "Destination / Rule" };
-    if (column.key === "createdAt") return { ...column, render: ({ createdAt }) => formatDate(createdAt) };
-    if (column.key === "amount")
-      return {
-        ...column,
-        render: ({ money, destinationType }) => (
-          <span
-            className={
-              destinationType === "wallet"
-                ? "text-primary-700"
-                : money.amountMinor < 0
-                  ? "text-danger"
-                  : "text-success"
-            }
-          >
-            {money.amountMinor > 0 ? "+" : ""}
-            {dashboardMoney(money)}
-          </span>
-        ),
-      };
-    if (column.key === "reference")
-      return {
-        ...column,
-        label: "Action",
-        render: ({ id, reference }) => (
-          <Link
-            href={`/transactions/${id}`}
-            aria-label={`View transaction ${reference}`}
-            className={`grid size-11 place-items-center rounded-lg hover:bg-gray-50 ${focus}`}
-          >
-            <span aria-hidden="true" className="size-2 rotate-45 border-t-2 border-r-2" />
-          </Link>
-        ),
-      };
-    return column;
-  });
+  const recentColumns = columns
+    .map((column): TableColumn<Transaction> => {
+      if (column.key === "destination") return { ...column, label: "Destination / Rule" };
+      if (column.key === "createdAt") return { ...column, render: ({ createdAt }) => formatDate(createdAt) };
+      if (column.key === "amount")
+        return {
+          ...column,
+          render: (row) => (
+            <div className="grid w-full max-w-36 grid-cols-[minmax(0,1fr)_2.25rem] items-center gap-2">
+              <span
+                className={
+                  row.destinationType === "wallet"
+                    ? "text-primary-700"
+                    : row.money.amountMinor < 0
+                      ? "text-danger"
+                      : "text-success"
+                }
+              >
+                {row.money.amountMinor > 0 ? "+" : ""}
+                {dashboardMoney(row.money)}
+              </span>
+              {transactionAction.render(row)}
+            </div>
+          ),
+        };
+      return column;
+    })
+    .filter(({ key }) => key !== "reference");
   return (
     <Panel
       title={title}
       className={
         recent
           ? "md:grid md:h-full md:grid-rows-[auto_minmax(0,1fr)] md:rounded-[24px] md:bg-gray-50 md:p-2 md:[&>div:first-child]:px-3"
-          : mobileToolbar
-            ? "paysplit-mobile-ledger md:border-border md:bg-surface"
-            : ""
+          : "paysplit-mobile-ledger md:rounded-[24px] md:border-border md:bg-gray-50 md:p-2 md:[&>div:first-child]:px-3"
       }
       actions={
         <div
@@ -220,7 +252,35 @@ export function Ledger({
               : "flex flex-wrap items-center gap-3"
           }
         >
-          {onSearchChange ? <LedgerSearch value={search} onChange={onSearchChange} /> : null}
+          {walletActivity ? (
+            <>
+              <LedgerSearch
+                value={walletSearch}
+                onChange={(value) => {
+                  setPageIndex(0);
+                  setWalletSearch(value);
+                }}
+              />
+              <Tabs
+                items={walletTypes}
+                value={walletFilter}
+                label="Wallet activity type"
+                onChange={(value) => {
+                  setPageIndex(0);
+                  setWalletFilter(value);
+                }}
+              />
+            </>
+          ) : null}
+          {onSearchChange ? (
+            <LedgerSearch
+              value={search}
+              onChange={(value) => {
+                setPageIndex(0);
+                onSearchChange(value);
+              }}
+            />
+          ) : null}
           {onFilterChange ? (
             <Tabs
               items={
@@ -233,7 +293,10 @@ export function Ledger({
                   : types
               }
               value={filter}
-              onChange={onFilterChange}
+              onChange={(value) => {
+                setPageIndex(0);
+                onFilterChange(value);
+              }}
               label="Transaction type"
             />
           ) : null}
@@ -242,37 +305,78 @@ export function Ledger({
     >
       <div className="md:hidden">
         <MobileActivityList
-          rows={transactions.data}
+          rows={activity}
           emptyTitle={emptyTitle}
           onLoadMore={transactions.nextCursor ? onLoadMore : undefined}
         />
         {fullLedger}
       </div>
       <div
-        className={`hidden md:block ${recent ? "md:[&_table]:overflow-hidden md:[&_table]:rounded-[20px] md:[&_table]:bg-surface lg:[&_th:nth-child(2)]:w-[29%] lg:[&_th:last-child]:w-12" : ""}`}
+        className={`hidden md:block lg:[&_table]:overflow-hidden lg:[&_table]:rounded-[20px] lg:[&_table]:border-separate lg:[&_table]:border-spacing-0 lg:[&_table]:border lg:[&_table]:border-border lg:[&_table]:bg-surface lg:[&_th]:bg-surface lg:[&_td]:border-b lg:[&_td]:border-border lg:[&_tbody_tr:last-child_td]:border-b-0 ${recent ? "lg:[&_th:nth-child(2)]:w-[29%]" : "lg:[&_th:nth-child(2)]:w-[19%] lg:[&_th:nth-child(3)]:w-[22%] lg:[&_th:nth-child(5)]:w-[16%] lg:[&_th:last-child]:w-11"}`}
       >
         <DataTable
           label={title}
-          columns={recent ? recentColumns : columns}
-          rows={transactions}
+          columns={recent ? recentColumns : historyColumns}
+          rows={{ data: desktopRows, nextCursor: null }}
           footer={
-            recent ? (
-              <>
-                <p className="px-2 py-2 text-sm text-field-hint">
-                  Showing {transactions.data.length}
-                  {recentCount ? ` of ${recentCount}` : ""} activity entries
-                </p>
-                {fullLedger}
-              </>
-            ) : undefined
+            <>
+              <p className="px-2 py-2 text-sm text-field-hint">
+                Showing {desktopRows.length} of {recent ? (recentCount ?? activity.length) : activity.length}{" "}
+                {canLoadMore && !recent ? "loaded " : ""}activity entries
+              </p>
+              {recent ? (
+                fullLedger
+              ) : loadedPages > 1 || canLoadMore ? (
+                <nav aria-label="Activity pages" className="ml-auto flex flex-wrap items-center gap-1">
+                  <button
+                    type="button"
+                    className={`${pageButton} disabled:opacity-30`}
+                    disabled={activePage === 0}
+                    onClick={() => setPageIndex(activePage - 1)}
+                    aria-label="Previous page"
+                  >
+                    ‹
+                  </button>
+                  {visiblePages.map((index, position) => (
+                    <span key={index} className="flex items-center gap-1">
+                      {index - (visiblePages[position - 1] ?? -1) > 1 ? (
+                        <span aria-hidden="true">…</span>
+                      ) : null}
+                      <button
+                        type="button"
+                        className={`${pageButton} aria-[current=page]:bg-black aria-[current=page]:text-white`}
+                        aria-current={index === activePage ? "page" : undefined}
+                        onClick={() => setPageIndex(index)}
+                      >
+                        {index + 1}
+                      </button>
+                    </span>
+                  ))}
+                  <button
+                    type="button"
+                    className={`${pageButton} bg-gray-100 disabled:opacity-30`}
+                    disabled={loadingMore || (activePage >= loadedPages - 1 && !canLoadMore)}
+                    onClick={() => {
+                      if (activePage < loadedPages - 1) setPageIndex(activePage + 1);
+                      else {
+                        setPageIndex(loadedPages);
+                        onLoadMore?.();
+                      }
+                    }}
+                    aria-label="Next page"
+                  >
+                    ›
+                  </button>
+                </nav>
+              ) : null}
+            </>
           }
           selectedIds={selected}
           onSelectionChange={setSelected}
-          {...(onLoadMore ? { onLoadMore } : {})}
           emptyState={
             <EmptyState
               title={
-                recent && (search.trim() || filter !== "all")
+                search.trim() || filter !== "all" || term || walletFilter !== "all"
                   ? "No matching activity"
                   : (emptyTitle ?? "No activity yet")
               }
@@ -280,7 +384,12 @@ export function Ledger({
             />
           }
         />
-        {transactions.data.length ? null : fullLedger}
+        {desktopRows.length === 0 && canLoadMore ? (
+          <Button size="sm" variant="outline" disabled={loadingMore} onClick={onLoadMore}>
+            Load more
+          </Button>
+        ) : null}
+        {desktopRows.length === 0 ? fullLedger : null}
       </div>
     </Panel>
   );
@@ -323,7 +432,7 @@ export function TransactionsScreen({
       }}
       actions={
         <Button onClick={onExport} {...gate}>
-          Export Statement
+          <ExportIcon /> Export Statement CSV
         </Button>
       }
     >
@@ -333,7 +442,9 @@ export function TransactionsScreen({
         {...(onRetry ? { onRetry } : {})}
         emptyTitle="No transactions yet"
       >
-        <Ledger {...props} mobileToolbar />
+        <div className="md:-mx-4 md:rounded-[32px] md:border md:border-border md:bg-surface md:p-[15px]">
+          <Ledger {...props} mobileToolbar />
+        </div>
       </ScreenContent>
     </WebFrame>
   );
@@ -355,17 +466,11 @@ export function ReceiptScreen({
 }) {
   const gate = useGate();
   return (
-    <WebFrame
-      active="/transactions"
-      title="Transactions"
-      actions={
-        <Button onClick={onExport} {...gate}>
-          Export Statement
-        </Button>
-      }
-    >
+    <WebFrame active="/transactions" title="Transactions">
       <ScreenContent {...state}>
-        <Ledger transactions={transactions} title="Transaction & Splits History" />
+        <div className="md:-mx-4 md:rounded-[32px] md:border md:border-border md:bg-surface md:p-[15px]">
+          <Ledger transactions={transactions} />
+        </div>
         <Modal
           open={open}
           onClose={onClose}
@@ -378,47 +483,73 @@ export function ReceiptScreen({
           width={480}
           actions={
             <Button
-              className="w-full md:w-auto md:border md:border-border md:bg-surface md:text-charcoal"
+              className="w-full md:w-auto md:bg-transparent md:text-charcoal md:hover:bg-gray-50"
               onClick={onExport}
               {...gate}
             >
-              Export
+              <ExportIcon /> Export
             </Button>
           }
         >
-          <div className="mb-5 rounded-sm bg-primary-50 p-5 text-center md:grid md:gap-1 md:bg-linear-to-b md:from-primary-50 md:to-surface md:py-6">
-            <p className="text-3xl font-semibold md:order-2">
-              <span className="md:hidden">{formatMoney(transaction.money)}</span>
-              <span className="hidden md:inline">{dashboardMoney(transaction.money)}</span>
-            </p>
-            <p className="mt-1 text-sm text-gray-700 md:mt-0">Total Disbursed Amount</p>
-            <span className="hidden justify-self-center md:order-3 md:block">
-              <StatusBadge tone={transactionTones[transaction.status]}>{transaction.status}</StatusBadge>
-            </span>
+          <div className="rounded-lg border border-border bg-surface">
+            <div className="grid justify-items-center gap-2 border-b border-border bg-primary-50 p-5 text-center md:bg-surface">
+              <p className="text-xs text-gray-700">Total Disbursed Amount</p>
+              <p className="text-3xl font-semibold">
+                <span className="md:hidden">{formatMoney(transaction.money)}</span>
+                <span className="hidden md:inline">
+                  {dashboardMoney({
+                    ...transaction.money,
+                    amountMinor: Math.abs(transaction.money.amountMinor),
+                  })}
+                </span>
+              </p>
+              <StatusBadge tone={transactionTones[transaction.status]}>
+                <span className="capitalize">
+                  {transaction.status === "successful" ? "Success" : transaction.status}
+                </span>
+              </StatusBadge>
+            </div>
+            <dl className="grid gap-3 px-5 py-5 text-sm md:py-7">
+              {[
+                { label: "Recipient / Destination", value: transaction.destination },
+                { label: "Destination Type", value: transaction.destinationType },
+                {
+                  label: "Timestamp",
+                  value: `${formatDate(transaction.createdAt)} at ${transactionTime.format(new Date(transaction.createdAt))}`,
+                },
+                { label: "Settlement Reference", value: `Ref: ${transaction.reference}` },
+                ...(transaction.reason ? [{ label: "What happened", value: transaction.reason }] : []),
+              ].map(({ label, value }) => (
+                <div key={label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-3">
+                  <dt className="text-field-hint">{label}</dt>
+                  <dd
+                    className={`text-right font-medium [overflow-wrap:anywhere] ${label === "Destination Type" ? "capitalize" : ""}`}
+                  >
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </div>
-          <Details
-            items={[
-              { label: "Recipient / Destination", value: transaction.destination },
-              {
-                label: "Destination Type",
-                value: <span className="capitalize">{transaction.destinationType}</span>,
-              },
-              {
-                label: "Timestamp",
-                value: `${formatDate(transaction.createdAt)} · ${transactionTime.format(new Date(transaction.createdAt))}`,
-              },
-              { label: "Settlement Reference", value: transaction.reference },
-              ...(transaction.reason ? [{ label: "What happened", value: transaction.reason }] : []),
-              {
-                label: "Status",
-                value: (
-                  <StatusBadge tone={transactionTones[transaction.status]}>{transaction.status}</StatusBadge>
-                ),
-              },
-            ]}
-          />
         </Modal>
       </ScreenContent>
     </WebFrame>
+  );
+}
+
+function ExportIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="mr-2 size-4"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 15V3m-4 4 4-4 4 4m3 5a2 2 0 0 1 2 2v4a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-4a2 2 0 0 1 2-2" />
+    </svg>
   );
 }

@@ -33,6 +33,7 @@ import {
   type SplitData,
   toBeneficiary,
   toRule,
+  toTransaction,
   toWallet,
   walletInitial,
   withoutRule,
@@ -288,6 +289,33 @@ export function LiveDestinations({
   const { save, show, form, notice } = saving;
   const payee = useBeneficiary(saving, banks);
 
+  const { getToken } = useAuth();
+  const [loadedActivity, setLoadedActivity] = useState<{
+    initial: typeof transactions;
+    rows: typeof transactions;
+  }>();
+  const [loadingActivity, setLoadingActivity] = useState(false);
+  const activity = loadedActivity?.initial === transactions ? loadedActivity.rows : transactions;
+  async function loadMoreActivity() {
+    if (!activity.nextCursor || loadingActivity) return;
+    setLoadingActivity(true);
+    try {
+      const query = new URLSearchParams({ type: "wallet", cursor: activity.nextCursor });
+      const next = await moneyApi.transactions(await getToken(), query);
+      setLoadedActivity({
+        initial: transactions,
+        rows: { data: [...activity.data, ...next.data.map(toTransaction)], nextCursor: next.nextCursor },
+      });
+    } catch (error) {
+      show({
+        tone: "danger",
+        title: error instanceof Error ? error.message : "Couldn't load more wallet activity.",
+      });
+    } finally {
+      setLoadingActivity(false);
+    }
+  }
+
   async function submit(values: FormValues, thenRule: boolean) {
     const type = dialog === "beneficiary" ? "beneficiary" : "wallet";
     const done = (saved: WalletView | BeneficiaryView) => {
@@ -310,7 +338,9 @@ export function LiveDestinations({
         onTabChange={setTab}
         wallets={page(data.wallets.map(toWallet))}
         beneficiaries={page(data.beneficiaries.map((b) => toBeneficiary(b, data)))}
-        transactions={transactions}
+        transactions={activity}
+        loadingActivity={loadingActivity}
+        onLoadMoreActivity={() => void loadMoreActivity()}
         {...bankOptions(banks, data.setup)}
         onCreateRule={(values) => void submit(values, true)}
         onSubmit={(values) => void submit(values, false)}
