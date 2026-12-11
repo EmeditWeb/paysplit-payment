@@ -71,10 +71,23 @@ export function KycReview({
       <div>
         <h2 className="text-base font-semibold">This member is waiting for your decision</h2>
         <p className="mt-1 text-sm text-gray-700">
-          {kyc.method.toUpperCase()} {kyc.maskedIdNumber} was found. After {kyc.faceAttempts} face check{" "}
-          {kyc.faceAttempts === 1 ? "try" : "tries"}, the weakest match with the ID photo was{" "}
-          {kyc.faceMatch === null ? "not recorded" : `${Math.round(kyc.faceMatch)}%`}. Face pictures are never
-          stored, so contact the member at {member.email} if you aren't sure.
+          {kyc.method.toUpperCase()} {kyc.maskedIdNumber} was found. Face check tries: {kyc.faceAttempts}.
+        </p>
+        <dl className="mt-3 grid gap-1 text-sm text-gray-700">
+          <div>
+            <dt className="inline font-semibold">Why it needs you: </dt>
+            <dd className="inline">{kyc.reason ?? "Not recorded"}</dd>
+          </div>
+          <div>
+            <dt className="inline font-semibold">Weakest match with the ID photo: </dt>
+            <dd className="inline">
+              {kyc.faceMatch === null ? "Not recorded" : `${Math.round(kyc.faceMatch)}%`}
+              {kyc.nameMatched === null ? " (test mode: the sandbox gives every face the same score)" : ""}
+            </dd>
+          </div>
+        </dl>
+        <p className="mt-2 text-sm text-gray-700">
+          Face pictures are never stored, so contact the member at {member.email} if you aren't sure.
         </p>
       </div>
       {canReview ? (

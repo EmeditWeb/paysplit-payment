@@ -133,6 +133,16 @@ describe("decideLiveness", () => {
     expect(decideLiveness(frames, livenessRules.maxAttempts).status).toBe("pending_review");
   });
 
+  it("tells the reviewer which instruction wasn't seen on the last try", () => {
+    const frames = goodFrames().map((f) =>
+      f.prompt === "smile" ? { ...f, reading: { ...f.reading, smiling: false } } : f,
+    );
+    expect(decideLiveness(frames, livenessRules.maxAttempts)).toMatchObject({
+      status: "pending_review",
+      reason: expect.stringContaining("not seen: a smile"),
+    });
+  });
+
   it("checks the expressions both ways", () => {
     expect(followsPrompt("neutral", reading({ smiling: true }))).toBe(false);
     expect(followsPrompt("smile", reading({ smiling: true }))).toBe(true);

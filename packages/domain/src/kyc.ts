@@ -89,6 +89,12 @@ export const promptText: Record<LivenessPrompt, string> = {
   mouth_open: "Open your mouth",
 };
 
+const promptNames: Record<LivenessPrompt, string> = {
+  neutral: "a neutral face",
+  smile: "a smile",
+  mouth_open: "an open mouth",
+};
+
 /** A random order of every prompt, so frames recorded earlier can't be replayed in the expected order. */
 export function newChallenge(random: () => number = Math.random): LivenessPrompt[] {
   const order = [...livenessPrompts];
@@ -162,26 +168,40 @@ export function decideLiveness(frames: readonly FrameResult[], attempt: number):
     throw new DomainError("INVALID_RULE", `Expected ${livenessPrompts.length} frames.`);
   const lowestMatch = Math.min(...frames.map((f) => (f.match ? f.confidence : Math.min(f.confidence, 0))));
   const lastTry = attempt >= livenessRules.maxAttempts;
-  const retry = (reason: string): LivenessDecision =>
+  /** `cause` says what went wrong on the last try, so the person reviewing knows what to look at. */
+  const retry = (reason: string, cause: string): LivenessDecision =>
     lastTry
       ? {
           status: "pending_review",
-          reason: "We couldn't complete your face check, so a person will review it.",
+          reason: `We couldn't complete your face check (${cause}), so a person will review it.`,
           lowestMatch,
         }
       : { status: "action_required", reason, lowestMatch };
 
   if (frames.some((f) => !f.reading.faceDetected || f.reading.multipleFaces))
-    return retry("Keep only your face in the oval, in good light, for every step.");
+    return retry(
+      "Keep only your face in the oval, in good light, for every step.",
+      "no clear single face in every picture",
+    );
   if (frames.some((f) => !f.reading.live || f.reading.liveProbability < livenessRules.liveProbability))
-    return retry("We couldn't confirm a live person. Use your own camera, in good light, and try again.");
-  if (frames.some((f) => !followsPrompt(f.prompt, f.reading)))
-    return retry("Follow each instruction on the screen as it appears, then try again.");
+    return retry(
+      "We couldn't confirm a live person. Use your own camera, in good light, and try again.",
+      "a live person wasn't confirmed",
+    );
+  const missed = frames.filter((f) => !followsPrompt(f.prompt, f.reading)).map((f) => promptNames[f.prompt]);
+  if (missed.length > 0)
+    return retry(
+      "Follow each instruction on the screen as it appears, then try again.",
+      `not seen: ${missed.join(", ")}`,
+    );
   if (frames.every((f) => f.match && f.confidence >= livenessRules.approveMatch))
     return { status: "approved", reason: null, lowestMatch };
   if (frames.every((f) => f.confidence >= livenessRules.reviewMatch))
     return { status: "pending_review", reason: "Your face check needs a quick manual review.", lowestMatch };
-  return retry("Your face didn't match your ID photo. Try again in good light, facing the camera.");
+  return retry(
+    "Your face didn't match your ID photo. Try again in good light, facing the camera.",
+    "the face didn't match the ID photo",
+  );
 }
 
 /** What a verification provider gives back. Implemented by Dojah; tests use fakes. */
