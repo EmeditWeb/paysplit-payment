@@ -137,7 +137,7 @@ function LedgerSearch({ value, onChange }: { value: string; onChange: (value: st
         value={value}
         onChange={(event) => onChange(event.currentTarget.value)}
         placeholder="Search"
-        className={`h-12 max-w-full rounded-sm max-md:w-full border border-border bg-surface pl-10 pr-3 text-sm ${focus}`}
+        className={`h-11 w-36 max-w-full rounded-xl border border-border bg-surface pl-10 pr-3 text-sm max-md:w-full ${focus}`}
       />
     </label>
   );
@@ -153,21 +153,89 @@ export function Ledger({
   onLoadMore,
   mobileToolbar = false,
   emptyTitle,
-}: LedgerProps & { mobileToolbar?: boolean; emptyTitle?: string }) {
+  recent = false,
+  recentCount,
+}: LedgerProps & { mobileToolbar?: boolean; emptyTitle?: string; recent?: boolean; recentCount?: number }) {
   const [selected, setSelected] = useState<string[]>([]);
+  const fullLedger = recent ? (
+    <Link
+      href="/transactions"
+      className={`ml-auto flex min-h-11 items-center gap-2 px-2 text-sm text-primary-700 ${focus}`}
+    >
+      View Full Ledger <span aria-hidden="true" className="size-2 rotate-45 border-t border-r" />
+    </Link>
+  ) : null;
+  const recentColumns = columns.map((column): TableColumn<Transaction> => {
+    if (column.key === "destination") return { ...column, label: "Destination / Rule" };
+    if (column.key === "createdAt") return { ...column, render: ({ createdAt }) => formatDate(createdAt) };
+    if (column.key === "amount")
+      return {
+        ...column,
+        render: ({ money, destinationType }) => (
+          <span
+            className={
+              destinationType === "wallet"
+                ? "text-primary-700"
+                : money.amountMinor < 0
+                  ? "text-danger"
+                  : "text-success"
+            }
+          >
+            {money.amountMinor > 0 ? "+" : ""}
+            {dashboardMoney(money)}
+          </span>
+        ),
+      };
+    if (column.key === "reference")
+      return {
+        ...column,
+        label: "Action",
+        render: ({ id, reference }) => (
+          <Link
+            href={`/transactions/${id}`}
+            aria-label={`View transaction ${reference}`}
+            className={`grid size-11 place-items-center rounded-lg hover:bg-gray-50 ${focus}`}
+          >
+            <span aria-hidden="true" className="size-2 rotate-45 border-t-2 border-r-2" />
+          </Link>
+        ),
+      };
+    return column;
+  });
   return (
     <Panel
       title={title}
-      className={mobileToolbar ? "paysplit-mobile-ledger md:border-border md:bg-surface" : ""}
+      className={
+        recent
+          ? "md:h-full md:rounded-[24px] md:bg-gray-50 md:p-2 md:[&>div:first-child]:px-3"
+          : mobileToolbar
+            ? "paysplit-mobile-ledger md:border-border md:bg-surface"
+            : ""
+      }
       actions={
         <div
           className={
-            mobileToolbar ? "hidden items-center gap-3 md:flex" : "flex flex-wrap items-center gap-3"
+            mobileToolbar || recent
+              ? "hidden flex-wrap items-center gap-2 md:flex"
+              : "flex flex-wrap items-center gap-3"
           }
         >
           {onSearchChange ? <LedgerSearch value={search} onChange={onSearchChange} /> : null}
           {onFilterChange ? (
-            <Tabs items={types} value={filter} onChange={onFilterChange} label="Transaction type" />
+            <Tabs
+              items={
+                recent
+                  ? [
+                      { key: "all", label: "All Transactions" },
+                      { key: "wallet", label: "Wallets" },
+                      { key: "beneficiary", label: "Beneficiaries" },
+                    ]
+                  : types
+              }
+              value={filter}
+              onChange={onFilterChange}
+              label="Transaction type"
+            />
           ) : null}
         </div>
       }
@@ -178,12 +246,26 @@ export function Ledger({
           emptyTitle={emptyTitle}
           onLoadMore={transactions.nextCursor ? onLoadMore : undefined}
         />
+        {fullLedger}
       </div>
-      <div className="hidden md:block">
+      <div
+        className={`hidden md:block ${recent ? "md:[&_table]:overflow-hidden md:[&_table]:rounded-[20px] md:[&_table]:bg-surface lg:[&_th:nth-child(2)]:w-[29%] lg:[&_th:last-child]:w-12" : ""}`}
+      >
         <DataTable
           label={title}
-          columns={columns}
+          columns={recent ? recentColumns : columns}
           rows={transactions}
+          footer={
+            recent ? (
+              <>
+                <p className="px-2 py-2 text-sm text-field-hint">
+                  Showing {transactions.data.length}
+                  {recentCount ? ` of ${recentCount}` : ""} activity entries
+                </p>
+                {fullLedger}
+              </>
+            ) : undefined
+          }
           selectedIds={selected}
           onSelectionChange={setSelected}
           {...(onLoadMore ? { onLoadMore } : {})}
@@ -194,6 +276,7 @@ export function Ledger({
             />
           }
         />
+        {transactions.data.length ? null : fullLedger}
       </div>
     </Panel>
   );

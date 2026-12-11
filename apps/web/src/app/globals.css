@@ -555,21 +555,43 @@
   }
 
   .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading {
-    display: flex;
-    min-height: 5.625rem;
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    grid-template-rows: auto auto;
     align-items: center;
-    gap: .75rem;
-    padding-right: 4rem;
+    column-gap: 0.625rem;
+    padding: 0.75rem 3rem 0.75rem 1rem;
     border-bottom: 1px solid var(--color-border);
   }
 
-  .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading > div {
-    margin-bottom: 0;
+  .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading > button {
+    top: 0.5rem;
+    right: 0.5rem;
   }
 
-  .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading + div {
-    padding-top: 1rem;
+  .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading > div {
+    grid-row: span 2;
+    margin: 0;
   }
+
+  .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading > h2 {
+    padding: 0;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading > p {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1.25;
+  }
+
+  .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading + div,
+  .paysplit-dashboard-profile-sheet > .paysplit-dialog-actions {
+    padding: 0.75rem 1rem;
+  }
+
 }
 
 
