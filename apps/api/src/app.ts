@@ -7,6 +7,7 @@ import { type RequestIdVariables, requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
 import type { Env } from "./env.js";
 import { errorCatalogueMarkdown, errorResponse, toAppError, validationHook } from "./errors.js";
+import { checkLimit } from "./limits.js";
 import type { Logger } from "./logger.js";
 import { adminRoutes } from "./routes/admin.js";
 import { healthRoutes } from "./routes/health.js";
@@ -57,6 +58,11 @@ export function createApp({ env, logger, checkDatabase, services }: AppDeps) {
     );
   });
   app.use("*", secureHeaders());
+  // Answers hold personal and money details, so no browser or proxy may keep a copy.
+  app.use("/v1/*", async (c, next) => {
+    await next();
+    if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
+  });
   app.use(
     "*",
     cors({
@@ -72,6 +78,13 @@ export function createApp({ env, logger, checkDatabase, services }: AppDeps) {
   });
   app.use("*", (c, next) => (uploadPaths.has(c.req.path) ? next() : jsonLimit(c, next)));
 
+  // The only public page that uses the database, so it is limited by address. Vercel sets this header itself, so a
+  // caller can't fake it. Webhooks and the daily job are refused before any work unless they know the secret.
+  app.use("/v1/ready", async (c, next) => {
+    const address = c.req.header("x-real-ip");
+    if (services && address) await checkLimit(services, c, address);
+    await next();
+  });
   app.route("/v1", healthRoutes({ version: env.APP_VERSION, checkDatabase, payoutProxy: env.PAYOUT_PROXY }));
   app.route("/v1", meRoutes(services));
   const onAccountError = (err: unknown) =>

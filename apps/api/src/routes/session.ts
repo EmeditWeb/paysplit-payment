@@ -2,17 +2,19 @@ import { AppError, can, type Permission, roleFrom } from "@paysplit/contracts";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import type { AppEnv } from "../app.js";
+import { checkLimit } from "../limits.js";
 import type { ClerkMember, Services } from "../services.js";
 
 export type SessionEnv = AppEnv & { Variables: AppEnv["Variables"] & { userId: string } };
 export type MemberEnv = SessionEnv & { Variables: SessionEnv["Variables"] & { member: ClerkMember } };
 
-/** The Clerk user behind the request's bearer token, or a 401. */
+/** The Clerk user behind the request's bearer token, or a 401. Every signed-in route comes through here, so limits do too. */
 async function authenticate(services: Services | undefined, c: Context): Promise<string> {
   if (!services) throw new AppError("SERVICE_UNAVAILABLE");
   const token = c.req.header("Authorization")?.match(/^Bearer (.+)$/)?.[1];
   const userId = token ? await services.verifySession(token) : null;
   if (!userId) throw new AppError("UNAUTHENTICATED");
+  await checkLimit(services, c, userId);
   return userId;
 }
 

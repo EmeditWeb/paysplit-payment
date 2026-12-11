@@ -57,7 +57,7 @@ admin run history · audit log.
                 │  routes → services → domain → ports  │
                 └──┬─────────┬──────────┬──────────┬──┘
                    │         │          │          │
-          Neon Postgres   Cron      Ably (push)  Resend
+          Neon Postgres   Cron      Ably (push)
           (Drizzle)     (daily      (realtime   (email)
                          check)     events)
                    │
@@ -115,26 +115,26 @@ and reload the page's data. Messages carry no data. No `refetchInterval` anywher
 
 ## 3. Services & tools (all free tier)
 
-| Concern               | Choice                                                                                                | Notes                                                                                                                 |
-| --------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Language              | TypeScript everywhere                                                                                 | one language across web/admin/api/domain                                                                              |
-| Web + admin           | Next.js 15 (App Router), Tailwind v4, shadcn/ui tuned to Figma tokens                                 |                                                                                                                       |
-| Data fetching         | TanStack Query + generated typed client                                                               | invalidated by realtime events                                                                                        |
-| Forms                 | React Hook Form + Zod (schemas shared from `contracts`)                                               |                                                                                                                       |
-| API                   | Hono + `@hono/zod-openapi`                                                                            | OpenAPI generated from the same Zod schemas                                                                           |
-| Auth                  | **Clerk**                                                                                             | email+password, email code verification, MFA, sessions; admin = `role: admin` in Clerk metadata, enforced server-side |
-| DB                    | **Neon** Postgres + **Drizzle ORM**                                                                   | Neon branches for preview/test DBs                                                                                    |
-| Jobs / cron / retries | **Vercel Cron**: one daily check                                                                      | see "Changes in M4"                                                                                                   |
-| Realtime              | **Ably** (alt: Pusher)                                                                                | see above                                                                                                             |
-| KYC                   | **Dojah** sandbox (BVN/NIN lookup + liveness)                                                         | adapter behind `VerificationProvider`                                                                                 |
-| Payments              | **Flutterwave** test mode (permanent virtual accounts, transfers, bank resolve, webhooks)             | adapter behind `PaymentProvider`                                                                                      |
-| Email                 | **Resend** + React Email                                                                              |                                                                                                                       |
-| PDFs                  | `pdfkit` (receipts, statements)                                                                       | CSV is plain                                                                                                          |
-| Rate limiting         | **Upstash Redis** + `@upstash/ratelimit`                                                              | auth + sensitive endpoints                                                                                            |
-| Errors / logs         | **Sentry** free, `pino` structured logs (PII redaction)                                               | `/health` + `/ready`                                                                                                  |
-| Tests                 | Vitest (+ fast-check property tests), Supertest-style API tests on a Neon test branch, Playwright E2E |                                                                                                                       |
-| CI                    | GitHub Actions: lint, typecheck, test, build, migration check                                         |                                                                                                                       |
-| Hosting               | **Vercel** (3 projects: web, admin, api)                                                              |                                                                                                                       |
+| Concern               | Choice                                                                                              | Notes                                                                                                                 |
+| --------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Language              | TypeScript everywhere                                                                               | one language across web/admin/api/domain                                                                              |
+| Web + admin           | Next.js 16 (App Router), Tailwind v4, own components tuned to Figma tokens                          | see "Changes in M7"                                                                                                   |
+| Data fetching         | Server components                                                                                   | reloaded by realtime events                                                                                           |
+| Forms                 | HTML forms, checked by the API with the Zod schemas from `contracts`                                |                                                                                                                       |
+| API                   | Hono + `@hono/zod-openapi`                                                                          | OpenAPI generated from the same Zod schemas                                                                           |
+| Auth                  | **Clerk**                                                                                           | email+password, email code verification, MFA, sessions; admin = `role: admin` in Clerk metadata, enforced server-side |
+| DB                    | **Neon** Postgres + **Drizzle ORM**                                                                 | Neon branches for preview/test DBs                                                                                    |
+| Jobs / cron / retries | **Vercel Cron**: one daily check                                                                    | see "Changes in M4"                                                                                                   |
+| Realtime              | **Ably** (alt: Pusher)                                                                              | see above                                                                                                             |
+| KYC                   | **Dojah** sandbox (BVN/NIN lookup + liveness)                                                       | adapter behind `VerificationProvider`                                                                                 |
+| Payments              | **Flutterwave** test mode (permanent virtual accounts, transfers, bank resolve, webhooks)           | adapter behind `PaymentProvider`                                                                                      |
+| Email                 | Resend, not built yet                                                                               | Clerk sends sign-up and security codes                                                                                |
+| PDFs                  | `pdfkit` (receipts, statements)                                                                     | CSV is plain                                                                                                          |
+| Rate limiting         | Counters in Postgres                                                                                | see "Changes in M7"                                                                                                   |
+| Errors / logs         | `pino` structured logs (PII redaction)                                                              | `/health` + `/ready`                                                                                                  |
+| Tests                 | Vitest (+ fast-check property tests), API tests, one full journey on the real database, rolled back |                                                                                                                       |
+| CI                    | GitHub Actions: lint, typecheck, test, build, migration check                                       |                                                                                                                       |
+| Hosting               | **Vercel** (3 projects: web, admin, api)                                                            |                                                                                                                       |
 
 ---
 
@@ -163,7 +163,6 @@ those screens as each milestone lands. "Figma screens" in the milestones below m
   neither, and it must not collect card PINs.
 - Not supported yet: the rule form's "minimum amount", "specific sender" and "monthly target" options. The app says so
   instead of saving a rule that would ignore them.
-- For M7: limit how often a member can look up account names.
 
 **Changes in M4**
 
@@ -198,6 +197,17 @@ those screens as each milestone lands. "Figma screens" in the milestones below m
 - Run history is the Salaries page: every confirmed salary with what its split did.
 - Face check pictures are not stored, so a reviewer sees the scores and the number of tries, not the face.
 - The audit log holds what staff did. Members' own rule changes and payouts are already in their history and the ledger.
+
+**Changes in M7**
+
+- Added: open admin pages update by themselves, on a channel only staff can listen to.
+- Limits on repeated requests are counted in Postgres instead of Upstash Redis: no extra account or key.
+- The full journey is tested through the API and the real database instead of in a browser. Clerk's bot check blocks
+  automatic sign-ups, and bypassing it is not something we want in the project.
+- Not installed after all: shadcn/ui, iconsax-react, TanStack Query, React Hook Form, Sentry, k6 and Playwright. Nothing needed them.
+- Security check, fixed: no limit on repeated requests (fishing for account names was the worst case), two test salaries at the
+  same moment could pass the daily limit, an outdated zod inside the storage package, answers without a "do not keep a copy"
+  header, and missing browser protections against framing on both sites.
 
 Audit at the end of every milestone: `/ponytail-audit` (or `/code-review`) on the milestone diff, fix findings, then push.
 
@@ -237,5 +247,5 @@ Audit at the end of every milestone: `/ponytail-audit` (or `/code-review`) on th
 - Fixed outgoing address for live payouts: Webshare's free proxy (`PAYOUT_PROXY`), tested
   with Flutterwave. Real money needs an address of our own.
 - ~~Figma file access~~: done. Screen-by-screen node map and tokens in `docs/FIGMA.md`.
-- Icons: use the `iconsax-react` package (same icon set as the Figma Icons page) instead of exporting SVGs.
+- Icons: exported from the Figma file.
 - 404 and error/empty screens are not in Figma: we design them in the same system.

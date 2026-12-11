@@ -1,6 +1,7 @@
 import { avatarUrlFrom } from "@paysplit/contracts";
 import type { ReactNode } from "react";
 import { requireStaff } from "@/auth/staff";
+import { LiveUpdates } from "@/live/realtime";
 import { StaffProvider } from "@/screens/admin";
 
 const roleLabels = { admin: "Admin", support: "Support", customer: "Member" } as const;
@@ -16,6 +17,7 @@ export default async function ConsoleLayout({ children }: { children: ReactNode 
         roleLabel: roleLabels[role],
       }}
     >
+      <LiveUpdates />
       {children}
     </StaffProvider>
   );

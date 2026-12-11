@@ -14,6 +14,7 @@ import {
   ListQuery,
   listOf,
   type Permission,
+  RealtimeAccess,
   roleFrom,
   TestSalaryInput,
 } from "@paysplit/contracts";
@@ -118,6 +119,16 @@ const routes = {
     request: { query: ListQuery },
     responses: { 200: ok("Entries", listOf(AuditEntry)), 400: problem("Invalid query"), ...guarded },
   }),
+  realtime: createRoute({
+    method: "get",
+    path: "/admin/realtime",
+    tags,
+    summary: "Where staff pages listen for changes",
+    description:
+      "An address for EventSource, valid for an hour. Says only that something changed, never what.",
+    security,
+    responses: { 200: ok("The address", RealtimeAccess), ...guarded },
+  }),
 };
 
 export function adminRoutes(
@@ -152,6 +163,9 @@ export function adminRoutes(
       allow(c.get("member"), "split-runs:read");
       return c.json(await admin().salaries(c.req.valid("query")), 200);
     })
+    .openapi(routes.realtime, async (c) =>
+      c.json(await (services as Services).realtime.access(c.get("userId"), "staff"), 200),
+    )
     .openapi(routes.auditLog, async (c) => {
       allow(c.get("member"), "audit-log:read");
       return c.json(await admin().auditLog(c.req.valid("query")), 200);

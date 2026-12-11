@@ -54,6 +54,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
   const usedRules = new Set<string>();
   const cards = new Map<string, PaymentCardRow>();
   const audit: NewAudit[] = [];
+  const counts = new Map<string, number>();
   const stamps = () => ({ id: crypto.randomUUID(), createdAt: new Date(), updatedAt: new Date() });
   const mine = <T extends { memberId: string }>(list: T[], memberId: string) =>
     list.filter((x) => x.memberId === memberId);
@@ -116,6 +117,11 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
       email: `${id}@example.com`,
       publicMetadata: { role: control.role, onboarding: onboarding.get(id) ?? "kyc" },
     }),
+    countRequest: async (key, seconds) => {
+      const count = (counts.get(key) ?? 0) + 1;
+      counts.set(key, count);
+      return { count, secondsLeft: seconds };
+    },
     accounts: {
       ensure: async ({ id, email, firstName, lastName }) => {
         const row: Member = members.get(id) ?? {
@@ -243,7 +249,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
       publish: async (memberId) => {
         money.published.push(memberId);
       },
-      access: async (memberId) => ({ url: `https://realtime.test/${memberId}` }),
+      access: async (id, to) => ({ url: `https://realtime.test/${to === "staff" ? "staff" : id}` }),
     },
     money: {
       receiveSalary: async (p) => {
@@ -499,6 +505,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
     checks,
     accounts,
     audit,
+    counts,
     cards,
     money,
     usedRules,

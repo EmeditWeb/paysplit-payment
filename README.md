@@ -84,9 +84,9 @@ requires a staff account. [Staff portal](https://paysplit-admin.vercel.app)
 
 ### For users (web app)
 
-- **Sign up and verify:** email and password, email verification code, optional MFA.
-- **KYC:** Nigerian BVN or NIN check plus a liveness selfie. Until KYC is approved, users can set everything up but
-  can't move money. The backend enforces this, not just the UI.
+- **Sign up and verify:** email and password, email verification code. Two-factor and fingerprint sign-in are marked "coming soon" in the app.
+- **KYC:** Nigerian BVN or NIN check plus a liveness selfie. Until KYC is approved, wallets, beneficiaries, rules and
+  money stay locked. The backend enforces this, not just the UI.
 - **Dedicated salary account:** a virtual bank account number issued on KYC approval, ready to hand to an employer.
 - **Setup checklist:** employer, expected monthly salary and payday, then first wallet, first beneficiary, first rule.
 - **Wallets:** internal pots (Savings, Rent, Emergency…) with optional targets and progress.
@@ -95,8 +95,8 @@ requires a staff account. [Staff portal](https://paysplit-admin.vercel.app)
 - **Automatic splits:** salary arrives, gets confirmed, then the split runs. There is also a **Run Now** button with a preview.
 - **Visibility:** dashboard, cash-flow and salary-partition charts, analytics, split history with per-rule breakdown,
   searchable transaction history, PDF receipts, and statements as PDF or CSV.
-- **Notifications:** in-app (live, pushed from the server) and email for salary received, split done, transfer failed,
-  KYC result, new sign-in, and a monthly summary.
+- **Notifications:** in the app, live, pushed from the server: salary received and split, transfers sent or failed, and
+  identity verified. Emails are not built yet.
 - **Settings:** profile, security, signed-in devices, notification preferences, data export.
 
 ### For admins (separate dashboard)
@@ -105,7 +105,7 @@ requires a staff account. [Staff portal](https://paysplit-admin.vercel.app)
 - User search and full user detail: KYC, salary account, wallets, beneficiaries, rules, runs.
 - KYC review queue: members whose face check needs a person, with approve, reject or ask for another try (audited).
 - **Test pay-ins:** send a sandbox salary to an eligible user and see how their rules split it.
-- Every confirmed salary and what its split did.
+- Every confirmed salary and what its split did. Open pages update by themselves when something happens.
 - Audit log of what staff did. Entries can't be changed or deleted.
 
 ---
@@ -123,7 +123,7 @@ Each milestone ends with tests passing, a code audit, fixes, and an update to th
 | M4  | Pay-in to payout: webhooks, auto split, Run Now, transfers, retries, reconciliation, realtime | ✅       |
 | M5  | Visibility: dashboard, analytics, history, receipts, statements, notifications, devices       | 🟡       |
 | M6  | Admin dashboard                                                                               | ✅       |
-| M7  | Hardening: security review, accessibility, error states, end-to-end tests, docs               | ⬜       |
+| M7  | Hardening: security review, accessibility, error states, end-to-end tests, docs               | 🟡       |
 | M8  | Mobile app (Flutter) on the same API                                                          | ⬜ later |
 
 Payout note: Flutterwave only accepts transfers from a whitelisted IP. The deployed API on Vercel has no fixed outgoing
@@ -214,7 +214,7 @@ flowchart LR
     CL[Clerk<br/>auth]
     PS[Flutterwave test mode<br/>accounts, pay-ins, transfers]
     DJ[Dojah sandbox<br/>BVN/NIN + liveness]
-    RS[Resend<br/>email]
+    LX[Luxand<br/>face reading]
   end
   W & A & M -->|REST /v1| API
   W & A & M -.->|subscribe| RT
@@ -224,16 +224,15 @@ flowchart LR
   API --> CL
   API --> PS
   API --> DJ
-  API --> RS
+  API --> LX
   PS -->|webhooks| API
-  DJ -->|webhooks| API
 ```
 
 **Key ideas**
 
 - **One API for every client.** Web, admin and the future mobile app all use the same versioned REST API, described by OpenAPI.
 - **Providers sit behind interfaces.** The core (split engine, ledger, scheduler) never imports a vendor SDK.
-  `PaymentProvider` and `VerificationProvider` interfaces have Flutterwave and Dojah adapters; a region router picks the adapter.
+  `PaymentProvider` and `VerificationProvider` interfaces have Flutterwave and Dojah adapters.
   Swapping a provider means writing one adapter.
 - **No polling.** Clients never re-fetch on a timer. When data changes, the backend pushes an event and the client refreshes just that data.
 - **Anything can stop half way and still finish.** Each step is saved before the next one starts, so a repeated webhook,
@@ -301,29 +300,40 @@ Automatic splits and payouts use separate protections based on the salary paymen
 
 ### Rate limits
 
-`429 Too Many Requests` (`RATE_LIMITED`) is already used for two rolling 24-hour safeguards: five KYC identity
-lookups and ten sandbox salary pay-ins. General API rate limiting is planned for [Milestone 7](docs/PLAN.md).
+Too many requests get `429 Too Many Requests` (`RATE_LIMITED`) with a `Retry-After` header in seconds. Limits are per member:
+
+| What                                                | Limit                    |
+| --------------------------------------------------- | ------------------------ |
+| Anything that looks up the name on a bank account   | 30 an hour               |
+| ID number checks                                    | 5 a minute, and 5 a day  |
+| Test salaries                                       | 5 a minute, and 10 a day |
+| Face checks, photo uploads, showing the card number | 10 a minute each         |
+| PDF receipts and statements                         | 20 a minute              |
+| Every other change                                  | 60 a minute              |
+| Every other read                                    | 300 a minute             |
+
+The public status page has the same read limit per internet address. Webhooks and the daily job are refused before any
+work unless they carry the secret. Sign-in attempts are limited by Clerk.
 
 ---
 
 ## 6. Tech stack
 
-| Layer           | Choice                                                                                                      |
-| --------------- | ----------------------------------------------------------------------------------------------------------- |
-| Language        | TypeScript (end to end)                                                                                     |
-| Web and admin   | Next.js, Tailwind CSS, shadcn/ui (styled to the Figma design system), TanStack Query, React Hook Form + Zod |
-| API             | Hono, OpenAPI generated from Zod                                                                            |
-| Database        | Neon Postgres + Drizzle ORM                                                                                 |
-| Auth            | Clerk                                                                                                       |
-| Background jobs | Vercel Cron (one daily check)                                                                               |
-| Realtime        | Ably                                                                                                        |
-| KYC             | Dojah (sandbox)                                                                                             |
-| Payments        | Flutterwave (test mode)                                                                                     |
-| Email           | Resend + React Email                                                                                        |
-| Monitoring      | Sentry, pino structured logs                                                                                |
-| Rate limiting   | Upstash Redis (planned for Milestone 7)                                                                     |
-| Testing         | Vitest, fast-check, Playwright                                                                              |
-| Hosting and CI  | Vercel, GitHub Actions                                                                                      |
+| Layer           | Choice                                                                                         |
+| --------------- | ---------------------------------------------------------------------------------------------- |
+| Language        | TypeScript (end to end)                                                                        |
+| Web and admin   | Next.js, React, Tailwind CSS with the Figma design tokens, our own components in `packages/ui` |
+| API             | Hono, OpenAPI generated from Zod                                                               |
+| Database        | Neon Postgres + Drizzle ORM                                                                    |
+| Auth            | Clerk                                                                                          |
+| Background jobs | Vercel Cron (one daily check)                                                                  |
+| Realtime        | Ably                                                                                           |
+| KYC             | Dojah (sandbox), Luxand for reading faces                                                      |
+| Payments        | Flutterwave (test mode)                                                                        |
+| Logs            | pino structured logs with private fields removed, health and readiness checks                  |
+| Rate limiting   | Counters in Postgres                                                                           |
+| Testing         | Vitest, fast-check                                                                             |
+| Hosting and CI  | Vercel, GitHub Actions                                                                         |
 
 Why each was chosen: [docs/TOOL-CHOICES.md](docs/TOOL-CHOICES.md).
 
@@ -403,9 +413,10 @@ Layers that grow with each milestone:
 
 - **Unit and property tests** (Vitest + fast-check) on the allocation engine and ledger, e.g. "for any salary and any rule
   set, total allocated never exceeds the salary and every ledger entry sums to zero".
-- **API tests** against a disposable Neon database branch.
+- **API tests** against in-memory stand-ins, and the database stores against Neon in a transaction that is rolled back.
 - **Webhook tests:** duplicate, out-of-order and delayed provider events.
-- **End-to-end tests** (Playwright): sign up → KYC → rules → pay-in → split → receipt.
+- **One full journey** (`journey.db.test.ts`): sign up → KYC → rules → pay-in → split → payout → receipt, through the real
+  API and database, with stand-ins for the outside companies. Screens are checked by hand; there are no browser tests yet.
 
 ---
 
@@ -445,7 +456,7 @@ with a separate branch for previews (arrives with the database key).
 - BVN, NIN and account numbers are masked in the UI and never written to logs.
 - What staff do (KYC decisions and test salaries) goes to an audit log the database refuses to change or delete. Only
   admins can decide a verification, and never their own. Support staff can only look.
-- Input is validated with Zod at the API edge. KYC lookups and sandbox salary pay-ins have per-member limits.
+- Input is validated with Zod at the API edge. Repeated requests are [limited per member](#rate-limits).
 - Webhooks are signature-checked before they are processed.
 
 ---

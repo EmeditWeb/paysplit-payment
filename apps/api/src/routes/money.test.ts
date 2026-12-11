@@ -89,6 +89,7 @@ describe("test salary", () => {
   });
 
   it("has a daily limit and sensible amounts", async () => {
+    fake.counts.clear();
     expect((await call("POST", "/test-salaries", { money: ngn(99) })).status).toBe(400);
     expect((await call("POST", "/test-salaries", { money: ngn(5_000_001) })).status).toBe(400);
     for (let i = 0; i < testSalariesPerDay; i++)

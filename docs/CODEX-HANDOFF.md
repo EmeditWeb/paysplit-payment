@@ -42,9 +42,9 @@ assets (images, logos, illustrations) in the same positions; never redraw or sub
   value that appears more than once.
 - Shared components go in `packages/ui/src` and are exported from `packages/ui/src/index.ts`.
   Already there: `Brand`, `Button` / `buttonClass`, `StatusPage` (404 and error screens).
-- Planned packages you may add: `iconsax-react` (the Figma icon set), `react-hook-form` (forms), `next/font/local`
-  for Switzer (used in some footers; not on Google Fonts). Ask before adding anything else, and add every new package
-  to `DEPENDENCIES.md` with one line on why.
+- Don't add icon, form or component packages: icons are exported from Figma and forms are plain HTML. `next/font/local`
+  is fine for Switzer (used in some footers; not on Google Fonts). Ask before adding anything else, and add every new
+  package to `DEPENDENCIES.md` with one line on why.
 
 ## 3. Where your code goes, and what you never touch
 

@@ -35,10 +35,11 @@ Revisit if a single long-running service needs high-throughput processing (e.g. 
 - Server rendering for fast first loads, file-based routing, first-class Vercel support, Clerk integration.
 - Two separate apps (customer and admin) because the PRD requires the admin dashboard to be separate and
   inaccessible to customer accounts.
-- **UI:** Tailwind CSS + shadcn/ui (accessible Radix primitives) styled with the Figma design tokens.
-  Icons from `iconsax-react`, the same set used in the Figma file.
-- **Data:** TanStack Query for server state; refreshed by realtime events, never by timers.
-- **Forms:** React Hook Form + Zod (shared schemas).
+- **UI:** Tailwind CSS with the Figma design tokens, and our own components in `packages/ui` built on plain HTML elements
+  (`dialog`, `label`, `fieldset`), which are accessible without a library. Icons are exported from the Figma file.
+- **Data:** pages load on the server and reload when a realtime event arrives, never on a timer.
+- **Forms:** plain HTML forms. The API checks every field with the shared Zod schemas and the form shows its answers.
+- 🔁 The plan had shadcn/ui, iconsax-react, TanStack Query and React Hook Form. None turned out to be needed, so none is installed.
 
 ## Monorepo: pnpm + Turborepo ✅
 
@@ -123,7 +124,7 @@ needed: the credit and split are one database transaction, and every payout is c
 the daily check or the member's next visit can finish whatever stopped. **Trade-off:** a payout that gets no answer is
 retried on the next visit or the next day, not within minutes.
 
-## Realtime: Ably 🟡
+## Realtime: Ably ✅
 
 Project rule: **no client-side polling.** Neon has no built-in realtime, so after each committed change the API publishes
 an event to Ably. Each member gets an hour-long token that can only listen, and only to their own channel. Messages say
@@ -131,24 +132,27 @@ an event to Ably. Each member gets an hour-long token that can only listen, and 
 **Considered:** Pusher (similar; Ably's capability-scoped tokens fit per-user channels better), Supabase Realtime and
 Convex (both require moving off Neon), server-sent events from Vercel functions (connections time out on serverless).
 
-## Email: Resend + React Email 🟡
+## Email: not built yet
 
-Free tier, simple API, and email templates written as React components that share the design tokens.
+Clerk sends the sign-up and security codes. PaySplit's own emails (salary received, monthly summary) are planned with Resend.
 
-## Rate limiting: Upstash Redis 🟡
+## Rate limiting: Postgres ✅ 🔁
 
-Serverless-friendly Redis over HTTP with a ready-made rate-limit library; free tier.
+The API runs as many short-lived copies that share no memory, so the count has to live somewhere they all see. One small
+table and one SQL statement do it. The plan had Upstash Redis: one more account and key, for a few counted requests a minute.
+**Trade-off:** each limited request costs one extra quick write. Upstash is the next step if that ever matters.
 
-## Monitoring: Sentry + pino 🟡
+## Logs: pino ✅
 
-Sentry (free tier) for error tracking across web, admin and API. pino for structured JSON logs, with PII redaction
-built into the logger config.
+Structured JSON logs, with private fields removed in the logger config. Every error answer carries a request ID that finds
+its log line. Error tracking with Sentry was planned and is not built.
 
-## Testing: Vitest (✅), fast-check and Playwright (🟡)
+## Testing: Vitest and fast-check ✅
 
 - **Vitest:** fast TypeScript unit and API tests.
 - **fast-check:** property-based tests for the money engine (thousands of random salaries and rule sets).
-- **Playwright:** end-to-end user journeys in a real browser.
+- **The full journey**, sign-up to receipt, runs as one test through the real API and database. Browser tests with Playwright
+  were planned and are not built: Clerk's bot check would have to be bypassed to sign up.
 
 ## Hosting and CI: Vercel + GitHub Actions ✅
 

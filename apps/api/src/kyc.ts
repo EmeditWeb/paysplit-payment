@@ -47,10 +47,17 @@ export function createKyc(
 ) {
   const now = opts.now ?? (() => new Date());
 
+  /** Tells open admin pages. A missed message only means they show it on the next load. */
+  const announce = (memberId: string) =>
+    s.realtime.publish(memberId).catch((err: unknown) => opts.onAccountError?.(err));
+
   async function state(member: ClerkMember): Promise<KycState> {
     const { member: row, check, account } = await s.kyc.state(member.id);
     // Every page asks for this first, so a new sign-up gets their record and account ID on their first visit.
-    if (!row) await s.accounts.ensure(member);
+    if (!row) {
+      await s.accounts.ensure(member);
+      await announce(member.id);
+    }
     const status: KycStatus = row?.kycStatus ?? "not_started";
     // Approved, but Clerk couldn't be told at the time: unlock the app now.
     if (status === "approved" && onboardingFrom(member.publicMetadata) === "kyc")
@@ -124,6 +131,7 @@ export function createKyc(
     const finish = async (status: KycStatus, nameMatched: boolean | null, reason: string | null) => {
       moveKyc(row.kycStatus, status);
       await s.kyc.startCheck({ ...base, status, nameMatched, reason });
+      await announce(member.id);
       return state(member);
     };
 
@@ -203,7 +211,9 @@ export function createKyc(
       if (err instanceof IdAlreadyApproved) throw conflict(err.message);
       throw err;
     }
-    return decision.status === "approved" ? welcome(member) : state(member);
+    const after = await (decision.status === "approved" ? welcome(member) : state(member));
+    await announce(member.id);
+    return after;
   }
 
   /**
@@ -255,7 +265,10 @@ export function createKyc(
         throw err instanceof IdAlreadyApproved ? conflict(err.message) : err;
       });
     if (!saved) throw conflict(decided);
-    if (status !== "approved") return;
+    if (status !== "approved") {
+      await announce(memberId);
+      return;
+    }
     await welcome(member);
     // The decision is saved, so failing to announce it must not look like it failed.
     await s.money
@@ -264,8 +277,8 @@ export function createKyc(
         title: "Identity verified",
         body: "Your review is done. You can set up how your salary is split.",
       })
-      .then(() => s.realtime.publish(memberId))
       .catch((err: unknown) => opts.onAccountError?.(err));
+    await announce(memberId);
   }
 
   /** Creates the salary account once a member is approved. Safe to call again: returns the existing one. */

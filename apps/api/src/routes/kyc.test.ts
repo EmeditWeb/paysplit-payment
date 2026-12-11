@@ -153,6 +153,7 @@ describe("KYC", () => {
       await toIdentityStep();
       for (let i = 0; i < identityAttemptsPerDay; i++)
         await identity({ method: "bvn", number: "12345678901" });
+      fake.counts.clear(); // a day passes slower than this test
       const res = await identity({ method: "bvn", number: testIds.bvn });
       expect(res.status).toBe(429);
       expect(fake.calls.lookup).toBe(identityAttemptsPerDay);
@@ -168,7 +169,10 @@ describe("KYC", () => {
     it("gives every instruction once, in an order that changes", async () => {
       await toFaceStep();
       const orders = new Set<string>();
-      for (let i = 0; i < 30; i++) orders.add((await startChallenge()).join(","));
+      for (let i = 0; i < 30; i++) {
+        fake.counts.clear();
+        orders.add((await startChallenge()).join(","));
+      }
       expect(orders.size).toBeGreaterThan(1);
       for (const o of orders) expect(o.split(",").sort()).toEqual(["mouth_open", "neutral", "smile"]);
     });

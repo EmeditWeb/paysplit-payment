@@ -41,6 +41,8 @@ export type Services = {
   /** The Clerk user id behind a session token, or null if the token is missing, expired or forged. */
   verifySession(token: string): Promise<string | null>;
   getMember(userId: string): Promise<ClerkMember | null>;
+  /** Adds one to a counter that starts over after `seconds`. */
+  countRequest(key: string, seconds: number): Promise<{ count: number; secondsLeft: number }>;
   /** Mirrors the current photo URL into Clerk so every signed-in page can show it without a database call. */
   setAvatarUrl(userId: string, url: string | null): Promise<void>;
   avatars: {
@@ -60,11 +62,11 @@ export type Services = {
   split: SplitStore;
   money: MoneyStore;
   payments: Payments;
-  /** Tells a member's open pages that something changed. */
+  /** Tells a member's open pages, and every open admin page, that something changed. */
   realtime: {
     publish(memberId: string): Promise<void>;
-    /** Where the member's browser listens; null when realtime is not set up. */
-    access(memberId: string): Promise<{ url: string } | null>;
+    /** Where this person's browser listens; null when realtime is not set up. "staff" hears about every member. */
+    access(id: string, to?: "member" | "staff"): Promise<{ url: string } | null>;
   };
   banks: BankDirectory;
   /** In test mode, an account the bank directory knows; real accounts are not found there. null with live keys. */

@@ -6,3 +6,7 @@ packages:
 # esbuild: its postinstall is only an optional speed-up; the platform binary installs as a normal package.
 allowBuilds:
   esbuild: false
+
+# @vercel/blob brings in an old zod with a known memory problem (GHSA-mrhx-c7xc-m3w5).
+overrides:
+  "@vercel/cli-config>zod": ^4.6.7

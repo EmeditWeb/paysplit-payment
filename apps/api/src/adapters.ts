@@ -10,6 +10,7 @@ import { del, put } from "@vercel/blob";
 import { createAccountStore } from "./account-store.js";
 import { createAdminStore } from "./admin-store.js";
 import { createKycStore } from "./kyc-store.js";
+import { createRequestCounter } from "./limits.js";
 import { createMoneyStore } from "./money-store.js";
 import type { Services } from "./services.js";
 import { createSplitStore } from "./split-store.js";
@@ -81,6 +82,7 @@ export function createServices(
         throw unavailable(err);
       }
     },
+    countRequest: createRequestCounter(opts.db),
     verification: opts.verification,
     faceReader: opts.faceReader,
     salaryAccounts: opts.salaryAccounts,

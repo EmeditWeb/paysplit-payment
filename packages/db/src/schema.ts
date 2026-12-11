@@ -455,6 +455,13 @@ export const postings = pgTable(
   ],
 );
 
+/** How often each person did each limited thing lately. One row per person and limit, reused when its time is up. */
+export const requestCounts = pgTable("request_counts", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+});
+
 export type Member = typeof members.$inferSelect;
 export type Wallet = typeof wallets.$inferSelect;
 export type Beneficiary = typeof beneficiaries.$inferSelect;

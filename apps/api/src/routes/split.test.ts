@@ -165,7 +165,11 @@ describe("wallets", () => {
   });
 
   it("stops at the limit", async () => {
-    for (let i = 0; i < maxDestinations; i++) await newWallet({ name: `W${i}` });
+    for (let i = 0; i < maxDestinations; i++) {
+      fake.counts.clear();
+      await newWallet({ name: `W${i}` });
+    }
+    fake.counts.clear();
     expect((await call("POST", "/wallets", wallet)).status).toBe(409);
   });
 });
