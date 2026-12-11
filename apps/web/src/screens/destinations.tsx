@@ -46,9 +46,9 @@ export type DestinationDialog = "wallet" | "beneficiary" | "edit" | "move" | nul
 const tones = { blue: "bg-primary-50", green: "bg-success-bg", purple: "bg-violet-50" };
 const walletColors = {
   blue: { surface: "from-primary-50", icon: "bg-primary-600" },
-  green: { surface: "from-[#e8feed]", icon: "bg-[#0b951a]" },
-  purple: { surface: "from-[#efe5fe]", icon: "bg-[#8732ee]" },
-  emergency: { surface: "from-[#feece7]", icon: "bg-[#ff491e]" },
+  green: { surface: "from-success-bg", icon: "bg-[#0b951a]" },
+  purple: { surface: "from-violet-50", icon: "bg-[#8732ee]" },
+  emergency: { surface: "from-danger-bg", icon: "bg-[#ff491e]" },
 };
 
 function walletAppearance(wallet: Wallet) {
