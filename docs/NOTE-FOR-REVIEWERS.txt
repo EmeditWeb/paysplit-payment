@@ -1,0 +1,161 @@
+PAYSPLIT: NOTE FOR REVIEWERS
+
+PaySplit splits a salary automatically. Each member gets their own salary account number. When a salary lands, the member's rules run on it: a percentage here, a fixed amount there, into savings wallets and out to other people's bank accounts. Every kobo is recorded in a double-entry ledger.
+
+LINKS
+Code: https://github.com/EmeditWeb/paysplit-payment
+Web app: https://paysplits.vercel.app
+Admin dashboard: https://paysplit-admin.vercel.app
+API documentation: https://paysplit-api.vercel.app/docs
+Demo video: the short walkthrough video is in the README of the repository and plays from there.
+
+Everything runs in sandbox or test mode. No real money moves and no real identity data is needed.
+
+
+1. TRY IT WITHOUT INSTALLING ANYTHING
+
+1. Open the web app and sign up with your email. A 6-digit code is sent to you.
+2. You can set up your employer, a wallet, a bank beneficiary and split rules straight away. Rules stay as drafts and money stays locked until your identity is verified. The API enforces this, not only the screens.
+3. Verify your identity. Country: Nigeria. Press "Use test BVN" (22222222222) or "Use test NIN" (70123456789). The sandbox does not know real numbers.
+4. Do the face check. Allow the camera and follow the three instructions (look straight, smile, open your mouth). If it fails three times, a member of staff reviews it in the admin dashboard.
+5. For the beneficiary, press "Use test account" (Access Bank, 0690000031). Flutterwave test mode only finds its own test accounts.
+6. On the dashboard open "View Account Details" and press "Send test salary". The window closes, a "Payment ongoing" notice stays in the corner, and it changes when the salary lands and your rules have run. Test bank transfers finish about a minute later.
+7. Look at the transaction history, the PDF receipt, the statement export, and Settings > Two-factor authentication.
+
+
+2. SETUP COMMANDS (RUN IT LOCALLY)
+
+You need Node.js 22 or newer, pnpm 11 and Git. On Windows, clone into a short folder such as C:\dev.
+
+git clone https://github.com/EmeditWeb/paysplit-payment.git
+cd paysplit-payment
+pnpm install
+pnpm secrets:set
+pnpm secrets:check
+pnpm db:migrate
+pnpm dev
+
+What they do:
+pnpm secrets:set asks for one key at a time with hidden input and saves it encrypted. Run it once for each key.
+pnpm secrets:check shows which keys are set, never their values.
+pnpm db:migrate creates the tables in your database.
+pnpm dev starts all three apps: web on http://localhost:3000, admin on http://localhost:3001, API on http://localhost:4000 (documentation at http://localhost:4000/docs).
+
+Other commands: pnpm test, pnpm typecheck, pnpm lint, pnpm build.
+
+Keys needed (all free, none needs a card). docs/KEYS.md shows where to find each one, step by step:
+DATABASE_URL: Neon
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY: Clerk
+BLOB_READ_WRITE_TOKEN: Vercel Blob
+FLUTTERWAVE_SECRET_KEY: Flutterwave, test mode
+DOJAH_APP_ID and DOJAH_SECRET_KEY: Dojah, sandbox
+LUXAND_API_TOKEN: Luxand
+KYC_ENCRYPTION_KEY: 32 random bytes in base64, which you generate yourself
+ABLY_API_KEY: Ably (optional, for live updates)
+
+To open the admin dashboard, set the user's public metadata in the Clerk dashboard to {"role": "admin"} and sign in on the admin app. A user can't give themselves this role.
+
+
+3. USING THE API DOCUMENTATION AND GETTING A BEARER TOKEN
+
+The documentation is at https://paysplit-api.vercel.app/docs. It lists every endpoint, input, answer and error code, and you can send requests from the page. It is generated from the same schemas that check the requests, so it can't drift from the code. The raw OpenAPI file is at https://paysplit-api.vercel.app/v1/openapi.json.
+
+There is no permanent API key for members. Each request carries the session token of a signed-in member:
+
+1. Sign in at https://paysplits.vercel.app.
+2. Open the browser's developer tools (F12) and go to the Console tab.
+3. Run this line and copy the result, without the quotes:
+   await window.Clerk.session.getToken()
+4. In the API documentation, find Authentication, choose "bearer" and paste the token. Outside the page, send it as a header:
+   Authorization: Bearer YOUR_TOKEN
+5. Try GET /v1/me first.
+
+The token lasts 60 seconds on purpose, so a stolen one is of little use. If you get a 401, run the line again for a new one. For staff endpoints (/v1/admin), do the same while signed in to the admin dashboard.
+
+Quick test in a terminal:
+curl https://paysplit-api.vercel.app/v1/me -H "Authorization: Bearer YOUR_TOKEN"
+
+GET /v1/health and GET /v1/ready need no token.
+
+
+4. ARCHITECTURAL CHOICES
+
+One API for every client. The web app and the admin dashboard use the same versioned REST API, and a mobile app can be added without changing it. The admin dashboard is a separate app, so customers never receive its code.
+
+Monorepo with shared schemas. One Zod schema checks the request, types the code and generates the API documentation.
+
+Money is never a decimal. Amounts are whole kobo and percentages are basis points. Percentages round down and the leftover stays in the salary account.
+
+Double-entry ledger. Every movement is an entry whose sides add up to zero. The database itself refuses unbalanced entries, edits and deletes. Corrections are new entries.
+
+Credit and split happen in one database transaction. A salary is never credited without its split, and the same payment arriving twice changes nothing.
+
+No double payouts. Money is set aside before a transfer is sent, and each transfer has its own fixed reference. If the bank gives no clear answer, we check with the provider before trying again. A failed transfer returns the money to the member.
+
+Webhooks are not trusted blindly. The secret is checked, then the payment is looked up at Flutterwave. We never believe an amount in a message.
+
+Slow work happens after the answer. Bank transfers, notifications and checks with the provider don't hold up the screen. A daily job finishes anything that stopped half way and checks that every balance matches the ledger.
+
+No polling. When something changes, the API sends a small "changed" message with no data in it, and the open page reloads.
+
+Providers sit behind interfaces. Payments, identity checks and cards can each be swapped by writing one adapter.
+
+Security. Access is checked on the server for every route: ownership, role and verification. One member can't read another's data by changing an id. Queries are parameterised, inputs are validated, every signed-in endpoint is rate limited, BVN and NIN numbers are encrypted, and face pictures are checked and thrown away, never stored. Staff actions go to an audit log that can't be edited.
+
+Our own two-factor authentication. It uses standard authenticator codes (RFC 6238) that work with Google Authenticator, Authy and similar apps, a QR code drawn in the browser, and one-time backup codes. The key is encrypted and backup codes are stored only as hashes. A sign-in that still owes a code is refused by the API, not just by the screen.
+
+
+5. TOOLS, AND WHY EACH ONE
+
+LANGUAGE AND FRAMEWORKS
+
+TypeScript everywhere. One language lets the apps, the API and the business rules share types and schemas. We considered Go for the API, but the work is short database and provider calls, and a second language would lose the shared schemas.
+
+Hono (API). Small, fast, runs on Vercel, and generates OpenAPI from our schemas. Express would need extra libraries for that.
+
+Next.js 16 and React (web and admin). Server rendering for quick first loads, and it fits Vercel and Clerk well.
+
+Tailwind CSS 4. The Figma colours and spacing are used as design tokens, with our own component library.
+
+pnpm and Turborepo. Three apps and the shared packages in one repository, with cached builds.
+
+PLATFORM
+
+Vercel (hosting, file storage and the daily job). Free, a preview for each pull request, and it runs all three apps. The API runs in Frankfurt, next to the database.
+
+Neon (PostgreSQL). Money needs real transactions, row locks and constraints. Neon is serverless Postgres with a free plan.
+
+Drizzle ORM. Typed queries that stay close to SQL, with plain SQL migrations.
+
+Clerk (sign-up, passwords, email codes, sessions, device list). These are easy to get wrong by hand. Two-factor is our own, on top.
+
+Ably (live updates). Our database has no built-in realtime. Ably gives each member a token that can only listen to their own channel.
+
+GitHub Actions (checks on every push).
+
+SANDBOXES
+
+Flutterwave, test mode (salary accounts, incoming payments, bank account names, transfers). Paystack was our first choice, but its test mode would not issue dedicated account numbers to us, and that account number is the heart of the product. Flutterwave gave us account numbers, webhooks, name lookup and transfers in one sandbox.
+
+Dojah, sandbox (BVN and NIN lookup, liveness and photo match). It covers the Nigerian identity checks in one place. Its sandbox returns fixed answers.
+
+Luxand (reading the face). Because Dojah's sandbox gives the same answer to any picture, Luxand reads the real picture: exactly one face, smiling, mouth open. So the instructions are truly checked. Amazon Rekognition needed a card, and a check done only in the browser can be faked.
+
+Webshare (a fixed internet address for payouts). Flutterwave only accepts transfers from listed addresses, and Vercel's address changes. Only transfer calls go through this proxy, still encrypted from end to end. For real money we would use an address of our own.
+
+QUALITY
+
+Vitest and fast-check. 270 API tests, including a full journey from sign-up to receipt on a real database, plus tests that try thousands of random salaries and rules to prove no kobo is created or lost.
+
+Biome (linting and formatting), Scalar (the API documentation page), pino (logs with private fields removed), dotenvx (keys encrypted on disk).
+
+
+6. KNOWN LIMITS
+
+PaySplit's own emails (salary received, receipts, monthly summary) are not built yet. The same news appears live in the app's notifications. Sign-up and security codes are sent by email.
+The card is a labelled test card. Flutterwave would not issue virtual cards to a test account.
+With sandbox keys, Dojah's photo match is not real. Live keys make it real without changing the code.
+Fingerprint and face sign-in are marked "coming soon".
+The free database sleeps when nobody uses it, so the first request after a quiet time can take a little longer.
+
+The full write-up is in docs/TOOL-CHOICES.md, docs/PLAN.md and docs/DATA-MODEL.md in the repository.

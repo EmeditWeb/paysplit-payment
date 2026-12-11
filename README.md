@@ -8,6 +8,9 @@ they support. Every naira is accounted for in a double-entry ledger.
 > ₦200,000 to Savings. On payday PaySplit receives the salary, runs the rules in priority order, sends ₦150,000 to
 > two bank accounts, puts ₦260,000 into wallets, and leaves ₦190,000 in her salary account, with a receipt for every movement.
 
+> **Reviewing this project?** Start with the [note for reviewers](docs/NOTE-FOR-REVIEWERS.txt): how to try it, setup commands,
+> how to get an API token, the architectural choices, and why each tool was chosen.
+
 |                        |                                                                         |
 | ---------------------- | ----------------------------------------------------------------------- |
 | **Status**             | 🟡 Everything below works on the live site except PaySplit's own emails |
@@ -481,6 +484,7 @@ with a separate branch for previews (arrives with the database key).
 
 | Document                                     | What's in it                                               |
 | -------------------------------------------- | ---------------------------------------------------------- |
+| [docs/NOTE-FOR-REVIEWERS.txt](docs/NOTE-FOR-REVIEWERS.txt) | Note for reviewers: try it, set it up, and why it is built this way |
 | [docs/PLAN.md](docs/PLAN.md)                 | Scope, architecture, milestones, risks                     |
 | [docs/DATA-MODEL.md](docs/DATA-MODEL.md)     | Tables, diagram, and the guarantees the database enforces  |
 | [docs/FIGMA.md](docs/FIGMA.md)               | Screen-by-screen map of the Figma design and design tokens |
