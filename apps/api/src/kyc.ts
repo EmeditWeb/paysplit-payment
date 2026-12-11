@@ -36,6 +36,9 @@ const idLabel = (m: KycMethod) => m.toUpperCase();
 const readyForSelfie = (c: KycCheck | null): c is KycCheck =>
   !!c && (c.status === "in_progress" || (c.status === "action_required" && c.selfieAttempts > 0));
 
+/** The test BVN and NIN Dojah publishes for its sandbox. They belong to nobody. */
+const sandboxIds = new Set(["22222222222", "70123456789"]);
+
 /**
  * The KYC journey: profile (country, phone) → ID number lookup → live face check → approved, then a salary account.
  * Every step is checked against the member's current status on the server, so skipping ahead from the browser or
@@ -117,7 +120,13 @@ export function createKyc(
     if ((await s.kyc.checksSince(member.id, since)) >= identityAttemptsPerDay)
       throw new AppError("RATE_LIMITED", { message: "Too many attempts today. Please try again tomorrow." });
 
-    const idNumberHash = s.idSecrets.hash(input.method, input.number);
+    // One ID number, one account. Dojah's sandbox has a single BVN and NIN for everyone, so there each member counts as
+    // having their own. With live keys these two are ordinary numbers.
+    const shared = !s.verification.enforcesNames && sandboxIds.has(input.number);
+    const idNumberHash = s.idSecrets.hash(
+      input.method,
+      shared ? `${input.number}:${member.id}` : input.number,
+    );
     const base = {
       memberId: member.id,
       method: input.method,

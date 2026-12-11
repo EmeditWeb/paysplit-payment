@@ -274,6 +274,32 @@ describe("KYC", () => {
   });
 
   describe("one ID number, one member", () => {
+    const approve = async (token: string) => {
+      await toFaceStep(token);
+      followPrompts(await startChallenge(token));
+      await sendFrames(3, token);
+      expect(await get(token)).toMatchObject({ status: "approved" });
+    };
+
+    it("lets everyone use the sandbox's own test number, only on sandbox keys", async () => {
+      setup({ enforcesNames: false });
+      await approve("good");
+      await approve("other");
+    });
+
+    it("still limits any other number to one account on sandbox keys", async () => {
+      setup({ enforcesNames: false });
+      const real = { method: "bvn", number: "22345678901" };
+      await toIdentityStep("good");
+      await identity(real, "good");
+      const check = fake.checks.at(-1);
+      if (check) check.status = "approved";
+      await toIdentityStep("other");
+      expect(await (await identity(real, "other")).json()).toMatchObject({
+        reason: expect.stringMatching(/already verified on another/),
+      });
+    });
+
     it("won't verify a second account with the same BVN", async () => {
       await toFaceStep("good");
       followPrompts(await startChallenge("good"));

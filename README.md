@@ -137,7 +137,7 @@ key, a **simulated** payment provider stands in behind the same interface. Spike
 
 1. **Profile:** country and mobile number. Nigeria only for now; the number is stored as +234 and shown masked.
 2. **BVN or NIN:** looked up with Dojah. The number is encrypted (AES-256-GCM) and stored with a keyed hash so the
-   same number can't verify two accounts; only the masked form (`222****2222`) is ever shown or returned. A missing
+   same number can't verify two accounts (the sandbox's own two test numbers can, only on sandbox keys); only the masked form (`222****2222`) is ever shown or returned. A missing
    record or a name that doesn't match the profile asks the member to try again. Five lookups a day.
 3. **Live face check:** the camera opens in the oval and the API issues three instructions (look straight, smile,
    open your mouth) in a random order, valid for 2 minutes and one use. One frame is taken per instruction. Every
