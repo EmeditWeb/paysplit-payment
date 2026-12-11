@@ -8,13 +8,13 @@ they support. Every naira is accounted for in a double-entry ledger.
 > ₦200,000 to Savings. On payday PaySplit receives the salary, runs the rules in priority order, sends ₦150,000 to
 > two bank accounts, puts ₦260,000 into wallets, and leaves ₦190,000 in her salary account, with a receipt for every movement.
 
-|                        |                                                                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------------------ |
-| **Status**             | 🟡 Milestones 0 to 3 done. Milestone 4 works locally; live payouts need a fixed outgoing address |
-| **Live app**           | <https://paysplits.vercel.app>                                                                   |
-| **Admin dashboard**    | <https://paysplit-admin.vercel.app>                                                              |
-| **API docs (OpenAPI)** | <https://paysplit-api.vercel.app/docs>                                                           |
-| **Demo video**         | _coming at the end_                                                                              |
+|                        |                                                                         |
+| ---------------------- | ----------------------------------------------------------------------- |
+| **Status**             | 🟡 Everything below works on the live site except PaySplit's own emails |
+| **Live app**           | <https://paysplits.vercel.app>                                          |
+| **Admin dashboard**    | <https://paysplit-admin.vercel.app>                                     |
+| **API docs (OpenAPI)** | <https://paysplit-api.vercel.app/docs>                                  |
+| **Demo video**         | _coming at the end_                                                     |
 
 ---
 
@@ -84,9 +84,9 @@ requires a staff account. [Staff portal](https://paysplit-admin.vercel.app)
 
 ### For users (web app)
 
-- **Sign up and verify:** email and password, email verification code. Two-factor and fingerprint sign-in are marked "coming soon" in the app.
-- **KYC:** Nigerian BVN or NIN check plus a liveness selfie. Until KYC is approved, wallets, beneficiaries, rules and
-  money stay locked. The backend enforces this, not just the UI.
+- **Sign up and verify:** email and password, email verification code. Two-factor with an authenticator app and backup codes. Fingerprint sign-in is marked "coming soon".
+- **KYC:** Nigerian BVN or NIN check plus a liveness selfie. Wallets, beneficiaries and rules can be set up before
+  KYC is approved, but rules stay drafts and money stays locked. The backend enforces this, not just the UI.
 - **Dedicated salary account:** a virtual bank account number issued on KYC approval, ready to hand to an employer.
 - **Setup checklist:** employer, expected monthly salary and payday, then first wallet, first beneficiary, first rule.
 - **Wallets:** internal pots (Savings, Rent, Emergency…) with optional targets and progress.
@@ -298,6 +298,18 @@ avoids a duplicate ledger posting. The key is scoped to the member, and the API 
 as a replay. Use a fresh key for a different move.
 Automatic splits and payouts use separate protections based on the salary payment and the transfer reference.
 
+### Trying the API with a token
+
+Sign in to the [web app](https://paysplits.vercel.app), open the browser console and run
+`await window.Clerk.session.getToken()`. Paste the result under **Authentication** in the
+[API reference](https://paysplit-api.vercel.app/docs). It lasts 60 seconds; run it again for a new one.
+
+### Two-factor
+
+Once a member turns it on, every new sign-in gets `403 TWO_FACTOR_REQUIRED` until a code is sent to
+`POST /v1/two-factor/verify`. Setup is `POST /v1/two-factor/setup` (needs a password given in the last 10 minutes), then
+`/confirm`. `/backup-codes` and `/turn-off` need a code too.
+
 ### Rate limits
 
 Too many requests get `429 Too Many Requests` (`RATE_LIMITED`) with a `Retry-After` header in seconds. Limits are per member:
@@ -306,6 +318,7 @@ Too many requests get `429 Too Many Requests` (`RATE_LIMITED`) with a `Retry-Aft
 | --------------------------------------------------- | ------------------------ |
 | Anything that looks up the name on a bank account   | 30 an hour               |
 | ID number checks                                    | 5 a minute, and 5 a day  |
+| Two-factor codes                                    | 10 every 15 minutes      |
 | Test salaries                                       | 5 a minute, and 10 a day |
 | Face checks, photo uploads, showing the card number | 10 a minute each         |
 | PDF receipts and statements                         | 20 a minute              |
@@ -325,7 +338,7 @@ work unless they carry the secret. Sign-in attempts are limited by Clerk.
 | Web and admin   | Next.js, React, Tailwind CSS with the Figma design tokens, our own components in `packages/ui` |
 | API             | Hono, OpenAPI generated from Zod                                                               |
 | Database        | Neon Postgres + Drizzle ORM                                                                    |
-| Auth            | Clerk                                                                                          |
+| Auth            | Clerk, with our own two-factor check on top                                                    |
 | Background jobs | Vercel Cron (one daily check)                                                                  |
 | Realtime        | Ably                                                                                           |
 | KYC             | Dojah (sandbox), Luxand for reading faces                                                      |
@@ -370,6 +383,7 @@ cd paysplit-payment
 pnpm install
 pnpm secrets:set          # add each key from docs/KEYS.md (hidden input, stored encrypted)
 pnpm secrets:check        # see which keys are set
+pnpm db:migrate           # create the tables
 pnpm dev                  # web :3000, admin :3001, api :4000
 ```
 
@@ -450,8 +464,10 @@ with a separate branch for previews (arrives with the database key).
 - Roles (`customer`, `support`, `admin`) and onboarding stage (`kyc`, `setup`, `verified`) live in Clerk public
   metadata, which only the backend or the Clerk dashboard can write. A missing or unknown value falls back to the
   least privilege: `customer`, and `kyc`. The permission map and stage rules are shared from `packages/contracts`.
-- Until a member is `verified`, exports, wallets, beneficiaries and split rules are locked in the web app, and
-  direct `?action=` links cannot open those forms. The shipped money and setup endpoints enforce their KYC requirements on the server.
+- Until a member's identity is approved, the server refuses everything that moves money, statements and the card. Setting
+  up wallets, beneficiaries and rules is open, and those rules stay drafts until approval.
+- Two-factor is checked by the API on every request, staff ones too. Keys are encrypted, backup codes are stored as keyed
+  hashes, and each code works once. Changing a password and signing out devices happen at Clerk, which asks for the password.
 - Secrets live only in environment variables, never in client code or the repo.
 - BVN, NIN and account numbers are masked in the UI and never written to logs.
 - What staff do (KYC decisions and test salaries) goes to an audit log the database refuses to change or delete. Only

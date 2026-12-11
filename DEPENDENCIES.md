@@ -39,6 +39,8 @@ Status: ✅ installed and in use · 🟡 chosen, arrives in a later milestone
 | drizzle-kit                           | db                    | Generates and applies SQL migrations          | ✅     |
 | @clerk/backend                        | api                   | Verifies session tokens, reads users          | ✅     |
 | sharp                                 | api                   | Resizes and compresses photos to WebP         | ✅     |
+| uqr                                   | web                   | Draws the two-factor QR code in the browser   | ✅     |
+| @vercel/functions                     | api                   | Finishes work after the answer was sent       | ✅     |
 | @vercel/blob                          | api                   | Uploads and deletes files in the Blob store   | ✅     |
 | undici                                | api                   | Sends payouts through the fixed-address proxy | ✅     |
 | next, react, react-dom                | web, admin, ui        | App framework                                 | ✅     |

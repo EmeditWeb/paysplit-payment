@@ -31,24 +31,25 @@ erDiagram
 
 ## Tables
 
-| Table             | What it holds                                                                                          |
-| ----------------- | ------------------------------------------------------------------------------------------------------ |
-| `members`         | One row per member, created the first time the API sees their Clerk user. Holds the salary source      |
-| `salary_accounts` | The member's dedicated account number at the payment provider                                          |
-| `payment_cards`   | One virtual card per member: brand, last 4, expiry, provider. Never the full number                    |
-| `wallets`         | Internal pots (name, category, optional target, accent). Balance comes from the ledger                 |
-| `beneficiaries`   | External bank accounts, with the account name the bank returned                                        |
-| `split_rules`     | One per destination: name, fixed amount **or** a percentage, priority 1 to 10, draft/active/paused     |
-| `provider_events` | Raw webhooks, unique per provider event id                                                             |
-| `salary_payments` | Confirmed salary credits, unique per provider reference                                                |
-| `split_runs`      | One split: automatic (for a salary payment) or a member's Run Now                                      |
-| `split_items`     | One line per rule in a run: wallet allocation, payout (with transfer reference), or skip               |
-| `ledger_accounts` | `salary:<member>`, `wallet:<wallet>`, `system:provider_clearing`, `system:payout_in_flight`            |
-| `journal_entries` | One money movement, unique reference                                                                   |
-| `postings`        | The lines of an entry. Positive is a debit, negative a credit                                          |
-| `notifications`   | What the bell shows: title, text, read or not. Written in the same transaction as the money it reports |
-| `files`           | Uploaded files (profile photos), bytes in Vercel Blob                                                  |
-| `kyc_checks`      | One per BVN/NIN attempt: masked, hashed and encrypted number, face check tries and the decision        |
+| Table                                                          | What it holds                                                                                          |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `members`                                                      | One row per member, created the first time the API sees their Clerk user. Holds the salary source      |
+| `two_factor`, `two_factor_backup_codes`, `two_factor_sessions` | The encrypted authenticator key, hashes of unused backup codes, and the sign-ins that gave a code      |
+| `salary_accounts`                                              | The member's dedicated account number at the payment provider                                          |
+| `payment_cards`                                                | One virtual card per member: brand, last 4, expiry, provider. Never the full number                    |
+| `wallets`                                                      | Internal pots (name, category, optional target, accent). Balance comes from the ledger                 |
+| `beneficiaries`                                                | External bank accounts, with the account name the bank returned                                        |
+| `split_rules`                                                  | One per destination: name, fixed amount **or** a percentage, priority 1 to 10, draft/active/paused     |
+| `provider_events`                                              | Raw webhooks, unique per provider event id                                                             |
+| `salary_payments`                                              | Confirmed salary credits, unique per provider reference                                                |
+| `split_runs`                                                   | One split: automatic (for a salary payment) or a member's Run Now                                      |
+| `split_items`                                                  | One line per rule in a run: wallet allocation, payout (with transfer reference), or skip               |
+| `ledger_accounts`                                              | `salary:<member>`, `wallet:<wallet>`, `system:provider_clearing`, `system:payout_in_flight`            |
+| `journal_entries`                                              | One money movement, unique reference                                                                   |
+| `postings`                                                     | The lines of an entry. Positive is a debit, negative a credit                                          |
+| `notifications`                                                | What the bell shows: title, text, read or not. Written in the same transaction as the money it reports |
+| `files`                                                        | Uploaded files (profile photos), bytes in Vercel Blob                                                  |
+| `kyc_checks`                                                   | One per BVN/NIN attempt: masked, hashed and encrypted number, face check tries and the decision        |
 
 ## Guarantees the database enforces
 

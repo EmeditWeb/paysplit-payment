@@ -69,9 +69,14 @@ year. KYC documents will get a separate **private** store with short-lived signe
 
 ## Authentication: Clerk 🟡
 
-Email and password, email verification codes, password reset, MFA, session management and device lists out of the box.
+Email and password, email verification codes, password reset, session management and device lists out of the box.
 These are security-critical, and building them by hand is where bugs hide. Admins are marked with a role in Clerk
 metadata and checked on the server for every admin route.
+
+**Two-factor is our own.** Clerk's costs money on a live plan and only guards its own screens. Ours is the standard
+authenticator code (RFC 6238, about 60 lines on Node's crypto), checked by the API on every request. The QR code is drawn in the
+browser with **uqr** (small, no dependencies), so the key is never sent to an image service.
+**Trade-off:** there is no self-service way back for someone who loses both the phone and the backup codes.
 
 ## KYC: Dojah (sandbox) 🟡
 
@@ -123,6 +128,9 @@ One daily call to `/v1/jobs/daily-check`. The plan had Inngest, for steps that s
 needed: the credit and split are one database transaction, and every payout is claimed once and safe to repeat, so a webhook,
 the daily check or the member's next visit can finish whatever stopped. **Trade-off:** a payout that gets no answer is
 retried on the next visit or the next day, not within minutes.
+
+**After the answer:** `waitUntil` from `@vercel/functions` lets bank transfers and notifications go on after a request is
+answered, so the member doesn't wait for them. If it is cut off, the same safety net finishes the work.
 
 ## Realtime: Ably ✅
 

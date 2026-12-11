@@ -170,3 +170,9 @@ Hand back after each numbered step, not at the end.
 - [ ] `pnpm lint`, `pnpm typecheck` and `pnpm build` pass.
 - [ ] PR description lists: screens built, routes, components added, any state not in Figma that you designed, and
       anything that needs a backend or contract change.
+
+## Since 2026-12-11
+
+- Two-factor is our own, not Clerk's. `live/two-factor.tsx` feeds `TwoFactorScreen` and the sign-in step.
+- Wallets, beneficiaries and rules are open before verification, so don't lock those buttons. `useGate` is only for exports and moving money.
+- Payments show in the corner through `usePayments()` in `live/payments.tsx`. Don't keep a window open while one is sent.
