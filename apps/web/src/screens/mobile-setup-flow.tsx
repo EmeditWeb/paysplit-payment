@@ -1,4 +1,5 @@
-import { formatPercent } from "@paysplit/ui";
+import { buttonClass, formatPercent } from "@paysplit/ui";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { ActionLink } from "./shared";
 
@@ -140,5 +141,61 @@ export function MobileSetupFlow({
         </>
       )}
     </section>
+  );
+}
+
+export function DesktopSetupFlow({ stage }: { stage: keyof typeof progress }) {
+  const { done, basisPoints } = progress[stage];
+  const steps = [
+    { label: "Signup Account", detail: "Create your PaySplit account", href: "/sign-up" },
+    { label: "Complete KYC", detail: "Verify using a government-issued ID", href: "/kyc" },
+    { label: "Setup Checklist", detail: "Add salary source and set your first rule.", href: "/setup" },
+  ];
+  return (
+    <div className="hidden overflow-hidden rounded-[20px] border border-border bg-surface md:block">
+      <div className="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-4 border-b border-border p-5">
+        <div>
+          <p className="text-xl leading-tight font-semibold">Complete your account setup</p>
+          <p className="mt-2 text-xs leading-snug text-gray-700">
+            Verify your account to upgrade to Tier 2, unlock splitting, and get a dedicated account number.
+          </p>
+        </div>
+        <div
+          className="grid aspect-square place-items-center rounded-full"
+          style={{
+            background: `conic-gradient(var(--color-primary-500) ${basisPoints / 100}%, var(--color-primary-50) 0)`,
+          }}
+        >
+          <span className="grid size-3/5 place-items-center rounded-full bg-surface text-base font-medium">
+            {formatPercent(basisPoints)}
+          </span>
+        </div>
+      </div>
+      <ol className="grid list-none gap-3 p-5">
+        {steps.map(({ label, detail, href }, index) => (
+          <li
+            key={href}
+            className="flex items-center justify-between gap-2 rounded-2xl border border-border px-3 py-2.5"
+          >
+            <div>
+              <p className="text-sm font-medium">{label}</p>
+              <p className="mt-1 text-xs text-field-hint">{detail}</p>
+            </div>
+            {index < done ? (
+              <span className="flex items-center gap-1.5 rounded-full bg-gray-50 px-3 py-1 text-xs text-field-hint">
+                <span className="text-success" aria-hidden="true">
+                  ✓
+                </span>{" "}
+                Done
+              </span>
+            ) : (
+              <Link href={href} aria-label={`Start ${label}`} className={buttonClass({ size: "sm" })}>
+                Start
+              </Link>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

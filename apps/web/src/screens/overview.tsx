@@ -1,9 +1,10 @@
 "use client";
 
-import type { NotificationView } from "@paysplit/contracts";
+import { type NotificationView, tierFor } from "@paysplit/contracts";
 import {
   Avatar,
   Button,
+  buttonClass,
   type CursorPage,
   EmptyState,
   MetricCard,
@@ -16,14 +17,14 @@ import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { CashFlow, dashboardMoney, hasCashFlow, SalaryPartition } from "./dashboard-financials";
 import { DashboardNotifications } from "./dashboard-notifications";
+import walletStyles from "./dashboard-wallet-stack.module.css";
 import type { Account, CashPeriod, Transaction, Wallet } from "./fixtures";
-import { Ledger } from "./ledger";
+import { Ledger, type LedgerFilter } from "./ledger";
 import { DashboardMetrics } from "./mobile-dashboard-metrics";
-import { MobileSetupFlow } from "./mobile-setup-flow";
+import { DesktopSetupFlow, MobileSetupFlow } from "./mobile-setup-flow";
 import { PaySplitCardArtwork } from "./paysplit-card-art";
 import {
   ActionLink,
-  Details,
   formatDate,
   Panel,
   ScreenContent,
@@ -83,6 +84,25 @@ export function DashboardScreen({
   const member = useMember();
   const gate = useGate();
   const [modal, setModal] = useState(openModal ?? null);
+  const [copyStatus, setCopyStatus] = useState("");
+  const accountNumber = data.salaryAccount.status === "active" ? data.salaryAccount.accountNumber : "";
+  async function copyAccountNumber() {
+    try {
+      await navigator.clipboard.writeText(accountNumber);
+      setCopyStatus("Account number copied");
+    } catch {
+      setCopyStatus("Could not copy the account number");
+    }
+  }
+  const [ledgerFilter, setLedgerFilter] = useState<LedgerFilter>("all");
+  const [ledgerSearch, setLedgerSearch] = useState("");
+  const recent = data.transactions.data.filter(
+    (item) =>
+      (ledgerFilter === "all" || item.destinationType === ledgerFilter) &&
+      `${item.destination} ${item.reference} ${item.category}`
+        .toLowerCase()
+        .includes(ledgerSearch.trim().toLowerCase()),
+  );
   // Marked here first, so the bell changes at once.
   const [justRead, setJustRead] = useState<ReadonlySet<string>>(new Set());
   const notifications = data.notifications.map((n) => (justRead.has(n.id) ? { ...n, read: true } : n));
@@ -105,21 +125,30 @@ export function DashboardScreen({
       hero={<PaySplitCardArtwork placement="dashboard" cardholderName={data.name} />}
       actions={
         <>
-          <Link
-            href="/analytics"
-            className="min-h-11 content-center rounded-lg px-3 text-sm text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-primary-400"
-          >
-            Analytics
-          </Link>
           <Button
             variant="outline"
-            className="border-white/30 bg-transparent text-white hover:bg-white/10"
+            className="h-[60px] rounded-xl border border-white/40 bg-black/20 text-white hover:bg-white/10"
             onClick={onExport}
             {...gate}
           >
-            Export
+            Export{" "}
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 15V3m-4 4 4-4 4 4M6 11H4v9h16v-9h-2" />
+            </svg>
           </Button>
-          <ActionLink href="/destinations?action=wallet">Create Wallet</ActionLink>
+          <ActionLink href="/destinations?action=wallet">
+            <span aria-hidden="true">+</span> Create Wallet
+          </ActionLink>
         </>
       }
       onProfile={() => setModal("profile")}
@@ -162,7 +191,7 @@ export function DashboardScreen({
             </>
           ) : null}
           <DashboardMetrics data={data} onProfile={() => setModal("profile")} />
-          <div className="grid gap-4 max-md:order-3 md:mt-4 lg:grid-cols-[minmax(0,2.22fr)_minmax(0,1fr)] lg:gap-y-8">
+          <div className="grid gap-4 max-md:order-3 md:rounded-[30px] md:border md:border-border md:bg-surface md:p-4 lg:grid-cols-[minmax(0,2.22fr)_minmax(0,1fr)]">
             <div className="max-md:order-2 md:grid">
               <CashFlow
                 periods={data.cashFlow}
@@ -180,21 +209,22 @@ export function DashboardScreen({
             <div className="max-md:order-1 md:grid">
               <SalaryPartition parts={data.parts} remaining={data.remaining} planned={data.partsPlanned} />
             </div>
-            <div className="max-md:order-3">
+            <div className="min-w-0 max-md:order-3 md:grid">
               <Ledger
-                transactions={{ data: data.transactions.data.slice(0, 3), nextCursor: null }}
+                transactions={{ data: recent.slice(0, 3), nextCursor: null }}
+                recent
+                recentCount={recent.length}
+                filter={ledgerFilter}
+                search={ledgerSearch}
+                onFilterChange={setLedgerFilter}
+                onSearchChange={setLedgerSearch}
                 title="Recent Activity & Splits"
                 emptyTitle="No activity yet"
               />
-              <div className="mt-2">
-                <ActionLink outline href="/transactions">
-                  View Full Ledger
-                </ActionLink>
-              </div>
             </div>
             <Panel
               title="Wallets"
-              className="max-md:order-4"
+              className={`${walletStyles.panel} max-md:order-4 overflow-hidden md:flex md:flex-col md:self-stretch md:rounded-[24px] md:bg-gray-50 md:p-0 md:[&>div:first-child]:px-6 md:[&>div:first-child]:pt-2`}
               actions={
                 data.wallets.data.length ? (
                   <Link
@@ -209,17 +239,21 @@ export function DashboardScreen({
             >
               {data.wallets.data.length ? (
                 <>
-                  <ul className="grid gap-2">
-                    {data.wallets.data.map((wallet) => (
-                      <li key={wallet.id}>
+                  <ul className="isolate grid gap-2 md:auto-rows-fr md:flex-1 md:gap-0">
+                    {data.wallets.data.slice(0, 3).map((wallet, index) => (
+                      <li
+                        key={wallet.id}
+                        className={`${walletStyles.envelope} md:last:[&>a]:items-end md:last:[&>a]:bg-none md:last:[&>a]:pb-3`}
+                        style={{ animationDelay: `${index * 110}ms`, zIndex: index }}
+                      >
                         <Link
                           href={`/destinations/wallets/${wallet.id}`}
-                          className={`flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 hover:brightness-95 focus-visible:outline-2 focus-visible:outline-primary-600 ${wallet.tone === "purple" ? "bg-violet-50" : wallet.tone === "green" ? "bg-success-bg" : "bg-primary-50"}`}
+                          className={`flex min-h-12 items-center justify-between gap-2 rounded-lg px-3 py-2 hover:brightness-95 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600 md:h-full md:min-h-[84px] md:rounded-t-[24px] md:rounded-b-none md:bg-linear-to-b md:to-surface md:px-4 md:pt-3 md:pb-4 ${wallet.category.toLowerCase() === "emergency" ? "bg-danger-bg from-[#feece7] md:to-[#fff8f6]" : wallet.tone === "purple" ? "bg-violet-50 from-[#efe5fe] md:to-[#efe5fe]" : wallet.tone === "green" || wallet.category.toLowerCase() === "vacation" ? "bg-success-bg from-[#e9feee] md:to-[#f4fcf5]" : "bg-primary-50 from-primary-50"}`}
                         >
                           <span className="flex min-w-0 items-center gap-2">
                             <span
                               aria-hidden="true"
-                              className={`grid size-8 shrink-0 place-items-center rounded-md text-white ${wallet.tone === "purple" ? "bg-violet-600" : wallet.tone === "green" ? "bg-success" : "bg-primary-600"}`}
+                              className={`grid size-8 shrink-0 place-items-center rounded-md text-white md:size-10 ${wallet.category.toLowerCase() === "emergency" ? "bg-danger" : wallet.tone === "purple" ? "bg-violet-600" : wallet.tone === "green" || wallet.category.toLowerCase() === "vacation" ? "bg-success" : "bg-primary-600"}`}
                             >
                               <WalletSymbol category={wallet.category} />
                             </span>
@@ -230,14 +264,14 @@ export function DashboardScreen({
                               <span className="block text-xs text-field-hint">{wallet.category}</span>
                             </span>
                           </span>
-                          <span className="text-sm font-semibold tabular-nums">
+                          <span className="shrink-0 text-right text-sm font-medium tabular-nums md:text-lg">
                             {dashboardMoney(wallet.balance)}
                           </span>
                         </Link>
                       </li>
                     ))}
                   </ul>
-                  <div className="mt-2 flex justify-end">
+                  <div className="mt-2 flex justify-end md:hidden">
                     <ActionLink outline href="/destinations?action=wallet">
                       Create Wallet
                     </ActionLink>
@@ -254,96 +288,122 @@ export function DashboardScreen({
         </div>
         <Modal
           open={modal === "profile"}
-          onClose={() => setModal(null)}
-          title={data.salaryAccount.name || member.name}
+          onClose={() => {
+            setCopyStatus("");
+            setModal(null);
+          }}
+          title={member.name || data.salaryAccount.name || "Profile"}
+          description={tierFor(data.onboarding)}
           desktopPlacement="top-right"
           className="paysplit-dashboard-profile-sheet"
           mobilePage
           mobileTitle="Account Details"
-          width={400}
-          icon={<Avatar src={member.avatarUrl} name={member.name} size={44} />}
+          width={310}
+          icon={<Avatar src={member.avatarUrl} name={member.name} size={32} />}
           actions={
-            <>
-              <Button variant="outline" onClick={() => setModal("signOut")}>
+            <div className="grid w-full grid-cols-2 gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full border border-border px-2 text-sm"
+                onClick={() => setModal("signOut")}
+              >
                 Log Out
               </Button>
-              <ActionLink href="/settings">View Profile</ActionLink>
-            </>
+              <Link href="/settings" className={`${buttonClass({ size: "sm" })} w-full px-2 text-sm`}>
+                View Profile
+              </Link>
+            </div>
           }
         >
-          <Details
-            items={[
-              {
-                label: "Account Number",
-                value: data.salaryAccount.status === "pending" ? "Pending" : data.salaryAccount.accountNumber,
-              },
-              { label: "Account Name", value: data.salaryAccount.name },
-              { label: "Bank Name", value: data.salaryAccount.bankName },
-            ]}
-          />
+          <dl className="grid gap-2.5 text-sm">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <dt className="text-xs text-field-hint">Account Number</dt>
+                <dd className="mt-0.5 text-xl leading-tight font-semibold tabular-nums [overflow-wrap:anywhere]">
+                  {accountNumber || "Pending"}
+                </dd>
+              </div>
+              {accountNumber ? (
+                <button
+                  type="button"
+                  aria-label="Copy account number"
+                  title="Copy account number"
+                  className="-mt-1 -mr-1 grid size-11 shrink-0 place-items-center rounded-lg text-success hover:bg-success-bg focus-visible:outline-2 focus-visible:outline-primary-600"
+                  onClick={() => void copyAccountNumber()}
+                >
+                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                    <rect x="9" y="3" width="12" height="12" rx="3" />
+                    <rect
+                      x="3"
+                      y="9"
+                      width="12"
+                      height="12"
+                      rx="3"
+                      stroke="var(--color-surface)"
+                      strokeWidth="1.5"
+                    />
+                  </svg>
+                </button>
+              ) : null}
+            </div>
+            <div>
+              <dt className="text-xs text-field-hint">Account Name</dt>
+              <dd className="font-medium [overflow-wrap:anywhere]">
+                {data.salaryAccount.name || "Unavailable"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-field-hint">Bank Name</dt>
+              <dd className="font-medium [overflow-wrap:anywhere]">
+                {data.salaryAccount.bankName || "Unavailable"}
+              </dd>
+            </div>
+          </dl>
+          <p role="status" className="sr-only">
+            {copyStatus}
+          </p>
           {accountAction?.(() => setModal(null))}
         </Modal>
         <Modal
           open={modal === "signOut"}
           onClose={() => setModal(null)}
-          title="Sign out of PaySplit"
+          title="Sign out of PaySplit?"
+          description="If you sign out, you’ll need to sign in again to access your account."
           desktopPlacement="top-right"
-          width={400}
+          width={340}
+          className="paysplit-signout-sheet"
           actions={
-            <>
-              <Button variant="outline" onClick={() => setModal(null)}>
+            <div className="grid w-full grid-cols-2 gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="border-border text-charcoal"
+                onClick={() => setModal(null)}
+              >
                 Cancel
               </Button>
-              <Button onClick={onSignOut}>Sign out</Button>
-            </>
+              <Button size="sm" onClick={onSignOut}>
+                Sign out
+              </Button>
+            </div>
           }
         >
-          <p className="text-center text-sm text-gray-700">You can sign back in to view your account.</p>
+          {null}
         </Modal>
         <Modal
           open={modal === "onboarding"}
           onClose={() => setModal(null)}
-          title="Complete Account Setup"
+          title="Complete Onboarding"
           desktopPlacement="top-right"
-          width={420}
-          className="paysplit-mobile-account-setup"
-          description="Verify your account and complete setup to activate salary splitting."
-          actions={
-            <div className="hidden gap-2 md:flex">
-              {data.onboarding === "verified" ? (
-                <Button onClick={() => setModal(null)}>Go to Dashboard</Button>
-              ) : (
-                <>
-                  {data.onboarding === "kyc" ? (
-                    <ActionLink outline href="/setup">
-                      Set up your split first
-                    </ActionLink>
-                  ) : null}
-                  <ActionLink href={data.onboarding === "setup" ? "/setup" : "/kyc"}>
-                    {data.onboarding === "setup" ? "Continue to Setup Checklist" : "Continue to KYC"}
-                  </ActionLink>
-                </>
-              )}
-            </div>
-          }
+          width={400}
+          className="paysplit-mobile-account-setup paysplit-onboarding-sheet"
         >
           <MobileSetupFlow
             stage={data.onboarding}
             completeAction={<Button onClick={() => setModal(null)}>Go to Dashboard</Button>}
           />
-          <div className="hidden md:block">
-            <Details
-              items={[
-                { label: "Signup Account", value: <span className="text-success">Complete</span> },
-                { label: "Complete KYC", value: data.onboarding === "kyc" ? "Verify identity" : "Complete" },
-                {
-                  label: "Setup Checklist",
-                  value:
-                    data.onboarding === "verified" ? "Complete" : "Add salary source and set your first rule",
-                },
-              ]}
-            />
-          </div>
+          <DesktopSetupFlow stage={data.onboarding} />
         </Modal>
       </ScreenContent>
       <Modal

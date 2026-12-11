@@ -12,6 +12,7 @@ import {
   StatusBadge,
   type TableColumn,
 } from "@paysplit/ui";
+import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import type { SplitRule } from "./fixtures";
 import { RuleForm, type RuleOptions } from "./forms";
@@ -24,10 +25,20 @@ import {
   formatDate,
   Panel,
   ScreenContent,
+  ScreenForm,
   type ScreenState,
   Tabs,
   WebFrame,
 } from "./shared";
+
+const dateTime = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "Africa/Lagos",
+});
 
 const filters = [
   { key: "all", label: "All" },
@@ -35,6 +46,14 @@ const filters = [
   { key: "paused", label: "Paused" },
 ] as const;
 export type RuleFilter = (typeof filters)[number]["key"];
+export type RuleDialog = "create" | "detail" | "edit" | "delete";
+const wholeMoney = (money: Money) => formatMoney(money).replace(/\.00$/, "");
+const paths = {
+  toggle: "M5 4h5v16H5zM14 4h5v16h-5z",
+  edit: "m11 17 8-8-4-4-8 8-1 5 5-1Zm7-14 3 3M4 8v12h16v-5",
+  delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5",
+};
+
 export type RulesProps = FormContract &
   ScreenState &
   RuleOptions & {
@@ -44,10 +63,13 @@ export type RulesProps = FormContract &
     remaining: Money;
     basisPoints: number;
     filter: RuleFilter;
-    dialog: "create" | "detail" | null;
+    dialog: RuleDialog | null;
     selected: SplitRule | null;
     onFilterChange: (filter: RuleFilter) => void;
-    onOpen: (dialog: "create" | "detail" | null, rule?: SplitRule) => void;
+    onOpen: (dialog: RuleDialog | null, rule?: SplitRule) => void;
+    onEdit?: (id: string, values: Parameters<FormContract["onSubmit"]>[0]) => void;
+    onDelete?: (id: string) => void;
+    allocationRules?: readonly SplitRule[];
     onToggle: (id: string, active: boolean) => void;
     onLoadMore?: () => void;
     /** Shown above the figures when there is money the rules can still split. */
@@ -71,6 +93,9 @@ export function RulesScreen({
   onFilterChange,
   onOpen,
   onToggle,
+  onEdit,
+  onDelete,
+  allocationRules = splitRules.data,
   onLoadMore,
   onSubmit,
   submitting,
@@ -81,12 +106,20 @@ export function RulesScreen({
   banner,
   ...state
 }: RulesProps) {
+  const [checked, setChecked] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
   const totalWidth = Math.max(0, Math.min(10_000, basisPoints));
   let remainingWidth = totalWidth;
-  const segmentColors = ["bg-primary-500", "bg-teal-500", "bg-charcoal", "bg-primary-800", "bg-primary-600"];
-  const segments = splitRules.data
+  const segmentColors = [
+    "bg-primary-500",
+    "bg-cyan-400",
+    "bg-charcoal",
+    "bg-primary-800",
+    "bg-blue-800",
+    "bg-primary-600",
+  ];
+  const segments = allocationRules
     .filter(({ status }) => status !== "paused")
     .map(({ id, allocation, destination }, index) => {
       const points =
@@ -114,11 +147,19 @@ export function RulesScreen({
       key: "name",
       label: "Rule Name",
       primary: true,
-      render: ({ name, status }) => (
-        <div className="grid gap-1">
-          <span>{name}</span>
-          <RuleStatus status={status} />
-        </div>
+      render: (rule) => (
+        <button
+          type="button"
+          className={`min-h-11 text-left ${focus}`}
+          onClick={() => onOpen("detail", rule)}
+        >
+          {rule.name}
+          {rule.status === "active" ? null : (
+            <span className="ml-1 text-xs text-field-hint">
+              ({rule.status === "paused" ? "Paused" : "Draft"})
+            </span>
+          )}
+        </button>
       ),
     },
     { key: "destination", label: "Destination", render: ({ destination }) => destination },
@@ -126,26 +167,86 @@ export function RulesScreen({
       key: "method",
       label: "Method",
       render: ({ allocation }) =>
-        "money" in allocation ? formatMoney(allocation.money) : formatPercent(allocation.basisPoints),
+        "money" in allocation ? wholeMoney(allocation.money) : formatPercent(allocation.basisPoints),
     },
-    { key: "allocated", label: "Allocated This Month", render: ({ allocated }) => formatMoney(allocated) },
+    {
+      key: "createdAt",
+      label: "Date Created",
+      render: ({ createdAt }) => dateTime.format(new Date(createdAt)),
+    },
+    {
+      key: "allocated",
+      label: "Allocated This Month",
+      render: ({ allocated }) => <strong>{wholeMoney(allocated)}</strong>,
+    },
     {
       key: "action",
       label: "Action",
       render: (rule) => (
-        <Button variant="text" className="min-h-11 min-w-11" onClick={() => onOpen("detail", rule)}>
-          View
-        </Button>
+        <div className="flex flex-wrap justify-end">
+          {(
+            [
+              // A draft turns on by itself when the member is verified.
+              ...(rule.status === "draft"
+                ? []
+                : [
+                    {
+                      icon: "toggle" as const,
+                      label: rule.status === "active" ? "Pause" : "Activate",
+                      run: () => onToggle(rule.id, rule.status !== "active"),
+                    },
+                  ]),
+              ...(onEdit ? [{ icon: "edit" as const, label: "Edit", run: () => onOpen("edit", rule) }] : []),
+              ...(onDelete
+                ? [{ icon: "delete" as const, label: "Delete", run: () => onOpen("delete", rule) }]
+                : []),
+            ] as const
+          ).map(({ icon, label, run }) => (
+            <button
+              key={icon}
+              type="button"
+              title={`${label} rule`}
+              aria-label={`${label} ${rule.name}`}
+              disabled={submitting}
+              className={`grid size-11 place-items-center rounded-lg hover:bg-gray-50 disabled:opacity-50 ${icon === "delete" ? "text-danger" : "text-field-hint"} ${focus}`}
+              onClick={run}
+            >
+              <svg
+                aria-hidden="true"
+                width="17"
+                height="17"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+              >
+                <path d={paths[icon]} />
+              </svg>
+            </button>
+          ))}
+        </div>
       ),
     },
-    { key: "createdAt", label: "Date Created", render: ({ createdAt }) => formatDate(createdAt) },
   ];
   return (
     <WebFrame
       active="/split-rules"
       title="Split Rules"
+      subtitle={
+        <>
+          <Link href="/dashboard" className="text-primary-700">
+            Dashboard
+          </Link>
+          <span aria-hidden="true"> / </span>Split Rules
+        </>
+      }
       mobile={{ actions: null }}
-      actions={<Button onClick={() => onOpen("create")}>Add New Rule</Button>}
+      actions={
+        <Button onClick={() => onOpen("create")}>
+          <span aria-hidden="true">+</span> Add New Rule
+        </Button>
+      }
     >
       <ScreenContent
         {...state}
@@ -156,11 +257,11 @@ export function RulesScreen({
           />
         }
       >
-        <div className="grid gap-4">
-          {banner}
+        {banner}
+        <div className="grid gap-4 md:rounded-[30px] md:border md:border-border md:bg-surface md:p-4">
           <section
             aria-label="Salary allocation overview"
-            className="hidden min-w-0 rounded-[20px] bg-linear-to-b from-primary-50 to-surface px-5 py-6 md:block"
+            className="hidden min-w-0 rounded-[20px] bg-linear-to-b from-primary-50 to-surface px-6 py-6 md:block lg:px-8"
           >
             <dl className="flex flex-wrap items-start gap-5">
               {[
@@ -171,7 +272,7 @@ export function RulesScreen({
                 <div className="min-w-0 first:mr-auto" key={label}>
                   <dt className="text-xs text-field-hint">{label}</dt>
                   <dd className={`mt-1 font-semibold tabular-nums [overflow-wrap:anywhere] ${style}`}>
-                    {formatMoney(amount)}
+                    {wholeMoney(amount)}
                   </dd>
                 </div>
               ))}
@@ -180,7 +281,7 @@ export function RulesScreen({
               <p>
                 Allocation Progress: <strong>{formatPercent(basisPoints)} of Salary</strong>
               </p>
-              <p className="text-field-hint">{formatMoney(remaining)} unallocated</p>
+              <p className="text-field-hint">{wholeMoney(remaining)} unallocated</p>
             </div>
             <progress
               className="sr-only"
@@ -188,9 +289,13 @@ export function RulesScreen({
               max={10000}
               value={totalWidth}
             />
-            <div aria-hidden="true" className="mt-2 flex h-6 overflow-hidden rounded-full bg-gray-100">
+            <div aria-hidden="true" className="mt-2 flex h-[26px] overflow-hidden rounded-lg bg-gray-100">
               {segments.map(({ id, width, color }) => (
-                <span key={id} className={color} style={{ width: `${width / 100}%` }} />
+                <span
+                  key={id}
+                  className={`${color} bg-[repeating-linear-gradient(135deg,transparent_0_5px,rgb(255_255_255_/_0.1)_5px_8px)]`}
+                  style={{ width: `${width / 100}%` }}
+                />
               ))}
               {remainingWidth > 0 ? (
                 <span className="bg-primary-600" style={{ width: `${remainingWidth / 100}%` }} />
@@ -259,6 +364,7 @@ export function RulesScreen({
           </Panel>
           <Panel
             title="All Salary Rules"
+            className="md:rounded-[24px] md:bg-gray-50 md:p-2 md:[&>div:first-child]:px-3"
             actions={
               <>
                 <label className="hidden md:block">
@@ -306,11 +412,13 @@ export function RulesScreen({
                 </Button>
               ) : null}
             </div>
-            <div className="hidden md:block">
+            <div className="hidden md:block md:[&_table]:overflow-hidden md:[&_table]:rounded-[20px] md:[&_table]:bg-surface lg:[&_th:nth-child(2)]:w-[22%] lg:[&_th:nth-child(3)]:w-[23%] lg:[&_th:last-child]:w-[148px]">
               <DataTable
                 label="All salary rules"
                 columns={columns}
                 rows={visibleRules}
+                selectedIds={checked}
+                onSelectionChange={setChecked}
                 {...(onLoadMore ? { onLoadMore } : {})}
                 emptyState={
                   <EmptyState
@@ -326,7 +434,7 @@ export function RulesScreen({
           open={dialog === "create"}
           onClose={() => onOpen(null)}
           wide
-          className="paysplit-rule-sheet"
+          className="paysplit-rule-sheet md:backdrop:backdrop-blur-[2px]"
           headerImageSrc="/screens/modal-header.jpg"
           title="Create Split Rule"
           description="Configure automatic distribution of eligible incoming funds."
@@ -339,6 +447,67 @@ export function RulesScreen({
             submitting={submitting}
             {...(errors ? { errors } : {})}
           />
+        </Modal>
+        <Modal
+          open={dialog === "edit" && selected !== null}
+          onClose={() => onOpen(null)}
+          title="Edit Split Rule"
+          width={540}
+        >
+          {selected && onEdit ? (
+            <ScreenForm
+              key={selected.id}
+              fields={[
+                { name: "name", label: "Rule name", initial: selected.name },
+                {
+                  name: "priority",
+                  label: "Priority",
+                  format: "integer",
+                  initial: String(selected.priority),
+                  options: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
+                },
+                "money" in selected.allocation
+                  ? {
+                      name: "money",
+                      label: "Fixed amount (₦)",
+                      format: "money",
+                      initial: String(selected.allocation.money.amountMinor / 100),
+                    }
+                  : {
+                      name: "basisPoints",
+                      label: "Percentage (%)",
+                      format: "basisPoints",
+                      initial: String(selected.allocation.basisPoints / 100),
+                    },
+              ]}
+              label="Save changes"
+              submitting={submitting}
+              {...(errors ? { errors } : {})}
+              onSubmit={(values) => onEdit(selected.id, values)}
+            />
+          ) : null}
+        </Modal>
+        <Modal
+          open={dialog === "delete" && selected !== null}
+          onClose={() => onOpen(null)}
+          title="Delete split rule?"
+          width={440}
+          actions={
+            selected && onDelete ? (
+              <>
+                <Button variant="outline" onClick={() => onOpen(null)}>
+                  Cancel
+                </Button>
+                <Button disabled={submitting} onClick={() => onDelete(selected.id)}>
+                  Delete rule
+                </Button>
+              </>
+            ) : null
+          }
+        >
+          <p className="text-sm text-field-hint">
+            Future salary payments will no longer use {selected?.name}.
+          </p>
         </Modal>
         <Modal
           open={dialog === "detail" && selected !== null}

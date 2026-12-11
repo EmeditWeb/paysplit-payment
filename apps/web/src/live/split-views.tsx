@@ -14,7 +14,7 @@ import {
 import type { SplitRule, Transaction } from "@/screens/fixtures";
 import { SetupScreen, type SetupStage } from "@/screens/onboarding";
 import type { DashboardData } from "@/screens/overview";
-import { type RuleFilter, RulesScreen } from "@/screens/rules";
+import { type RuleDialog, type RuleFilter, RulesScreen } from "@/screens/rules";
 import { Details, type FormValues } from "@/screens/shared";
 import { ApiError } from "./api";
 import { RunNow } from "./money-actions";
@@ -33,6 +33,7 @@ import {
   type SplitData,
   toBeneficiary,
   toRule,
+  toTransaction,
   toWallet,
   walletInitial,
   withoutRule,
@@ -291,6 +292,33 @@ export function LiveDestinations({
   const { save, show, form, notice } = saving;
   const payee = useBeneficiary(saving, banks);
 
+  const { getToken } = useAuth();
+  const [loadedActivity, setLoadedActivity] = useState<{
+    initial: typeof transactions;
+    rows: typeof transactions;
+  }>();
+  const [loadingActivity, setLoadingActivity] = useState(false);
+  const activity = loadedActivity?.initial === transactions ? loadedActivity.rows : transactions;
+  async function loadMoreActivity() {
+    if (!activity.nextCursor || loadingActivity) return;
+    setLoadingActivity(true);
+    try {
+      const query = new URLSearchParams({ type: "wallet", cursor: activity.nextCursor });
+      const next = await moneyApi.transactions(await getToken(), query);
+      setLoadedActivity({
+        initial: transactions,
+        rows: { data: [...activity.data, ...next.data.map(toTransaction)], nextCursor: next.nextCursor },
+      });
+    } catch (error) {
+      show({
+        tone: "danger",
+        title: error instanceof Error ? error.message : "Couldn't load more wallet activity.",
+      });
+    } finally {
+      setLoadingActivity(false);
+    }
+  }
+
   async function submit(values: FormValues, thenRule: boolean) {
     const type = dialog === "beneficiary" ? "beneficiary" : "wallet";
     const done = (saved: WalletView | BeneficiaryView) => {
@@ -313,7 +341,9 @@ export function LiveDestinations({
         onTabChange={setTab}
         wallets={page(data.wallets.map(toWallet))}
         beneficiaries={page(data.beneficiaries.map((b) => toBeneficiary(b, data)))}
-        transactions={transactions}
+        transactions={activity}
+        loadingActivity={loadingActivity}
+        onLoadMoreActivity={() => void loadMoreActivity()}
         {...bankOptions(banks, data.setup)}
         onCreateRule={(values) => void submit(values, true)}
         onSubmit={(values) => void submit(values, false)}
@@ -398,7 +428,7 @@ export function LiveRules({
 }) {
   const router = useRouter();
   const [filter, setFilter] = useState<RuleFilter>("all");
-  const [dialog, setDialog] = useState<"create" | "detail" | null>(create ? "create" : null);
+  const [dialog, setDialog] = useState<RuleDialog | null>(create ? "create" : null);
   const [selected, setSelected] = useState<SplitRule | null>(null);
   const { save, show, form, notice } = useSave();
   const rules = data.rules.map(toRule);
@@ -428,6 +458,7 @@ export function LiveRules({
       <RulesScreen
         splitRules={page(filter === "all" ? rules : rules.filter((r) => r.status === filter))}
         {...preview(data)}
+        allocationRules={rules}
         banner={<RunNow plan={runNow} />}
         wallets={withoutRule(data, data.wallets)}
         beneficiaries={withoutRule(data, data.beneficiaries)}
@@ -441,6 +472,34 @@ export function LiveRules({
           setDialog(open);
         }}
         onToggle={(id, active) => void toggle(id, active)}
+        onEdit={async (id, values) => {
+          const fixed = money(values, "money");
+          if (
+            !(await save((token) =>
+              splitApi.editRule(token, id, {
+                name: text(values, "name"),
+                priority: Number(values.priority),
+                allocation: fixed ? { money: fixed } : { basisPoints: Number(values.basisPoints) },
+              }),
+            ))
+          )
+            return;
+          setDialog(null);
+          show({ tone: "success", title: "Rule updated" });
+          router.refresh();
+        }}
+        onDelete={async (id) => {
+          if (
+            !(await save(async (token) => {
+              await splitApi.deleteRule(token, id);
+              return true;
+            }))
+          )
+            return;
+          setDialog(null);
+          show({ tone: "success", title: "Rule deleted" });
+          router.refresh();
+        }}
         onSubmit={(values) => void createRule(values)}
         {...form}
       />

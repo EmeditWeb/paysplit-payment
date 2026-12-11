@@ -25,7 +25,7 @@ import {
 import { type LedgerFilter, ReceiptScreen, TransactionsScreen } from "@/screens/ledger";
 import { KycScreen, type KycStage, SetupScreen, type SetupStage } from "@/screens/onboarding";
 import { AnalyticsScreen, type DashboardData, DashboardScreen } from "@/screens/overview";
-import { type RuleFilter, RulesScreen } from "@/screens/rules";
+import { type RuleDialog, type RuleFilter, RulesScreen } from "@/screens/rules";
 import { SettingsScreen, type SettingsTab } from "@/screens/settings";
 import { type FormValues, MemberProvider, type ScreenStatus } from "@/screens/shared";
 
@@ -128,7 +128,7 @@ function ReviewScreen({
             ? "edit"
             : null,
   );
-  const [rulesDialog, setRulesDialog] = useState<"create" | "detail" | null>(
+  const [rulesDialog, setRulesDialog] = useState<RuleDialog | null>(
     variant === "create" ? "create" : variant === "detail" ? "detail" : null,
   );
   const [selected, setSelected] = useState<SplitRule | null>(
@@ -333,6 +333,14 @@ function ReviewScreen({
           setSelected(rule ?? null);
         }}
         onToggle={succeeded}
+        onEdit={() => {
+          setRulesDialog(null);
+          succeeded();
+        }}
+        onDelete={() => {
+          setRulesDialog(null);
+          succeeded();
+        }}
         onSubmit={() => {
           setRulesDialog(null);
           succeeded();

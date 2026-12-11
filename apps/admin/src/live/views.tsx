@@ -1,6 +1,6 @@
 "use client";
 
-import { useAuth, useUser } from "@clerk/nextjs";
+import { useAuth, useClerk, useUser } from "@clerk/nextjs";
 import { isClerkAPIResponseError } from "@clerk/nextjs/errors";
 import type {
   AdminMember,
@@ -169,6 +169,7 @@ const text = (values: Record<string, FormDataEntryValue | boolean>, name: string
 export function LiveSettings(props: { name: string; email: string; createdAt: string; phoneNumber: string }) {
   const router = useRouter();
   const { user } = useUser();
+  const { signOut } = useClerk();
   const [status, setStatus] = useState<Status>("default");
   const [message, setMessage] = useState<string>();
   const [errors, setErrors] = useState<Record<string, string>>();
@@ -176,6 +177,7 @@ export function LiveSettings(props: { name: string; email: string; createdAt: st
   return (
     <AdminSettings
       {...props}
+      onSignOut={() => void signOut({ redirectUrl: "/sign-in" })}
       status={status}
       {...(message ? { message } : {})}
       {...(errors ? { errors } : {})}

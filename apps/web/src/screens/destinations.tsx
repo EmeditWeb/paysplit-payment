@@ -14,7 +14,7 @@ import {
   WalletSymbol,
 } from "@paysplit/ui";
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { dashboardMoney } from "./dashboard-financials";
 import type { Beneficiary, SplitRule, Transaction, Wallet } from "./fixtures";
 import { type BankOptions, DestinationForm } from "./forms";
@@ -34,7 +34,6 @@ import {
   ScreenForm,
   type ScreenState,
   Tabs,
-  useGate,
   WebFrame,
 } from "./shared";
 
@@ -47,9 +46,18 @@ export type DestinationDialog = "wallet" | "beneficiary" | "edit" | "move" | nul
 const tones = { blue: "bg-primary-50", green: "bg-success-bg", purple: "bg-violet-50" };
 const walletColors = {
   blue: { surface: "from-primary-50", icon: "bg-primary-600" },
-  green: { surface: "from-success-bg", icon: "bg-success" },
-  purple: { surface: "from-violet-600/15", icon: "bg-violet-600" },
+  green: { surface: "from-[#e8feed]", icon: "bg-[#0b951a]" },
+  purple: { surface: "from-[#efe5fe]", icon: "bg-[#8732ee]" },
+  emergency: { surface: "from-[#feece7]", icon: "bg-[#ff491e]" },
 };
+
+function walletAppearance(wallet: Wallet) {
+  const category = wallet.category.toLowerCase();
+  if (category === "emergency") return walletColors.emergency;
+  if (category === "vacation") return walletColors.green;
+  if (category === "investment") return walletColors.purple;
+  return walletColors[wallet.tone];
+}
 
 export function WalletCards({ wallets }: { wallets: readonly Wallet[] }) {
   const slides = wallets.map((wallet) => ({
@@ -91,55 +99,66 @@ export function WalletCards({ wallets }: { wallets: readonly Wallet[] }) {
   return (
     <>
       <MobilePager slides={slides} label="Wallets" />
-      <div className="hidden gap-4 md:grid md:grid-cols-2 xl:grid-cols-3">
-        {wallets.map((wallet) => (
-          <article
-            key={wallet.id}
-            className={`flex min-h-[270px] min-w-0 flex-col gap-5 rounded-[20px] bg-linear-to-b to-surface bg-surface p-5 ${walletColors[wallet.tone].surface}`}
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span
-                  className={`grid size-11 shrink-0 place-items-center rounded-lg text-white ${walletColors[wallet.tone].icon}`}
-                >
-                  <WalletSymbol category={wallet.category} />
-                </span>
-                <div className="min-w-0">
-                  <h3 className="text-sm font-semibold [overflow-wrap:anywhere]">{wallet.name}</h3>
-                  <p className="text-xs text-field-hint">{wallet.category}</p>
-                </div>
-              </div>
-              <p className="text-xl font-semibold tabular-nums [overflow-wrap:anywhere]">
-                {dashboardMoney(wallet.balance)}
-              </p>
-            </div>
-            <div>
-              <div className="flex flex-wrap justify-between gap-2 text-xs text-field-hint">
-                <span>
-                  {wallet.target.amountMinor > 0
-                    ? `Target: ${dashboardMoney(wallet.target)}`
-                    : "No target set"}
-                </span>
-                {wallet.target.amountMinor > 0 ? <strong>{formatPercent(wallet.basisPoints)}</strong> : null}
-              </div>
-              {wallet.target.amountMinor > 0 ? (
-                <progress
-                  className="paysplit-desktop-wallet-progress mt-2 h-4 w-full"
-                  aria-label={`${wallet.name} goal progress`}
-                  max={10000}
-                  value={Math.max(0, Math.min(wallet.basisPoints, 10000))}
-                />
-              ) : null}
-            </div>
-            <Link
-              href={`/destinations/wallets/${wallet.id}`}
-              className={`mt-auto inline-flex min-h-11 items-center gap-2 self-end text-sm font-medium hover:underline ${focus}`}
+      <div className="hidden gap-5 md:grid md:grid-cols-2 xl:grid-cols-3">
+        {wallets.map((wallet) => {
+          const appearance = walletAppearance(wallet);
+          const progress = Math.max(0, Math.min(wallet.basisPoints, 10000));
+          const targetSet = wallet.target.amountMinor > 0;
+          return (
+            <article
+              key={wallet.id}
+              className={`grid min-w-0 content-start rounded-[20px] bg-linear-to-b to-surface p-5 xl:p-[30px] ${appearance.surface}`}
             >
-              View wallet <span aria-hidden="true">→</span>
-            </Link>
-            <p className="text-right text-xs text-field-hint">Created: {formatDate(wallet.createdAt)}</p>
-          </article>
-        ))}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className={`grid size-[52px] shrink-0 place-items-center rounded-lg text-white [&>svg]:size-8 ${appearance.icon}`}
+                  >
+                    <WalletSymbol category={wallet.category} />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-medium [overflow-wrap:anywhere]">{wallet.name}</h3>
+                    <p className="text-xs text-field-hint">{wallet.category}</p>
+                  </div>
+                </div>
+                <p className="text-[28px] leading-tight tabular-nums [overflow-wrap:anywhere]">
+                  {dashboardMoney(wallet.balance)}
+                </p>
+              </div>
+              <div className="mt-8 min-h-[52px]">
+                <div className="mb-2 flex flex-wrap justify-between gap-2 text-xs text-field-hint">
+                  <span>{targetSet ? `Target: ${dashboardMoney(wallet.target)}` : "No target set"}</span>
+                  {targetSet ? (
+                    <strong className="font-medium text-charcoal">{formatPercent(wallet.basisPoints)}</strong>
+                  ) : null}
+                </div>
+                {targetSet ? (
+                  <div
+                    className="paysplit-wallet-goal"
+                    style={{ "--wallet-progress": `${progress / 100}%` } as CSSProperties}
+                  >
+                    <progress
+                      className="sr-only"
+                      aria-label={`${wallet.name} goal progress`}
+                      max={10000}
+                      value={progress}
+                    />
+                    <span aria-hidden="true" />
+                  </div>
+                ) : null}
+              </div>
+              <div className="mt-8 flex min-w-0 flex-wrap items-center justify-between gap-x-2 border-t border-dashed border-border pt-3">
+                <p className="text-sm text-field-hint">Created: {formatDate(wallet.createdAt)}</p>
+                <Link
+                  href={`/destinations/wallets/${wallet.id}`}
+                  className={`inline-flex min-h-10 items-center gap-1.5 px-1 text-xs font-medium hover:underline ${focus}`}
+                >
+                  View wallet <span aria-hidden="true">→</span>
+                </Link>
+              </div>
+            </article>
+          );
+        })}
       </div>
     </>
   );
@@ -195,6 +214,8 @@ type DestinationsProps = ScreenState &
     onOpen: (dialog: DestinationDialog) => void;
     onCreateRule: (values: FormValues) => void;
     onLoadMore?: () => void;
+    onLoadMoreActivity?: () => void;
+    loadingActivity?: boolean;
   };
 export function DestinationsScreen({
   tab,
@@ -206,6 +227,8 @@ export function DestinationsScreen({
   onOpen,
   onCreateRule,
   onLoadMore,
+  onLoadMoreActivity,
+  loadingActivity,
   onSubmit,
   errors,
   submitting,
@@ -214,19 +237,7 @@ export function DestinationsScreen({
   ...state
 }: DestinationsProps) {
   return (
-    <WebFrame
-      active="/destinations"
-      title="Destinations"
-      mobile={{ title: "Destination", actions: null }}
-      actions={
-        <Button onClick={() => onOpen(tab === "wallets" ? "wallet" : "beneficiary")}>
-          {tab === "wallets" ? "Create Wallet" : "Add beneficiary"}
-        </Button>
-      }
-    >
-      <div className="mb-5 hidden md:block">
-        <Tabs items={tabs} value={tab} onChange={onTabChange} label="Destinations" />
-      </div>
+    <WebFrame active="/destinations" title="Destinations" mobile={{ title: "Destination", actions: null }}>
       <fieldset
         className="mx-auto mb-5 grid w-full max-w-[252px] grid-cols-[1fr_1.22fr] gap-1 rounded-full border border-border bg-surface p-1 md:hidden"
         aria-label="Destinations"
@@ -256,74 +267,100 @@ export function DestinationsScreen({
           />
         }
       >
-        <div key={tab} className="paysplit-swap min-w-0">
-          {tab === "wallets" ? (
-            <div className="grid gap-5">
-              {wallets.data.length ? (
-                <>
-                  <WalletCards wallets={wallets.data} />
-                  <Button className="md:hidden" onClick={() => onOpen("wallet")}>
-                    Create Wallet
-                  </Button>
-                </>
-              ) : (
-                <Panel title="Wallets">
-                  <EmptyState
-                    title="No wallet yet"
-                    description="Create a wallet to organise your money."
-                    action={<Button onClick={() => onOpen("wallet")}>Create Wallet</Button>}
-                  />
-                </Panel>
-              )}
-              <Ledger transactions={transactions} title="All Wallet Activity" />
-            </div>
-          ) : (
-            <Panel title="All Beneficiaries">
-              <div className="md:hidden">
-                {beneficiaries.data.length ? (
-                  <ul className="grid gap-3">
-                    {beneficiaries.data.map((beneficiary) => (
-                      <li key={beneficiary.id}>
-                        <Link
-                          href={`/destinations/beneficiaries/${beneficiary.id}`}
-                          className={`flex min-h-[64px] items-center justify-between gap-3 rounded-[20px] border border-border bg-surface px-3 py-3 ${focus}`}
-                        >
-                          <div className="min-w-0">
-                            <p className="break-words text-sm font-semibold">{beneficiary.name}</p>
-                            <p className="text-sm text-gray-700 [overflow-wrap:anywhere]">
-                              {beneficiary.bankName}
-                            </p>
-                          </div>
-                          <StatusBadge tone={beneficiary.active ? "success" : "neutral"}>
-                            {beneficiary.active ? "Active" : "Paused"}
-                          </StatusBadge>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
+        <div className="min-w-0 md:-mx-4 md:rounded-[32px] md:border md:border-border md:bg-surface md:p-[15px]">
+          <div className="mb-4 hidden items-center justify-between gap-3 px-4 md:flex [&_fieldset]:rounded-xl [&_fieldset]:border-0 [&_fieldset_button]:min-h-9">
+            <Tabs
+              items={[tabs[0], { key: "beneficiaries", label: "Beneficiary" }]}
+              value={tab}
+              onChange={onTabChange}
+              label="Destinations"
+            />
+            <Button
+              size="sm"
+              className="h-[38px]! text-sm font-normal"
+              onClick={() => onOpen(tab === "wallets" ? "wallet" : "beneficiary")}
+            >
+              <span aria-hidden="true" className="mr-2">
+                +
+              </span>
+              {tab === "wallets" ? "Create Wallet" : "Add beneficiary"}
+            </Button>
+          </div>
+          <div key={tab} className="paysplit-swap min-w-0">
+            {tab === "wallets" ? (
+              <div className="grid gap-5">
+                {wallets.data.length ? (
+                  <>
+                    <WalletCards wallets={wallets.data} />
+                    <Button className="md:hidden" onClick={() => onOpen("wallet")}>
+                      Create Wallet
+                    </Button>
+                  </>
                 ) : (
-                  <EmptyState title="No saved beneficiary yet" illustration="beneficiaries" />
+                  <Panel title="Wallets">
+                    <EmptyState
+                      title="No wallet yet"
+                      description="Create a wallet to organise your money."
+                      action={<Button onClick={() => onOpen("wallet")}>Create Wallet</Button>}
+                    />
+                  </Panel>
                 )}
-                {beneficiaries.nextCursor && onLoadMore ? (
-                  <Button size="sm" variant="outline" onClick={onLoadMore}>
-                    Load more
-                  </Button>
-                ) : null}
-                <Button className="mt-3 w-full" onClick={() => onOpen("beneficiary")}>
-                  Add Beneficiary
-                </Button>
-              </div>
-              <div className="hidden md:block">
-                <DataTable
-                  label="Beneficiaries"
-                  rows={beneficiaries}
-                  columns={beneficiaryColumns}
-                  {...(onLoadMore ? { onLoadMore } : {})}
-                  emptyState={<EmptyState title="No saved beneficiary yet" illustration="beneficiaries" />}
+                <Ledger
+                  transactions={transactions}
+                  title="All Wallet Activity"
+                  walletActivity
+                  {...(onLoadMoreActivity ? { onLoadMore: onLoadMoreActivity } : {})}
+                  {...(loadingActivity !== undefined ? { loadingMore: loadingActivity } : {})}
                 />
               </div>
-            </Panel>
-          )}
+            ) : (
+              <Panel title="All Beneficiaries">
+                <div className="md:hidden">
+                  {beneficiaries.data.length ? (
+                    <ul className="grid gap-3">
+                      {beneficiaries.data.map((beneficiary) => (
+                        <li key={beneficiary.id}>
+                          <Link
+                            href={`/destinations/beneficiaries/${beneficiary.id}`}
+                            className={`flex min-h-[64px] items-center justify-between gap-3 rounded-[20px] border border-border bg-surface px-3 py-3 ${focus}`}
+                          >
+                            <div className="min-w-0">
+                              <p className="break-words text-sm font-semibold">{beneficiary.name}</p>
+                              <p className="text-sm text-gray-700 [overflow-wrap:anywhere]">
+                                {beneficiary.bankName}
+                              </p>
+                            </div>
+                            <StatusBadge tone={beneficiary.active ? "success" : "neutral"}>
+                              {beneficiary.active ? "Active" : "Paused"}
+                            </StatusBadge>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <EmptyState title="No saved beneficiary yet" illustration="beneficiaries" />
+                  )}
+                  {beneficiaries.nextCursor && onLoadMore ? (
+                    <Button size="sm" variant="outline" onClick={onLoadMore}>
+                      Load more
+                    </Button>
+                  ) : null}
+                  <Button className="mt-3 w-full" onClick={() => onOpen("beneficiary")}>
+                    Add Beneficiary
+                  </Button>
+                </div>
+                <div className="hidden md:block">
+                  <DataTable
+                    label="Beneficiaries"
+                    rows={beneficiaries}
+                    columns={beneficiaryColumns}
+                    {...(onLoadMore ? { onLoadMore } : {})}
+                    emptyState={<EmptyState title="No saved beneficiary yet" illustration="beneficiaries" />}
+                  />
+                </div>
+              </Panel>
+            )}
+          </div>
         </div>
         <Modal
           open={dialog === "wallet" || dialog === "beneficiary"}
@@ -405,7 +442,6 @@ export function DestinationDetail({
   testAccount,
   ...state
 }: DetailBase & { wallet?: Wallet; beneficiary?: Beneficiary }) {
-  const gate = useGate();
   const [activityOpen, setActivityOpen] = useState(false);
   const name = wallet?.name ?? beneficiary?.name ?? "Destination";
   let main: ReactNode = null;
@@ -508,11 +544,7 @@ export function DestinationDetail({
           <Button variant="outline" onClick={() => onOpen("edit")}>
             Edit {wallet ? "Wallet" : "Beneficiary"}
           </Button>
-          {wallet ? (
-            <Button onClick={() => onOpen("move")} {...gate}>
-              Move
-            </Button>
-          ) : null}
+          {wallet ? <Button onClick={() => onOpen("move")}>Move</Button> : null}
         </>
       }
     >

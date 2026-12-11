@@ -21,6 +21,7 @@ export type DataTableProps<T extends { id: string }> = {
   loadingMore?: boolean;
   status?: "default" | "loading" | "empty" | "error";
   emptyState?: ReactNode;
+  footer?: ReactNode;
   error?: { message: string; onRetry: () => void };
 };
 
@@ -34,6 +35,7 @@ export function DataTable<T extends { id: string }>({
   loadingMore,
   status = "default",
   emptyState,
+  footer,
   error,
 }: DataTableProps<T>) {
   const toggle = (ids: string[], checked: boolean) =>
@@ -72,7 +74,7 @@ export function DataTable<T extends { id: string }>({
     return emptyState ?? <EmptyState title="Nothing here yet" />;
 
   return (
-    <div className="min-w-0">
+    <div className={footer ? "flex h-full min-w-0 flex-col" : "min-w-0"}>
       <table
         aria-label={label}
         role="table"
@@ -134,10 +136,14 @@ export function DataTable<T extends { id: string }>({
           ))}
         </tbody>
       </table>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="hidden py-2 text-xs text-field-hint lg:block">
-          {rows.data.length} {rows.data.length === 1 ? "entry" : "entries"} shown
-        </p>
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 ${footer ? "mt-auto pt-2" : "mt-2"}`}
+      >
+        {footer ?? (
+          <p className="hidden py-2 text-xs text-field-hint lg:block">
+            {rows.data.length} {rows.data.length === 1 ? "entry" : "entries"} shown
+          </p>
+        )}
         {rows.nextCursor !== null && onLoadMore ? (
           <Button size="sm" variant="outline" onClick={onLoadMore} disabled={loadingMore}>
             {loadingMore ? "Loading…" : "Load more"}

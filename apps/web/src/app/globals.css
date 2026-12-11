@@ -532,43 +532,72 @@
 
 
 @media (min-width: 48rem) {
-  .paysplit-desktop-wallet-progress {
-    appearance: none;
-    overflow: hidden;
-    border-radius: 999px;
-    background: var(--color-gray-100);
+  .paysplit-wallet-goal {
+    position: relative;
+    height: 26px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--color-charcoal) 5%, transparent);
   }
 
-  .paysplit-desktop-wallet-progress::-webkit-progress-bar {
-    background: var(--color-gray-100);
+  .paysplit-wallet-goal > span {
+    display: block;
+    width: var(--wallet-progress);
+    height: 100%;
+    border-radius: inherit;
+    background: repeating-linear-gradient(132deg, #161717 0 5px, #2a2b2b 5px 8px);
   }
 
-  .paysplit-desktop-wallet-progress::-webkit-progress-value {
-    border-radius: 999px;
-    background: repeating-linear-gradient(132deg, var(--color-charcoal) 0 4px, var(--color-gray-800) 4px 6px);
-  }
-
-  .paysplit-desktop-wallet-progress::-moz-progress-bar {
-    border-radius: 999px;
-    background: repeating-linear-gradient(132deg, var(--color-charcoal) 0 4px, var(--color-gray-800) 4px 6px);
+  .paysplit-wallet-goal::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: clamp(20px, var(--wallet-progress), calc(100% - 20px));
+    width: 41px;
+    height: 41px;
+    transform: translate(-50%, -50%);
+    border: 1px solid var(--color-charcoal);
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 10% 55%, #444, #888 34%, #ededed 74%);
   }
 
   .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading {
-    display: flex;
-    min-height: 5.625rem;
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr);
+    grid-template-rows: auto auto;
     align-items: center;
-    gap: .75rem;
-    padding-right: 4rem;
+    column-gap: 0.625rem;
+    padding: 0.75rem 3rem 0.75rem 1rem;
     border-bottom: 1px solid var(--color-border);
   }
 
-  .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading > div {
-    margin-bottom: 0;
+  .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading > button {
+    top: 0.5rem;
+    right: 0.5rem;
   }
 
-  .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading + div {
-    padding-top: 1rem;
+  .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading > div {
+    grid-row: span 2;
+    margin: 0;
   }
+
+  .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading > h2 {
+    padding: 0;
+    font-size: 0.875rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+
+  .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading > p {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1.25;
+  }
+
+  .paysplit-dashboard-profile-sheet > .paysplit-dialog-heading + div,
+  .paysplit-dashboard-profile-sheet > .paysplit-dialog-actions {
+    padding: 0.75rem 1rem;
+  }
+
 }
 
 
@@ -609,6 +638,46 @@
   .paysplit-receipt-sheet {
     inset-block-start: 0;
     inset-inline-end: 0;
+    border-radius: 0;
+  }
+
+  .paysplit-receipt-sheet > .paysplit-dialog-heading {
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .paysplit-receipt-sheet > .paysplit-dialog-heading + div {
+    padding: 1.25rem;
+    background: #f3f6fa;
+  }
+
+  .paysplit-receipt-sheet > .paysplit-dialog-actions {
+    padding: 1.25rem;
+  }
+
+  .paysplit-signout-sheet > .paysplit-dialog-heading {
+    padding: 1.2rem 1.25rem;
+  }
+
+  .paysplit-signout-sheet > .paysplit-dialog-heading > button,
+  .paysplit-signout-sheet > .paysplit-dialog-heading + div {
+    display: none;
+  }
+
+  .paysplit-signout-sheet > .paysplit-dialog-actions {
+    padding: 1rem 1.25rem;
+  }
+
+  .paysplit-onboarding-sheet {
+    background: var(--color-gray-50);
+    border-radius: 24px;
+  }
+
+  .paysplit-onboarding-sheet > .paysplit-dialog-heading {
+    padding: 1rem 3.5rem 0.75rem 1.5rem;
+  }
+
+  .paysplit-onboarding-sheet > .paysplit-dialog-heading + div {
+    padding: 0 0.5rem 0.5rem;
   }
 }
 

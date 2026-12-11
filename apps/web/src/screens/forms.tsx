@@ -200,7 +200,7 @@ export function RuleForm({
   if (mode === "Monthly target")
     fields.push({ name: "monthlyTarget", label: "Monthly target (₦)", format: "money" });
   const toggle =
-    "min-h-11 rounded-sm border border-border px-3 py-2 text-sm aria-pressed:border-primary-600 aria-pressed:bg-primary-50 focus-visible:outline-2 focus-visible:outline-primary-600";
+    "min-h-11 rounded-sm border border-border px-3 py-2 text-sm aria-pressed:border-charcoal aria-pressed:bg-gray-50 focus-visible:outline-2 focus-visible:outline-primary-600";
   const destinationChoices = (
     <fieldset className="grid gap-2">
       <legend className="mb-2 text-sm font-medium">Destination Type</legend>
@@ -217,7 +217,16 @@ export function RuleForm({
             }
           }}
         >
-          Move to Wallet
+          <span className="flex items-center justify-between gap-2 text-left">
+            <span>
+              <span className="block font-medium">Move to Wallet</span>
+              <span className="hidden text-xs text-field-hint md:block">Internal budget or savings</span>
+            </span>
+            <span
+              aria-hidden="true"
+              className={`hidden size-4 shrink-0 rounded-full border md:block ${destinationType === "wallet" ? "border-charcoal bg-charcoal ring-2 ring-surface ring-inset" : "border-border"}`}
+            />
+          </span>
         </button>
         <button
           type="button"
@@ -231,15 +240,24 @@ export function RuleForm({
             }
           }}
         >
-          Send to Beneficiary
+          <span className="flex items-center justify-between gap-2 text-left">
+            <span>
+              <span className="block font-medium">Send to Beneficiary</span>
+              <span className="hidden text-xs text-field-hint md:block">External bank payout</span>
+            </span>
+            <span
+              aria-hidden="true"
+              className={`hidden size-4 shrink-0 rounded-full border md:block ${destinationType === "beneficiary" ? "border-charcoal bg-charcoal ring-2 ring-surface ring-inset" : "border-border"}`}
+            />
+          </span>
         </button>
       </div>
     </fieldset>
   );
   const allocationChoices = (
     <fieldset className="grid gap-2">
-      <legend className="mb-2 text-sm font-medium">Allocation Method</legend>
-      <div className="grid grid-cols-2 gap-2">
+      <legend className="mb-2 text-sm font-medium">Allocation Method &amp; Value</legend>
+      <div className="grid grid-cols-2 gap-1 rounded-lg bg-gray-50 p-1 md:inline-grid md:w-fit">
         <button
           type="button"
           className={toggle}

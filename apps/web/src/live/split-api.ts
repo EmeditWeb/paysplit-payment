@@ -72,6 +72,9 @@ export const splitApi = {
     save<BeneficiaryView>(token, "/v1/beneficiaries", draft, id),
   rule: (token: Token, draft: RuleDraft) =>
     call<SplitRuleView>(token, "/v1/split-rules", json("POST", draft)),
+  editRule: (token: Token, id: string, patch: Pick<RuleDraft, "name" | "allocation" | "priority">) =>
+    call<SplitRuleView>(token, `/v1/split-rules/${id}`, json("PATCH", patch)),
+  deleteRule: (token: Token, id: string) => call<void>(token, `/v1/split-rules/${id}`, { method: "DELETE" }),
   ruleStatus: (token: Token, id: string, status: "active" | "paused") =>
     call<SplitRuleView>(token, `/v1/split-rules/${id}`, json("PATCH", { status })),
   cardNumber: (token: Token) => call<{ number: string }>(token, "/v1/card/number"),

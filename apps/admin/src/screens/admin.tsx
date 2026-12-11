@@ -13,7 +13,6 @@ import {
   Button,
   Checkbox,
   type CursorPage,
-  DataTable,
   EmptyState,
   formatMoney,
   formatPercent,
@@ -30,6 +29,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { createContext, type FormEvent, type ReactNode, useContext, useState } from "react";
+import { AdminTable } from "./admin-table";
 import { type Activity, type Kyc, verificationOf } from "./types";
 
 export type Status = "default" | "loading" | "empty" | "error" | "success";
@@ -45,8 +45,6 @@ const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 const links = [
   { href: "/", label: "Overview" },
   { href: "/users", label: "Manage Users" },
-  { href: "/salaries", label: "Salaries" },
-  { href: "/audit", label: "Audit Log" },
   { href: "/settings", label: "Settings" },
 ];
 
@@ -70,7 +68,7 @@ function Frame({
 }) {
   const staff = useContext(StaffContext);
   return (
-    <div className="min-h-dvh bg-canvas text-charcoal">
+    <div className="min-h-dvh bg-[#f8fafb] text-charcoal">
       <header className="border-b border-border bg-surface">
         <div className="mx-auto grid max-w-[1600px] grid-cols-[1fr_auto] items-center px-4 md:grid-cols-[1fr_auto_1fr] xl:px-9">
           <Link
@@ -82,31 +80,40 @@ function Frame({
           </Link>
           <nav
             aria-label="Admin navigation"
-            className="col-span-2 row-start-2 grid grid-cols-5 md:col-span-1 md:col-start-2 md:row-start-1 md:flex"
+            className="col-span-2 row-start-2 grid grid-cols-3 md:col-span-1 md:col-start-2 md:row-start-1 md:flex"
           >
             {links.map(({ href, label }) => (
               <Link
                 key={href}
                 href={href}
-                aria-current={href === active ? "page" : undefined}
-                className={`flex min-h-12 items-center justify-center border-b-2 px-1 text-center text-xs md:h-[63px] md:px-3 md:text-sm ${focus} ${href === active ? "border-primary-500 font-semibold" : "border-transparent hover:bg-gray-50"}`}
+                aria-current={
+                  href === (active === "/salaries" || active === "/audit" ? "/" : active) ? "page" : undefined
+                }
+                className={`flex min-h-12 items-center justify-center border-b-2 px-1 text-center text-xs md:h-[63px] md:px-3 md:text-sm ${focus} ${href === (active === "/salaries" || active === "/audit" ? "/" : active) ? "border-primary-500 font-semibold" : "border-transparent hover:bg-gray-50"}`}
               >
                 {label}
               </Link>
             ))}
           </nav>
-          <Link
-            href="/settings"
-            className={`col-start-2 row-start-1 flex min-h-11 items-center gap-2 justify-self-end rounded-sm border border-border px-3 text-sm md:col-start-3 ${focus}`}
-          >
-            <Avatar src={staff.avatarUrl} name={staff.name} size={23} />
-            {staff.name.split(" ")[0]}
-          </Link>
+          <div className="col-start-2 row-start-1 flex min-w-0 items-center justify-self-end gap-2 md:col-start-3">
+            <IconLink href="/users#employee-search" label="Search employees" icon="search" />
+            <IconLink href="/audit" label="Admin activity log" icon="bell" />
+            <Link
+              href="/settings"
+              className={`flex min-h-11 min-w-0 items-center gap-2 rounded-xl border border-border px-2 text-sm sm:px-3 ${focus}`}
+            >
+              <Avatar src={staff.avatarUrl} name={staff.name} size={23} />
+              <span className="hidden max-w-20 truncate sm:inline">{staff.name.split(" ")[0]}</span>
+              <span className="sr-only sm:hidden">Staff settings</span>
+            </Link>
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-[1600px] px-4 pb-12 xl:px-9">
-        <div key={title} className="paysplit-page-enter grid min-h-[100px] content-center gap-2 py-5">
-          <h1 className="text-2xl font-semibold">{title}</h1>
+        <div key={title} className="paysplit-page-enter mb-3 grid gap-2 py-5">
+          <h1 className={active === "/" ? "text-2xl font-medium sm:text-4xl" : "text-2xl font-medium"}>
+            {title}
+          </h1>
           <p className="text-sm text-field-hint">
             {active === "/" ? (
               subtitle
@@ -136,10 +143,10 @@ function Frame({
 
 function Panel({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
   return (
-    <ScrollReveal className="min-w-0 rounded-[20px] border border-border bg-surface p-4 sm:p-5">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{title}</h2>
-        {actions}
+    <ScrollReveal className="min-w-0 rounded-[24px] border border-border bg-gray-50 p-2">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3">
+        <h2 className="py-2 text-lg font-medium">{title}</h2>
+        {actions ? <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
       {children}
     </ScrollReveal>
@@ -216,33 +223,85 @@ function Tabs<T extends string>({
     </fieldset>
   );
 }
-function Stats({ summary, includePaid }: { summary: AdminSummary; includePaid?: boolean }) {
-  const totals = [
-    { label: "Total Users", value: summary.total, detail: "Enrolled Employees" },
-    {
-      label: "Verified Users",
-      value: summary.verified,
-      detail: summary.total
-        ? `${formatPercent(Math.round((summary.verified * 10_000) / summary.total))} verification rate`
-        : "KYC complete",
-    },
-    {
-      label: "Waiting for Review",
-      value: summary.inReview,
-      detail: summary.inReview ? "Open the review list" : "No one needs a decision",
-      href: "/users?status=review",
-    },
-  ];
+const iconPaths = {
+  search: "M21 21l-5-5m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z",
+  bell: "M18 8a6 6 0 0 0-12 0c0 6-3 7-3 9h18c0-2-3-3-3-9m-9 12a3 3 0 0 0 6 0",
+  next: "m9 5 7 7-7 7",
+  eye: "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
+  payment: "M12 15V3m-4 4 4-4 4 4m4 5a8 8 0 1 1-16 0",
+};
+
+function Icon({ name }: { name: keyof typeof iconPaths }) {
   return (
-    <div className={`grid gap-4 sm:grid-cols-2 ${includePaid ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
-      {totals.map((item) => (
-        <StaffMetric key={item.label} {...item} />
-      ))}
+    <svg
+      aria-hidden="true"
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={iconPaths[name]} />
+    </svg>
+  );
+}
+
+function IconLink({ href, label, icon }: { href: string; label: string; icon: keyof typeof iconPaths }) {
+  return (
+    <Link
+      href={href}
+      aria-label={label}
+      title={label}
+      className={`inline-grid size-11 shrink-0 place-items-center rounded-xl border border-border hover:bg-gray-50 ${focus}`}
+    >
+      <Icon name={icon} />
+    </Link>
+  );
+}
+
+const groupPanel = "grid min-w-0 gap-4 rounded-[28px] border border-border bg-surface p-2 sm:p-4";
+const compactMoney = (money: Money) => formatMoney(money).replace(/\.00$/, "");
+const ordinalRule = new Intl.PluralRules("en", { type: "ordinal" });
+const suffixes: Partial<Record<Intl.LDMLPluralRule, string>> = { one: "st", two: "nd", few: "rd" };
+const ordinal = (day: number) => `${day}${suffixes[ordinalRule.select(day)] ?? "th"}`;
+
+function Stats({ summary, includePaid }: { summary: AdminSummary; includePaid?: boolean }) {
+  return (
+    <div
+      className={`grid gap-3 sm:grid-cols-2 lg:gap-4 ${includePaid ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}
+    >
+      <StaffMetric
+        label="Total Users"
+        value={summary.total}
+        detail="Enrolled Employees"
+        href="/users"
+        cta={includePaid}
+      />
+      <StaffMetric
+        label="Verified Users"
+        value={summary.verified}
+        detail={
+          summary.total
+            ? `${formatPercent(Math.round((summary.verified * 10_000) / summary.total))} verification rate`
+            : "KYC complete"
+        }
+        href="/users?status=verified"
+      />
+      <StaffMetric
+        label="Pending Verification"
+        value={summary.inReview}
+        detail="Pending compliance ID review"
+        href="/users?status=review"
+      />
       {includePaid ? (
         <StaffMetric
           label="Total Salary Paid"
-          value={formatMoney(summary.salaryReceived)}
+          value={compactMoney(summary.salaryReceived)}
           detail="Confirmed into salary accounts"
+          href="/salaries"
         />
       ) : null}
     </div>
@@ -254,32 +313,62 @@ function StaffMetric({
   value,
   detail,
   href,
+  onPress,
+  cta,
 }: {
   label: string;
   value: ReactNode;
   detail?: string | undefined;
   href?: string;
+  onPress?: () => void;
+  cta?: boolean | undefined;
 }) {
+  const arrowClass = `grid size-11 shrink-0 place-items-center rounded-lg text-field-hint hover:bg-surface ${focus}`;
   return (
-    <article className="flex min-h-[168px] min-w-0 flex-col rounded-[20px] bg-linear-to-b from-primary-50 to-canvas p-5">
-      <h2 className="text-sm font-medium">{label}</h2>
-      <div className="mt-auto min-w-0 pt-4">
-        <p className="text-[clamp(1.25rem,2vw,2rem)] leading-tight font-semibold tabular-nums [overflow-wrap:anywhere]">
-          {value}
-        </p>
-        {detail ? (
-          <p className="mt-1 text-xs text-field-hint">
-            {href ? (
-              <Link href={href} className={`text-primary-700 hover:underline ${focus}`}>
-                {detail}
-              </Link>
-            ) : (
-              detail
-            )}
-          </p>
+    <article className="grid min-w-0 content-start gap-2 rounded-[20px] bg-linear-to-b from-primary-50 to-canvas px-4 pt-2 pb-4 sm:min-h-[150px] lg:px-5">
+      <div className="flex min-h-11 items-center justify-between gap-1">
+        <h2 className="min-w-0 text-sm font-medium lg:text-base">{label}</h2>
+        {href ? (
+          <Link href={href} aria-label={`View ${label.toLowerCase()}`} className={arrowClass}>
+            <Icon name="next" />
+          </Link>
+        ) : onPress ? (
+          <button
+            type="button"
+            aria-label={`View ${label.toLowerCase()}`}
+            className={arrowClass}
+            onClick={onPress}
+          >
+            <Icon name="next" />
+          </button>
+        ) : null}
+      </div>
+      <p className="text-[clamp(1.25rem,2.18vw,2rem)] leading-tight font-semibold tabular-nums [overflow-wrap:anywhere]">
+        {value}
+      </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-xs text-field-hint lg:text-sm">
+        {detail ? <p>{detail}</p> : null}
+        {cta && href ? (
+          <Link className={`text-primary-700 underline underline-offset-2 ${focus}`} href={href}>
+            Browse/view all
+          </Link>
         ) : null}
       </div>
     </article>
+  );
+}
+
+function EmployeeName({ name, email, username }: { name: string; email?: string; username?: string | null }) {
+  return (
+    <div className="min-w-0 leading-[1.2]">
+      <p className="font-medium">{name}</p>
+      {username ? <p className="mt-0.5 text-xs text-field-hint">@{username}</p> : null}
+      {email ? (
+        <p className="mt-0.5 text-xs text-field-hint" title={email}>
+          {email}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -297,14 +386,7 @@ const firstColumns = [
     key: "employee",
     label: "Employee",
     primary: true,
-    render: ({ name, email, id }) => (
-      <div>
-        <Link className={`inline-flex min-h-11 items-center text-primary-700 ${focus}`} href={`/users/${id}`}>
-          {name}
-        </Link>
-        <p className="text-xs font-normal text-gray-700">{email}</p>
-      </div>
-    ),
+    render: ({ name, email, username }) => <EmployeeName name={name} email={email} username={username} />,
   },
   {
     key: "verification",
@@ -323,11 +405,23 @@ const activityColumns: TableColumn<Activity>[] = [
     label: "Status",
     render: ({ status }) => (
       <StatusBadge tone={status === "failed" ? "danger" : status === "successful" ? "success" : "pending"}>
-        <span className="capitalize">{status}</span>
+        <span className="capitalize">{status === "successful" ? "Success" : status}</span>
       </StatusBadge>
     ),
   },
-  { key: "money", label: "Amount", render: ({ money }) => formatMoney(money) },
+  {
+    key: "money",
+    label: "Amount",
+    render: ({ money, type }) => (
+      <span
+        className={
+          type === "wallet" ? "text-primary-700" : money.amountMinor < 0 ? "text-danger" : "text-success"
+        }
+      >
+        {compactMoney(money)}
+      </span>
+    ),
+  },
 ];
 const splitLabels = {
   pending: ["Payouts on the way", "pending"],
@@ -403,7 +497,7 @@ export function AdminSalaries(props: Paged<AdminSalary>) {
   return (
     <Frame active="/salaries" title="Salaries">
       <Panel title="All Salary Payments">
-        <DataTable
+        <AdminTable
           label="All salary payments"
           columns={salaryColumns}
           {...props}
@@ -417,7 +511,7 @@ export function AdminAuditLog(props: Paged<AuditEntry>) {
   return (
     <Frame active="/audit" title="Audit Log">
       <Panel title="What staff did">
-        <DataTable
+        <AdminTable
           label="Audit log"
           columns={auditColumns}
           {...props}
@@ -445,7 +539,7 @@ function OverviewSearch({
         value={value}
         onChange={(event) => onChange(event.currentTarget.value)}
         placeholder="Search"
-        className={`h-11 max-w-36 rounded-lg border border-border bg-surface px-3 text-sm ${focus}`}
+        className={`h-10 w-full max-w-36 rounded-lg border border-border bg-surface px-3 text-sm ${focus}`}
       />
     </label>
   );
@@ -468,43 +562,68 @@ export function AdminOverview({
 }) {
   const [userSearch, setUserSearch] = useState("");
   const [salarySearch, setSalarySearch] = useState("");
+  const [payment, setPayment] = useState<AdminSalary | null>(null);
+  const employees = new Map(users.data.map((member) => [member.id, member]));
   const visibleUsers = {
     ...users,
-    data: users.data.filter(({ name, email }) =>
-      `${name} ${email}`.toLowerCase().includes(userSearch.trim().toLowerCase()),
+    data: users.data.filter(({ name, email, username }) =>
+      `${name} ${email} ${username ?? ""}`.toLowerCase().includes(userSearch.trim().toLowerCase()),
     ),
   };
   const visibleSalaries = {
     ...salaries,
     data: salaries.data.filter(({ reference, member }) =>
-      `${reference} ${member.name}`.toLowerCase().includes(salarySearch.trim().toLowerCase()),
+      `${reference} ${member.name} ${employees.get(member.id)?.email ?? ""}`
+        .toLowerCase()
+        .includes(salarySearch.trim().toLowerCase()),
     ),
   };
   return (
     <Frame active="/" title={`${greeting}, ${name}!`} subtitle={date(createdAt)}>
       <div className="grid gap-5">
         <Stats summary={summary} includePaid />
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className={`${groupPanel} lg:grid-cols-2`}>
           <Panel
             title="Recent Users"
             actions={
               <OverviewSearch label="Search recent users" value={userSearch} onChange={setUserSearch} />
             }
           >
-            <DataTable
+            <AdminTable
               label="Recent users"
-              columns={firstColumns}
+              columns={[
+                firstColumns[0],
+                { ...firstColumns[2], label: "Joined" },
+                { ...firstColumns[1], label: "Verification" },
+                {
+                  key: "status",
+                  label: "Status",
+                  render: ({ salaryAccount }) => (
+                    <StatusBadge tone={salaryAccount ? "success" : "neutral"}>
+                      {salaryAccount ? "Account ready" : "Pending"}
+                    </StatusBadge>
+                  ),
+                },
+                {
+                  key: "action",
+                  label: "Action",
+                  render: ({ id, name }) => (
+                    <IconLink icon="eye" href={`/users/${id}`} label={`View ${name}`} />
+                  ),
+                },
+              ]}
+              selectable
               rows={visibleUsers}
               emptyState={<EmptyState title="No recent users found" />}
+              footer={
+                <Link
+                  href="/users"
+                  className={`inline-flex min-h-11 items-center gap-1 text-sm text-primary-700 ${focus}`}
+                >
+                  View Full List <Icon name="next" />
+                </Link>
+              }
             />
-            <div className="flex justify-end">
-              <Link
-                href="/users"
-                className={`inline-flex min-h-11 items-center text-sm text-primary-700 ${focus}`}
-              >
-                View Full List
-              </Link>
-            </div>
           </Panel>
           <Panel
             title="Recent Salary Payment"
@@ -516,25 +635,88 @@ export function AdminOverview({
               />
             }
           >
-            <DataTable
+            <AdminTable
               label="Recent salary payments"
-              columns={salaryColumns.filter(({ key }) => key !== "allocated")}
+              columns={[
+                {
+                  key: "employee",
+                  primary: true,
+                  label: "Employee",
+                  render: ({ member }) => {
+                    const employee = employees.get(member.id);
+                    return (
+                      <div className="flex items-center gap-2">
+                        <span className="hidden shrink-0 rounded bg-primary-50 p-1 text-primary-700 xl:block">
+                          <Icon name="payment" />
+                        </span>
+                        <EmployeeName
+                          name={member.name}
+                          {...(employee ? { email: employee.email, username: employee.username } : {})}
+                        />
+                      </div>
+                    );
+                  },
+                },
+                { key: "reference", label: "Pay ID", render: ({ reference }) => reference },
+                {
+                  key: "status",
+                  label: "Status",
+                  render: () => <StatusBadge tone="success">Completed</StatusBadge>,
+                },
+                {
+                  key: "amount",
+                  label: "Amount",
+                  render: ({ money }) => (
+                    <span className="font-medium text-primary-700">{compactMoney(money)}</span>
+                  ),
+                },
+                {
+                  key: "action",
+                  label: "Action",
+                  render: (salary) => (
+                    <button
+                      type="button"
+                      className={`grid size-11 place-items-center rounded-lg hover:bg-gray-50 ${focus}`}
+                      aria-label={`View payment ${salary.reference}`}
+                      onClick={() => setPayment(salary)}
+                    >
+                      <Icon name="payment" />
+                    </button>
+                  ),
+                },
+              ]}
               rows={visibleSalaries}
               emptyState={
                 <EmptyState title={salarySearch ? "No matching payments" : "No salary payments yet"} />
               }
+              footer={
+                <Link
+                  href="/salaries"
+                  className={`inline-flex min-h-11 items-center gap-1 text-sm text-primary-700 ${focus}`}
+                >
+                  View Full Ledger <Icon name="next" />
+                </Link>
+              }
             />
-            <div className="flex justify-end">
-              <Link
-                href="/salaries"
-                className={`inline-flex min-h-11 items-center text-sm text-primary-700 ${focus}`}
-              >
-                View Full List
-              </Link>
-            </div>
           </Panel>
         </div>
       </div>
+      <Modal open={payment !== null} onClose={() => setPayment(null)} title="Salary payment">
+        {payment ? (
+          <Details
+            items={[
+              { label: "Employee", value: payment.member.name },
+              { label: "Pay ID", value: payment.reference },
+              { label: "Amount", value: compactMoney(payment.money) },
+              { label: "Received", value: date(payment.receivedAt) },
+              {
+                label: "Split",
+                value: payment.split ? splitLabels[payment.split.status][0] : "No rules ran",
+              },
+            ]}
+          />
+        ) : null}
+      </Modal>
     </Frame>
   );
 }
@@ -598,57 +780,69 @@ export function AdminUsers({
       label: "Total Amount Paid",
       render: ({ salaryReceived }) => formatMoney(salaryReceived),
     },
-    { key: "payday", label: "Pay Date", render: ({ payday }) => payday ?? "Not set" },
+    { key: "payday", label: "Pay Date", render: ({ payday }) => (payday ? ordinal(payday) : "Not set") },
     {
       key: "salary",
       label: "Salary Amount",
       render: ({ expectedSalary }) => (expectedSalary ? formatMoney(expectedSalary) : "Not set"),
     },
-    ...(onPay
-      ? [
-          {
-            key: "action",
-            label: "Action",
-            render: (member: AdminMember) => (
-              <Button size="sm" disabled={!canBePaid(member)} onClick={() => onPay(member)}>
-                Pay salary
-              </Button>
-            ),
-          },
-        ]
-      : []),
+    {
+      key: "action",
+      label: "Action",
+      render: (member) => (
+        <div className="flex flex-wrap items-center justify-end gap-x-1">
+          {onPay && canBePaid(member) ? (
+            <Button size="sm" className="px-2 text-xs" onClick={() => onPay(member)}>
+              Pay salary
+            </Button>
+          ) : member.salaryReceived.amountMinor > 0 ? (
+            <span
+              className="text-xs font-medium text-success"
+              title="Has previously received a confirmed salary"
+            >
+              Paid
+            </span>
+          ) : null}
+          <IconLink icon="eye" href={`/users/${member.id}`} label={`View ${member.name}`} />
+        </div>
+      ),
+    },
   ];
   return (
     <Frame active="/users" title="Users">
       <div className="grid gap-5">
         <Stats summary={summary} />
-        <Panel
-          title="All Employees"
-          actions={
-            <>
-              <label className="flex items-center">
-                <span className="sr-only">Search users</span>
-                <input
-                  className={`h-11 max-w-full rounded-sm border border-border px-3 text-sm ${focus}`}
-                  type="search"
-                  placeholder="Name, email or account ID"
-                  value={query}
-                  onChange={(event) => onQuery(event.currentTarget.value)}
-                />
-              </label>
-              <Tabs items={userFilters} value={filter} onChange={onFilter} label="Verification status" />
-            </>
-          }
-        >
-          <DataTable
-            label="All employees"
-            columns={columns}
-            rows={users}
-            onLoadMore={onLoadMore}
-            loadingMore={loadingMore}
-            emptyState={<EmptyState title="No matching employees" />}
-          />
-        </Panel>
+        <div className={groupPanel}>
+          <Panel
+            title="All Employees"
+            actions={
+              <>
+                <label className="flex items-center">
+                  <span className="sr-only">Search users</span>
+                  <input
+                    className={`h-11 max-w-full rounded-sm border border-border px-3 text-sm ${focus}`}
+                    type="search"
+                    id="employee-search"
+                    placeholder="Name, email or account ID"
+                    value={query}
+                    onChange={(event) => onQuery(event.currentTarget.value)}
+                  />
+                </label>
+                <Tabs items={userFilters} value={filter} onChange={onFilter} label="Verification status" />
+              </>
+            }
+          >
+            <AdminTable
+              label="All employees"
+              columns={columns}
+              rows={users}
+              selectable
+              onLoadMore={onLoadMore}
+              loadingMore={loadingMore}
+              emptyState={<EmptyState title="No matching employees" />}
+            />
+          </Panel>
+        </div>
       </div>
       {children}
     </Frame>
@@ -700,6 +894,48 @@ export function AdminUserDetail({
   /** Above the tabs: the review panel when this member is waiting for a decision. */
   children?: ReactNode;
 }) {
+  const [search, setSearch] = useState("");
+  const [activityFilter, setActivityFilter] = useState<"all" | "wallet" | "beneficiary">("all");
+  const [direction, setDirection] = useState<"all" | "in" | "out">("all");
+  const [ruleFilter, setRuleFilter] = useState<"all" | "active" | "paused">("all");
+  const [inspection, setInspection] = useState<{
+    title: string;
+    items: { label: string; value: ReactNode }[];
+  } | null>(null);
+  const canFind = (...values: string[]) =>
+    values.join(" ").toLowerCase().includes(search.trim().toLowerCase());
+  const ledger = [
+    ...activityColumns,
+    {
+      key: "action",
+      label: "Action",
+      render: (item: Activity) => (
+        <button
+          type="button"
+          className={`grid size-11 place-items-center rounded-lg hover:bg-gray-50 ${focus}`}
+          aria-label={`View transaction ${item.reference}`}
+          onClick={() =>
+            setInspection({
+              title: item.title,
+              items: [
+                { label: "Reference", value: item.reference },
+                { label: "Amount", value: compactMoney(item.money) },
+                { label: "Date", value: date(item.createdAt) },
+                { label: "Status", value: item.status },
+                ...(item.reason ? [{ label: "Reason", value: item.reason }] : []),
+              ],
+            })
+          }
+        >
+          <Icon name="next" />
+        </button>
+      ),
+    },
+  ];
+  const switchTab = (next: DetailTab) => {
+    setSearch("");
+    onTab(next);
+  };
   const ruleColumns: TableColumn<UserRule>[] = [
     { key: "name", label: "Rule Name", render: ({ name }) => name },
     {
@@ -721,7 +957,36 @@ export function AdminUserDetail({
     { key: "name", label: "Recipient / Entity", render: ({ name }) => name },
     { key: "bank", label: "Bank Name", render: ({ bankName }) => bankName },
     { key: "account", label: "Account Number", render: ({ lastFour }) => `•••••${lastFour}` },
-    { key: "category", label: "Category", render: ({ category }) => category },
+    {
+      key: "category",
+      label: "Category",
+      render: ({ category }) => (
+        <span className="rounded-md border border-border bg-gray-50 px-2 py-1">{category}</span>
+      ),
+    },
+    {
+      key: "action",
+      label: "Action",
+      render: (item) => (
+        <button
+          type="button"
+          className={`grid size-11 place-items-center rounded-lg hover:bg-gray-50 ${focus}`}
+          aria-label={`View ${item.name}`}
+          onClick={() =>
+            setInspection({
+              title: item.name,
+              items: [
+                { label: "Bank", value: item.bankName },
+                { label: "Account", value: `•••••${item.lastFour}` },
+                { label: "Category", value: item.category },
+              ],
+            })
+          }
+        >
+          <Icon name="eye" />
+        </button>
+      ),
+    },
   ];
   return (
     <Frame active="/users" title="Users" subtitle={user.name}>
@@ -744,43 +1009,111 @@ export function AdminUserDetail({
           {actions ? <div className="md:ml-auto">{actions}</div> : null}
         </section>
         {children}
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <StaffMetric
             label="Active Wallet"
             value={wallets.length}
+            onPress={() => switchTab("wallets")}
             detail={
               wallets.length
                 ? `Cumulative balance: ${formatMoney({ amountMinor: wallets.reduce((total, wallet) => total + wallet.balance.amountMinor, 0), currency: "NGN" })}`
                 : undefined
             }
           />
-          <StaffMetric label="Saved Beneficiaries" value={beneficiaries.length} />
+          <StaffMetric
+            label="Saved Beneficiaries"
+            value={beneficiaries.length}
+            onPress={() => switchTab("beneficiaries")}
+            detail={
+              beneficiaries.length
+                ? `Across ${new Set(beneficiaries.map(({ category }) => category)).size} categories`
+                : undefined
+            }
+          />
           <StaffMetric
             label="Active Split Rule"
+            onPress={() => switchTab("rules")}
             value={rules.filter((rule) => rule.status === "active").length}
           />
           <StaffMetric
             label="Expected Salary Date"
-            value={user.payday ? `Day ${user.payday} of the month` : "Not set"}
+            value={user.payday ? `${ordinal(user.payday)} of month` : "Not set"}
+            onPress={() => switchTab("details")}
           />
         </div>
-        <Tabs items={userTabs} value={tab} onChange={onTab} label="Employee details" />
-        <div key={tab} className="paysplit-swap grid min-w-0 gap-5">
+        <Tabs items={userTabs} value={tab} onChange={switchTab} label="Employee details" />
+        <div key={tab} className={`paysplit-swap ${groupPanel}`}>
           {tab === "activity" ? (
-            <Panel title="Financial Activity">
-              <DataTable label="Financial activity" columns={activityColumns} rows={all(transactions)} />
+            <Panel
+              title="Financial Activity"
+              actions={
+                <>
+                  <OverviewSearch label="Search financial activity" value={search} onChange={setSearch} />
+                  <Tabs
+                    items={[
+                      { key: "all", label: "All" },
+                      { key: "wallet", label: "Wallet" },
+                      { key: "beneficiary", label: "Beneficiary" },
+                    ]}
+                    value={activityFilter}
+                    onChange={setActivityFilter}
+                    label="Activity type"
+                  />
+                </>
+              }
+            >
+              <AdminTable
+                selectable
+                label="Financial activity"
+                columns={ledger}
+                rows={all(
+                  transactions.filter(
+                    (item) =>
+                      (activityFilter === "all" || item.type === activityFilter) &&
+                      canFind(item.title, item.reference, item.category),
+                  ),
+                )}
+              />
             </Panel>
           ) : null}
           {tab === "rules" ? (
-            <Panel title="All Split Rules">
-              <DataTable label="All split rules" columns={ruleColumns} rows={all(rules)} />
+            <Panel
+              title="All Split Rules"
+              actions={
+                <>
+                  <OverviewSearch label="Search split rules" value={search} onChange={setSearch} />
+                  <Tabs
+                    items={[
+                      { key: "all", label: "All" },
+                      { key: "active", label: "Active" },
+                      { key: "paused", label: "Paused" },
+                    ]}
+                    value={ruleFilter}
+                    onChange={setRuleFilter}
+                    label="Rule status"
+                  />
+                </>
+              }
+            >
+              <AdminTable
+                selectable
+                label="All split rules"
+                columns={ruleColumns}
+                rows={all(
+                  rules.filter(
+                    (item) =>
+                      (ruleFilter === "all" || item.status === ruleFilter) &&
+                      canFind(item.name, item.destination.name),
+                  ),
+                )}
+              />
             </Panel>
           ) : null}
           {tab === "wallets" ? (
             <>
               <div className="grid gap-4 sm:grid-cols-3">
                 {wallets.map((wallet) => {
-                  const progress = wallet.target
+                  const progress = wallet.target?.amountMinor
                     ? Math.round((wallet.balance.amountMinor * 10_000) / wallet.target.amountMinor)
                     : null;
                   const category = wallet.category.trim().toLowerCase();
@@ -817,66 +1150,159 @@ export function AdminUserDetail({
                         <p className="text-right text-xs">No target set</p>
                       ) : (
                         <>
+                          <div className="flex flex-wrap justify-between gap-1 text-xs">
+                            <p className="text-field-hint">
+                              Target: {wallet.target ? compactMoney(wallet.target) : "Not set"}
+                            </p>
+                            <p className="font-semibold">{formatPercent(progress)}</p>
+                          </div>
                           <progress
-                            className="w-full accent-primary-600"
+                            className="sr-only"
                             max={10000}
-                            value={Math.min(10000, progress)}
+                            value={Math.max(0, Math.min(10000, progress))}
                             aria-label={`${wallet.name} target progress`}
                           />
-                          <p className="mt-1 text-right text-xs">{formatPercent(progress)}</p>
+                          <div aria-hidden="true" className="relative mt-2 h-6 rounded-lg bg-gray-150">
+                            <div
+                              className="h-full rounded-lg bg-[repeating-linear-gradient(135deg,#171717_0_5px,#343434_5px_8px)]"
+                              style={{ width: `${Math.max(0, Math.min(100, progress / 100))}%` }}
+                            />
+                            <span
+                              className="absolute top-1/2 size-7 -translate-x-1/2 -translate-y-1/2 rounded-full border border-charcoal bg-linear-to-r from-gray-700 to-surface"
+                              style={{
+                                left: `clamp(0.875rem, ${Math.max(0, Math.min(100, progress / 100))}%, calc(100% - 0.875rem))`,
+                              }}
+                            />
+                          </div>
                         </>
                       )}
+                      <p className="mt-5 border-t border-dashed border-border pt-3 text-center text-xs text-field-hint">
+                        Created: {date(wallet.createdAt)}
+                      </p>
                     </article>
                   );
                 })}
               </div>
-              <Panel title="All Wallet Activity">
-                <DataTable
+              <Panel
+                title="All Wallet Activity"
+                actions={
+                  <>
+                    <OverviewSearch label="Search wallet activity" value={search} onChange={setSearch} />
+                    <Tabs
+                      items={[
+                        { key: "all", label: "All" },
+                        { key: "in", label: "Money in" },
+                        { key: "out", label: "Money out" },
+                      ]}
+                      value={direction}
+                      onChange={setDirection}
+                      label="Money direction"
+                    />
+                  </>
+                }
+              >
+                <AdminTable
                   label="Wallet activity"
-                  columns={activityColumns}
-                  rows={all(transactions.filter(({ type }) => type === "wallet"))}
+                  selectable
+                  columns={ledger}
+                  rows={all(
+                    transactions.filter(
+                      (item) =>
+                        item.type === "wallet" &&
+                        (direction === "all" ||
+                          (direction === "in" ? item.money.amountMinor > 0 : item.money.amountMinor < 0)) &&
+                        canFind(item.title, item.reference, item.category),
+                    ),
+                  )}
                 />
               </Panel>
             </>
           ) : null}
           {tab === "beneficiaries" ? (
-            <Panel title="All Beneficiaries">
-              <DataTable label="All beneficiaries" columns={recipientColumns} rows={all(beneficiaries)} />
+            <Panel
+              title="All Beneficiaries"
+              actions={<OverviewSearch label="Search beneficiaries" value={search} onChange={setSearch} />}
+            >
+              <AdminTable
+                selectable
+                label="All beneficiaries"
+                columns={recipientColumns}
+                rows={all(beneficiaries.filter((item) => canFind(item.name, item.bankName, item.category)))}
+              />
             </Panel>
           ) : null}
           {tab === "details" ? (
             <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)]">
               <Panel title="Account Details">
-                <Details
-                  items={[
-                    {
-                      label: "Account Number",
-                      value: user.salaryAccount ? `••••••${user.salaryAccount.lastFour}` : "Pending",
-                    },
-                    { label: "Account Name", value: user.name },
-                    { label: "Bank Name", value: user.salaryAccount?.bankName ?? "Pending" },
-                    {
-                      label: "Salary Amount",
-                      value: user.expectedSalary ? formatMoney(user.expectedSalary) : "Not set",
-                    },
-                  ]}
-                />
+                <div className="grid gap-4 rounded-[20px] border border-border bg-surface p-4">
+                  <div>
+                    <p className="text-xs text-field-hint">Account Number</p>
+                    <p className="mt-1 text-2xl font-medium tabular-nums">
+                      {user.salaryAccount ? `••••••${user.salaryAccount.lastFour}` : "Pending"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-field-hint">Account Name</p>
+                    <p className="text-sm">{user.name}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-field-hint">Bank Name</p>
+                    <p className="text-sm">{user.salaryAccount?.bankName ?? "Pending"}</p>
+                  </div>
+                </div>
+                <h3 className="px-3 py-4 text-base font-medium">Other Details</h3>
+                <div className="rounded-[20px] border border-border bg-surface px-4">
+                  <Details
+                    items={[
+                      {
+                        label: "Salary Amount",
+                        value: user.expectedSalary ? compactMoney(user.expectedSalary) : "Not set",
+                      },
+                      { label: "Phone Number", value: maskedPhone ?? "Not given" },
+                      {
+                        label: "Government ID",
+                        value: kyc ? `${kyc.method.toUpperCase()} ${kyc.maskedIdNumber}` : "Not started",
+                      },
+                    ]}
+                  />
+                </div>
               </Panel>
               <Panel title="KYC Verification Checklist">
-                <Details
-                  items={[
-                    {
-                      label: "Overall verification",
-                      value: <Verification status={user.kycStatus} />,
-                    },
-                    ...kycFacts(kyc, maskedPhone),
-                  ]}
-                />
+                <div className="grid gap-3 rounded-[20px] border border-border bg-surface p-4">
+                  {kyc ? (
+                    <>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-medium">Biometric Selfie</h3>
+                        <StatusBadge tone={user.kycStatus === "approved" ? "success" : "neutral"}>
+                          {user.kycStatus === "approved"
+                            ? "Approved"
+                            : kyc.faceAttempts
+                              ? "Checked"
+                              : "Not checked"}
+                        </StatusBadge>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-sm font-medium">{kyc.method.toUpperCase()}</h3>
+                        <Verification status={user.kycStatus} />
+                      </div>
+                    </>
+                  ) : (
+                    <Verification status={user.kycStatus} />
+                  )}
+                  <Details items={kycFacts(kyc, maskedPhone).slice(1)} />
+                </div>
               </Panel>
             </div>
           ) : null}
         </div>
       </div>
+      <Modal
+        open={inspection !== null}
+        onClose={() => setInspection(null)}
+        title={inspection?.title ?? "Details"}
+      >
+        {inspection ? <Details items={inspection.items} /> : null}
+      </Modal>
     </Frame>
   );
 }
@@ -898,35 +1324,53 @@ export function AdminSettings({
   email,
   createdAt,
   phoneNumber,
+  onSignOut,
   onSubmit,
   errors,
   submitting,
   ...state
-}: State & AccountForm & { name: string; email: string; createdAt: string; phoneNumber: string }) {
+}: State &
+  AccountForm & {
+    name: string;
+    email: string;
+    createdAt: string;
+    phoneNumber: string;
+    onSignOut?: () => void;
+  }) {
   const staff = useContext(StaffContext);
   const error = (key: string) => (errors?.[key] ? { error: errors[key] } : {});
   return (
     <Frame active="/settings" title="Settings">
       <Content {...state}>
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-          <Panel title="Profile">
-            <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-gray-50 p-4">
-              <Avatar src={staff.avatarUrl} name={name} size={64} />
+        <div className={`${groupPanel} lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)]`}>
+          <section className="grid content-start gap-4 self-start rounded-[20px] bg-linear-to-b from-primary-50 to-surface p-5">
+            <div className="flex flex-wrap items-center gap-4">
+              <Avatar src={staff.avatarUrl} name={name} size={72} />
               <div className="min-w-0">
-                <p className="text-xl font-semibold [overflow-wrap:anywhere]">{name}</p>
-                <StatusBadge tone="info">{staff.roleLabel}</StatusBadge>
+                <h2 className="text-2xl font-medium [overflow-wrap:anywhere]">{name}</h2>
+                <p className="mt-1 text-sm text-field-hint">{staff.roleLabel}</p>
               </div>
             </div>
-            <Details
-              items={[
-                { label: "Account ID", value: email },
-                { label: "Created", value: date(createdAt) },
-              ]}
-            />
-          </Panel>
-          <div className="grid gap-4">
+            <div className="border-t border-primary-100">
+              <Details
+                items={[
+                  { label: "Account ID", value: email },
+                  { label: "Created", value: date(createdAt) },
+                ]}
+              />
+            </div>
+            {onSignOut ? (
+              <Button variant="outline" className="w-full border border-primary-500" onClick={onSignOut}>
+                Sign Out
+              </Button>
+            ) : null}
+          </section>
+          <div className="grid min-w-0 gap-1">
             <Panel title="Personal details">
-              <form className="grid gap-4 sm:grid-cols-2" onSubmit={handleForm(onSubmit)}>
+              <form
+                className="grid gap-4 rounded-[20px] border border-border bg-surface p-4 sm:grid-cols-2"
+                onSubmit={handleForm(onSubmit)}
+              >
                 <Input
                   label="First name"
                   name="firstName"
@@ -946,7 +1390,7 @@ export function AdminSettings({
                   name="email"
                   type="email"
                   defaultValue={email}
-                  required
+                  readOnly
                   {...error("email")}
                 />
                 <Input
@@ -954,6 +1398,7 @@ export function AdminSettings({
                   name="phoneNumber"
                   type="tel"
                   defaultValue={phoneNumber}
+                  readOnly
                   {...error("phoneNumber")}
                 />
                 <Button type="submit" disabled={submitting}>
@@ -962,8 +1407,12 @@ export function AdminSettings({
               </form>
             </Panel>
             <Panel title="Security">
-              <form className="grid gap-4" onSubmit={handleForm(onSubmit)}>
+              <form
+                className="grid gap-4 rounded-[20px] border border-border bg-surface p-4 sm:grid-cols-2"
+                onSubmit={handleForm(onSubmit)}
+              >
                 <Input
+                  className="sm:col-span-2"
                   label="Current Password"
                   name="currentPassword"
                   type="password"
@@ -987,8 +1436,14 @@ export function AdminSettings({
                   required
                   {...error("confirmPassword")}
                 />
-                <Button type="submit" disabled={submitting}>
-                  Update password
+                <Button
+                  type="submit"
+                  variant="outline"
+                  size="sm"
+                  className="w-fit border border-primary-500"
+                  disabled={submitting}
+                >
+                  Change password
                 </Button>
               </form>
             </Panel>
@@ -1030,12 +1485,12 @@ export function AdminLogin({
     />
   );
   return (
-    <div className="flex min-h-dvh bg-canvas p-3 sm:p-5">
-      <div className="flex flex-1 flex-col justify-between rounded-[20px] bg-white">
+    <div className="min-h-dvh bg-surface">
+      <div className="flex min-h-dvh flex-col justify-between">
         <header className="flex h-[72px] items-center border-b border-border px-5 sm:px-8">
           <Brand />
         </header>
-        <main className="paysplit-page-enter mx-auto w-full max-w-[442px] px-5 py-10 sm:px-6">
+        <main className="paysplit-page-enter mx-auto w-full max-w-[540px] px-5 py-10 sm:px-6">
           <header className="mb-6 text-center">
             <h1 className="text-2xl font-medium">{recovery ? "Forgot password?" : "Welcome back!"}</h1>
             <p className="mt-1 text-sm text-gray-700">
@@ -1112,7 +1567,15 @@ export function AdminLogin({
           </form>
         </main>
         <footer className="flex min-h-[72px] flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3 text-sm sm:px-8">
-          <p>Paysplit 2026</p>
+          <div className="flex flex-wrap items-center gap-x-3">
+            <span>Paysplit 2026</span>
+            <a className="text-field-hint underline" href="https://paysplits.vercel.app/terms">
+              Terms of Use
+            </a>
+            <a className="text-field-hint underline" href="https://paysplits.vercel.app/privacy">
+              Privacy Policy
+            </a>
+          </div>
           <p className="flex items-center gap-2 text-gray-700">
             <Image src="/login/global.svg" alt="" width={14} height={14} unoptimized /> English · United
             States

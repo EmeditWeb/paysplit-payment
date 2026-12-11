@@ -3,12 +3,12 @@
 import {
   Avatar,
   Button,
-  Checkbox,
   type CursorPage,
   formatMoney,
   Input,
   Modal,
   StatusBadge,
+  WalletSymbol,
 } from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
@@ -24,7 +24,6 @@ import {
 } from "./mobile-profile-panels";
 import { MobileSettingsMenu, ProfileMenuIcon } from "./mobile-settings-menu";
 import { useProfileIdentity } from "./profile-identity";
-import { ProfilePhotoButton } from "./profile-photo-button";
 import { securityOutline } from "./security-ui";
 import {
   Details,
@@ -144,6 +143,8 @@ export function SettingsScreen({
   const [securitySection, setSecuritySection] = useState<SecuritySection | null>(null);
   const [actionError, setActionError] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
+  const [copyMessage, setCopyMessage] = useState("");
+  const [noticeGroup, setNoticeGroup] = useState<"push" | "sms" | "email">("push");
   const photoInput = useRef<HTMLInputElement>(null);
   const [mobileView, setMobileView] = useState<"details" | "username" | null>(
     tab === "profile" ? null : "details",
@@ -173,6 +174,27 @@ export function SettingsScreen({
     },
   ];
   const form = { onSubmit, submitting, ...(errors ? { errors } : {}) };
+  const copyValue = async (value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopyMessage(`${label} copied`);
+    } catch {
+      setCopyMessage(`Could not copy ${label.toLowerCase()}`);
+    }
+  };
+  const copyButton = (value: string, label: string) => (
+    <button
+      type="button"
+      aria-label={`Copy ${label.toLowerCase()}`}
+      title={`Copy ${label.toLowerCase()}`}
+      onClick={() => void copyValue(value, label)}
+      className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-primary-600"
+    >
+      <ProfileMenuIcon name="copy" />
+    </button>
+  );
+  const deskPanel = "md:rounded-[24px] md:border-0 md:bg-gray-50 md:p-2 md:[&>div:first-child]:px-4";
+  const deskBox = "min-w-0 rounded-[20px] border border-border bg-surface p-4";
   const selectMobile = (next: SettingsTab) => {
     onTabChange(next);
     setMobileView("details");
@@ -266,103 +288,133 @@ export function SettingsScreen({
             />
           ) : null}
           <div
-            className={`${mobileView ? "grid" : "hidden md:grid"} gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]`}
+            className={`${mobileView ? "grid" : "hidden md:grid"} gap-4 md:rounded-[30px] md:border md:border-border md:bg-surface md:p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)]`}
           >
-            <aside className="hidden content-start gap-4 md:grid">
-              <Panel title="Profile">
+            <aside className="hidden min-w-0 content-start gap-4 md:grid">
+              <section className="grid gap-4 rounded-[20px] bg-linear-to-b from-primary-50 to-surface p-5">
                 <div className="flex flex-wrap items-center gap-4">
                   <Avatar src={member.avatarUrl} name={`${firstName} ${lastName}`} size={72} />
-                  <div>
-                    <p className="text-xl font-semibold">
+                  <div className="min-w-0">
+                    <h2 className="text-[clamp(1.25rem,2.3vw,1.75rem)] font-medium [overflow-wrap:anywhere]">
                       {firstName} {lastName}
+                    </h2>
+                    <p className="mt-1 text-sm text-field-hint">
+                      {tier}
+                      {identity.username ? ` · @${identity.username}` : ""}
                     </p>
-                    {identity.username ? (
-                      <p className="text-sm text-field-hint">@{identity.username}</p>
-                    ) : null}
-                    <StatusBadge tone="info">{tier}</StatusBadge>
-                    <div>
-                      <ProfilePhotoButton
-                        uploading={photoUploading}
-                        hasPhoto={Boolean(member.avatarUrl)}
-                        onClick={() => photoInput.current?.click()}
-                      />
+                  </div>
+                </div>
+                <dl className="grid gap-2 border-t border-primary-100 pt-3 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-field-hint">Account ID</dt>
+                    <dd className="flex min-w-0 items-center gap-1 font-medium">
+                      <span className="[overflow-wrap:anywhere]">{identity.accountId ?? "Unavailable"}</span>
+                      {identity.accountId ? copyButton(identity.accountId, "Account ID") : null}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-field-hint">Member since</dt>
+                    <dd>
+                      {new Intl.DateTimeFormat("en-NG", {
+                        month: "long",
+                        year: "numeric",
+                        timeZone: "Africa/Lagos",
+                      }).format(new Date(profile.createdAt))}
+                    </dd>
+                  </div>
+                </dl>
+                <Button
+                  variant="outline"
+                  className="w-full border border-primary-500"
+                  disabled={photoUploading}
+                  onClick={() => photoInput.current?.click()}
+                >
+                  {photoUploading ? "Uploading photo…" : "Change profile photo"}
+                </Button>
+                <span role="status" className="sr-only">
+                  {copyMessage}
+                </span>
+              </section>
+              <div className="grid gap-3 rounded-[24px] border border-border bg-gray-50 p-2">
+                <Panel title="Account Details" className={deskPanel}>
+                  <div className={`grid gap-3 ${deskBox}`}>
+                    <div className="min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm text-field-hint">Account Number</p>
+                        {salaryAccount.status === "active" && salaryAccount.accountNumber
+                          ? copyButton(salaryAccount.accountNumber, "Account number")
+                          : null}
+                      </div>
+                      <p className="mt-1 text-[clamp(1.4rem,3vw,2.5rem)] font-medium tabular-nums [overflow-wrap:anywhere]">
+                        {salaryAccount.status === "active" && salaryAccount.accountNumber
+                          ? salaryAccount.accountNumber
+                          : "Pending"}
+                      </p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs text-field-hint">Account Name</p>
+                      <p className="mt-1 text-sm [overflow-wrap:anywhere]">
+                        {salaryAccount.name || "Unavailable"}
+                      </p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs text-field-hint">Bank Name</p>
+                      <p className="mt-1 text-sm [overflow-wrap:anywhere]">
+                        {salaryAccount.bankName || "Unavailable"}
+                      </p>
                     </div>
                   </div>
-                </div>
-                <Details
-                  items={[
-                    { label: "Account ID", value: identity.accountId ?? "Unavailable" },
-                    { label: "Member since", value: formatDate(profile.createdAt) },
-                  ]}
-                />
-                <Button variant="outline" onClick={() => onAccountChange(true)}>
-                  Account Details
-                </Button>
-              </Panel>
-              <Panel title="Account Details">
-                <div className="grid gap-3 rounded-xl bg-gray-50 p-4">
-                  <div className="min-w-0">
-                    <p className="text-xs text-field-hint">Account Number</p>
-                    <p className="mt-1 text-2xl font-semibold tabular-nums [overflow-wrap:anywhere]">
-                      {salaryAccount.status === "active" && salaryAccount.accountNumber
-                        ? salaryAccount.accountNumber
-                        : "Pending"}
-                    </p>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs text-field-hint">Account Name</p>
-                    <p className="mt-1 text-sm [overflow-wrap:anywhere]">
-                      {salaryAccount.name || "Unavailable"}
-                    </p>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs text-field-hint">Bank Name</p>
-                    <p className="mt-1 text-sm [overflow-wrap:anywhere]">
-                      {salaryAccount.bankName || "Unavailable"}
-                    </p>
-                  </div>
-                </div>
-              </Panel>
-              {wallets.data.length ? (
-                <Panel title="Wallets">
-                  <ul className="grid gap-2">
-                    {wallets.data.map((wallet) => (
-                      <li key={wallet.id}>
-                        <Link
-                          href={`/destinations/wallets/${wallet.id}`}
-                          className={`flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-1.5 hover:brightness-95 ${wallet.tone === "purple" ? "bg-violet-600/10" : wallet.tone === "green" ? "bg-success-bg" : "bg-primary-50"}`}
-                        >
-                          <span className="min-w-0">
-                            <span className="block text-sm font-medium [overflow-wrap:anywhere]">
-                              {wallet.name}
-                            </span>
-                            <span className="block text-xs text-field-hint">{wallet.category}</span>
-                          </span>
-                          <span className="text-sm font-semibold tabular-nums">
-                            {formatMoney(wallet.balance)}
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
                 </Panel>
-              ) : null}
-              <Panel title="Here to help">
-                <p className="text-sm text-gray-700">
-                  Find help with verification, salary splits, and transactions.
-                </p>
-                <Link
-                  href="/contact"
-                  className="inline-flex min-h-11 items-center text-sm font-medium text-primary-700"
-                >
-                  Contact support →
-                </Link>
-              </Panel>
+                {wallets.data.length ? (
+                  <Panel title="Wallets" className={deskPanel}>
+                    <ul className="grid gap-2">
+                      {wallets.data.map((wallet) => (
+                        <li key={wallet.id}>
+                          <Link
+                            href={`/destinations/wallets/${wallet.id}`}
+                            className={`flex min-h-14 flex-wrap items-center gap-2 rounded-[18px] bg-linear-to-b to-surface px-3 py-2 hover:brightness-95 ${wallet.tone === "purple" ? "from-violet-600/15" : wallet.tone === "green" ? "from-success-bg" : wallet.category.toLowerCase() === "emergency" ? "from-danger-bg" : "from-primary-50"}`}
+                          >
+                            <span
+                              className={`grid size-9 shrink-0 place-items-center rounded-lg text-white ${wallet.tone === "purple" ? "bg-violet-600" : wallet.tone === "green" ? "bg-success" : wallet.category.toLowerCase() === "emergency" ? "bg-danger" : "bg-primary-600"}`}
+                            >
+                              <WalletSymbol category={wallet.category} />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-sm font-medium [overflow-wrap:anywhere]">
+                                {wallet.name}
+                              </span>
+                              <span className="block text-xs text-field-hint">{wallet.category}</span>
+                            </span>
+                            <span className="text-sm font-semibold tabular-nums">
+                              {formatMoney(wallet.balance).replace(/\.00$/, "")}
+                            </span>
+                            <span aria-hidden="true" className="size-2 rotate-45 border-t border-r" />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </Panel>
+                ) : null}
+                <Panel title="Here to help" className={deskPanel}>
+                  <div className={deskBox}>
+                    <p className="text-sm text-gray-700">
+                      Find help with verification, salary splits, and transactions.
+                    </p>
+                    <Link
+                      href="/contact"
+                      className="inline-flex min-h-11 items-center text-sm font-medium text-primary-700"
+                    >
+                      Contact support →
+                    </Link>
+                  </div>
+                </Panel>
+              </div>
             </aside>
             <div className="grid content-start gap-4">
-              <div className="hidden content-start gap-4 md:grid">
+              <div className="hidden min-w-0 content-start gap-1 rounded-[24px] border border-border bg-gray-50 p-2 md:grid">
                 <Panel
                   title="Personal details"
+                  className={deskPanel}
                   actions={
                     tab === "profile" ? null : (
                       <Button size="sm" variant="outline" onClick={() => onTabChange("profile")}>
@@ -371,42 +423,47 @@ export function SettingsScreen({
                     )
                   }
                 >
-                  {tab === "profile" ? (
-                    <ScreenForm
-                      {...form}
-                      twoColumns
-                      fields={profileFields}
-                      label="Save changes"
-                      renderField={(field) =>
-                        field.name === "username" ? (
-                          <UsernameField error={errors?.username} />
-                        ) : field.name === "email" || field.name === "phoneNumber" ? (
-                          // Saving this form doesn't change these, so they are shown and not editable.
-                          <Input
-                            label={field.label}
-                            value={field.initial ?? ""}
-                            placeholder="Not set"
-                            readOnly
-                          />
-                        ) : null
-                      }
-                    />
-                  ) : (
-                    <Details
-                      items={[
-                        ...profileFields
+                  <div className={deskBox}>
+                    {tab === "profile" ? (
+                      <ScreenForm
+                        {...form}
+                        twoColumns
+                        fields={profileFields}
+                        label="Save changes"
+                        renderField={(field) =>
+                          field.name === "username" ? (
+                            <UsernameField error={errors?.username} />
+                          ) : field.name === "email" || field.name === "phoneNumber" ? (
+                            // Saving this form doesn't change these, so they are shown and not editable.
+                            <Input
+                              label={field.label}
+                              value={field.initial ?? ""}
+                              placeholder="Not set"
+                              readOnly
+                            />
+                          ) : null
+                        }
+                      />
+                    ) : (
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {profileFields
                           .filter(({ name }) => name !== "username")
-                          .map(({ label, initial }) => ({
-                            label,
-                            value: initial || "Unavailable",
-                          })),
-                        { label: "Username", value: identity.username || "Not set" },
-                      ]}
-                    />
-                  )}
+                          .map(({ name, label, initial }) => (
+                            <Input
+                              key={name}
+                              label={label}
+                              value={initial ?? ""}
+                              placeholder="Not set"
+                              readOnly
+                            />
+                          ))}
+                      </div>
+                    )}
+                  </div>
                 </Panel>
                 <Panel
                   title="Salary Income Source"
+                  className={deskPanel}
                   actions={
                     tab === "salary" ? null : (
                       <Button size="sm" variant="outline" onClick={() => onTabChange("salary")}>
@@ -415,39 +472,105 @@ export function SettingsScreen({
                     )
                   }
                 >
-                  {tab === "salary" ? (
-                    <ScreenForm {...form} twoColumns fields={salaryFields} label="Save salary details" />
-                  ) : (
-                    <Details
-                      items={[
-                        { label: "Employer", value: employerName || "Not set" },
-                        {
-                          label: "Monthly Salary Amount",
-                          value: monthlySalary.amountMinor ? formatMoney(monthlySalary) : "Not set",
-                        },
-                        { label: "Expected Payday", value: payday ?? "Not set" },
-                      ]}
-                    />
-                  )}
+                  <div className={deskBox}>
+                    {tab === "salary" ? (
+                      <ScreenForm {...form} twoColumns fields={salaryFields} label="Save salary details" />
+                    ) : (
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <Input
+                          className="sm:col-span-2"
+                          label="Employer"
+                          value={employerName}
+                          placeholder="Not set"
+                          readOnly
+                        />
+                        <Input
+                          label="Monthly Salary Amount"
+                          startAdornment="NGN"
+                          value={monthlySalary.amountMinor ? formatMoney(monthlySalary) : ""}
+                          placeholder="Not set"
+                          readOnly
+                          className="[&_input]:pl-16"
+                        />
+                        <Input
+                          label="Expected Payday Day of Month"
+                          value={payday ? `${payday}` : ""}
+                          placeholder="Not set"
+                          readOnly
+                        />
+                      </div>
+                    )}
+                  </div>
                 </Panel>
-                <Panel title="Notifications">
-                  <div className="grid gap-2">
-                    {[
-                      { key: "salary", label: "Salary and split updates" },
-                      { key: "security", label: "Security alerts" },
-                      { key: "email", label: "Email notifications" },
-                    ].map(({ key, label }) => (
-                      <Checkbox
-                        key={key}
-                        label={label}
-                        checked={preferences[key] ?? false}
-                        onChange={(event) => onPreferenceChange(key, event.currentTarget.checked)}
-                      />
-                    ))}
+                <Panel title="Notifications" className={deskPanel}>
+                  <div className={deskBox}>
+                    <fieldset
+                      className="flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-gray-50 p-1"
+                      aria-label="Notification channels"
+                    >
+                      {(
+                        [
+                          { key: "push", label: "Push Notifications" },
+                          { key: "sms", label: "SMS Alerts" },
+                          { key: "email", label: "Email Notifications" },
+                        ] as const
+                      ).map(({ key, label }) => (
+                        <Button
+                          key={key}
+                          size="sm"
+                          variant="outline"
+                          aria-pressed={noticeGroup === key}
+                          className={
+                            noticeGroup === key ? "bg-primary-50 text-primary-700" : "text-field-hint"
+                          }
+                          onClick={() => setNoticeGroup(key)}
+                        >
+                          {label}
+                        </Button>
+                      ))}
+                    </fieldset>
+                    <div className="mt-2 grid">
+                      {[
+                        {
+                          key: noticeGroup,
+                          label: {
+                            push: "Push notifications",
+                            sms: "SMS alerts",
+                            email: "Email notifications",
+                          }[noticeGroup],
+                        },
+                        ...(noticeGroup === "push"
+                          ? [
+                              { key: "salary", label: "Salary and split updates" },
+                              { key: "security", label: "Security alerts" },
+                            ]
+                          : []),
+                      ].map(({ key, label }) => (
+                        <label
+                          key={key}
+                          className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm"
+                        >
+                          {label}
+                          <input
+                            type="checkbox"
+                            role="switch"
+                            aria-checked={preferences[key] ?? false}
+                            className="peer sr-only"
+                            checked={preferences[key] ?? false}
+                            onChange={(event) => onPreferenceChange(key, event.currentTarget.checked)}
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="grid h-6 w-10 shrink-0 items-center rounded-full bg-gray-150 px-0.5 after:size-5 after:rounded-full after:bg-surface after:content-[''] peer-checked:bg-primary-500 peer-checked:after:translate-x-4 peer-focus-visible:outline-2 peer-focus-visible:outline-primary-600"
+                          />
+                        </label>
+                      ))}
+                    </div>
                   </div>
                 </Panel>
                 <Panel
                   title="Security"
+                  className={deskPanel}
                   actions={
                     tab === "security" ? null : (
                       <Button size="sm" variant="outline" onClick={() => onTabChange("security")}>
@@ -456,28 +579,31 @@ export function SettingsScreen({
                     )
                   }
                 >
-                  {tab === "security" ? (
-                    <ScreenForm {...form} fields={security} label="Update password" />
-                  ) : (
-                    <p className="text-sm text-field-hint">Password</p>
-                  )}
-                  <div className="grid gap-2 border-t border-border pt-3 sm:flex sm:flex-wrap">
-                    {(Object.keys(securitySections) as SecuritySection[]).map((section) => (
-                      <Button
-                        key={section}
-                        variant="outline"
-                        size="sm"
-                        className={securityOutline}
-                        onClick={() => setSecuritySection(section)}
-                      >
-                        <ProfileMenuIcon name={securitySections[section].icon} />
-                        {securitySections[section].label}
-                      </Button>
-                    ))}
+                  <div className={deskBox}>
+                    {tab === "security" ? (
+                      <ScreenForm {...form} fields={security} label="Update password" />
+                    ) : (
+                      <p className="text-sm text-field-hint">Password</p>
+                    )}
+                    <div className="grid gap-2 border-t border-border pt-3 sm:flex sm:flex-wrap">
+                      {(Object.keys(securitySections) as SecuritySection[]).map((section) => (
+                        <Button
+                          key={section}
+                          variant="outline"
+                          size="sm"
+                          className={securityOutline}
+                          onClick={() => setSecuritySection(section)}
+                        >
+                          <ProfileMenuIcon name={securitySections[section].icon} />
+                          {securitySections[section].label}
+                        </Button>
+                      ))}
+                    </div>
                   </div>
                 </Panel>
                 <Panel
                   title="Device Management"
+                  className={deskPanel}
                   actions={
                     tab !== "devices" ? (
                       <Button size="sm" variant="outline" onClick={() => onTabChange("devices")}>

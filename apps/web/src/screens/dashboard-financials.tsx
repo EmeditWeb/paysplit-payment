@@ -51,8 +51,8 @@ export function SalaryPartition({
     (total > 0 ? Math.round((remaining.amountMinor / total) * 10_000) : null);
 
   return (
-    <section aria-label="Salary Partition" className={panel}>
-      <div className="-mt-2 flex items-center justify-between gap-2">
+    <section aria-label="Salary Partition" className={`${panel} md:bg-gray-50 md:p-2`}>
+      <div className="-mt-2 flex items-center justify-between gap-2 md:mt-0 md:px-3">
         <h2 className="text-base font-medium">Salary Partition</h2>
         <Link
           href="/split-rules"
@@ -62,7 +62,7 @@ export function SalaryPartition({
           <span aria-hidden="true" className="mr-1 size-2 rotate-45 border-t border-r" />
         </Link>
       </div>
-      <div className="rounded-[20px] border border-border px-4 py-4 sm:px-5 sm:py-5 md:border-0 md:px-0">
+      <div className="rounded-[20px] border border-border bg-surface px-4 py-4 sm:px-5 sm:py-5">
         <div className="relative mx-auto grid size-[min(12.5rem,100%)] aspect-square place-items-center md:my-6 md:size-[min(14rem,100%)]">
           <svg viewBox="0 0 200 200" className="absolute inset-0 size-full" aria-hidden="true">
             <circle
@@ -297,7 +297,7 @@ function CashPlot({
                   return (
                     <span
                       key={key}
-                      className={`absolute w-[58%] max-w-[26px] ${outflow ? "top-1/2 border-b-2" : "bottom-1/2 border-t-2"} ${index === selected ? (outflow ? "rounded-b-xl" : "rounded-t-xl") : ""}`}
+                      className={`absolute w-[58%] max-w-[26px] lg:max-w-none ${outflow ? "top-[calc(50%+2px)] border-b-2" : "bottom-[calc(50%+2px)] border-t-2"} ${index === selected ? (outflow ? "rounded-b-xl" : "rounded-t-xl") : ""}`}
                       style={{
                         height: `${(Math.abs(amount) / (step * 3)) * 42}%`,
                         borderColor: color,
@@ -358,6 +358,11 @@ function CashPlot({
                 <span className="min-w-0 flex flex-wrap items-baseline gap-x-1 font-medium tabular-nums [overflow-wrap:anywhere]">
                   {value}
                   <span className={!change ? "text-field-hint" : change < 0 ? "text-danger" : "text-success"}>
+                    {change ? (
+                      <span aria-hidden="true" className="mr-0.5">
+                        {change > 0 ? "↑" : "↓"}
+                      </span>
+                    ) : null}
                     {changeLabel}
                   </span>
                 </span>

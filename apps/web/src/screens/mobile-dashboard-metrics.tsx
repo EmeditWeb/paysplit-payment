@@ -1,4 +1,5 @@
-import { formatPercent } from "@paysplit/ui";
+import { formatPercent, StatusBadge } from "@paysplit/ui";
+import Link from "next/link";
 import { type ReactNode, useState } from "react";
 import { dashboardMoney } from "./dashboard-financials";
 import { MobilePager } from "./mobile-app-frame";
@@ -72,24 +73,35 @@ function DesktopMetric({
   value,
   children,
   headerAction,
+  href,
 }: {
   title: string;
   value: string;
   children: ReactNode;
   headerAction?: ReactNode;
+  href?: string;
 }) {
   return (
     <article
-      className={`flex min-h-[168px] min-w-0 flex-col justify-between rounded-[18px] px-4 py-5 xl:px-5 ${headerAction ? "bg-surface" : "bg-linear-to-b from-primary-50 via-primary-50/45 to-canvas"}`}
+      className={`flex min-h-[168px] min-w-0 flex-col justify-between rounded-[18px] px-4 py-5 xl:px-5 ${headerAction ? "bg-transparent px-0 xl:px-0" : "bg-linear-to-b from-primary-50 via-primary-50/45 to-canvas"}`}
     >
-      <div className="flex items-center gap-1">
+      <div className="flex min-h-11 items-center gap-1">
         <h2 className={`text-sm font-medium ${headerAction ? "text-primary-700" : "text-field-label"}`}>
           {title}
         </h2>
         {headerAction ? <span className="-my-3">{headerAction}</span> : null}
+        {href ? (
+          <Link
+            href={href}
+            aria-label={`View ${title.toLowerCase()}`}
+            className={`ml-auto grid size-11 shrink-0 place-items-center rounded-lg text-field-hint hover:bg-surface ${focus}`}
+          >
+            <span aria-hidden="true" className="size-2 rotate-45 border-t-2 border-r-2" />
+          </Link>
+        ) : null}
       </div>
       <p
-        className={`mt-4 min-w-0 leading-tight font-semibold tabular-nums text-charcoal [overflow-wrap:anywhere] ${headerAction ? "text-4xl" : "text-[clamp(1.125rem,2vw,1.75rem)]"}`}
+        className={`mt-4 min-w-0 leading-tight font-semibold tabular-nums text-charcoal [overflow-wrap:anywhere] ${headerAction ? "text-[clamp(1.8rem,3.5vw,3rem)]" : "text-[clamp(1.12rem,2.05vw,2rem)]"}`}
       >
         {value}
       </p>
@@ -178,21 +190,30 @@ export function DashboardMetrics({ data, onProfile }: { data: DashboardData; onP
             View Account Details
           </button>
         </DesktopMetric>
-        <DesktopMetric title="Split Allocation" value={dashboardMoney(data.allocated)}>
+        <DesktopMetric title="Split Allocation" value={dashboardMoney(data.allocated)} href="/split-rules">
           <span>{data.parts.length ? "Allocation Rate" : "No set rule"}</span>
           {data.parts.length ? (
-            <span className="text-success">{formatPercent(allocationRate)} of Salary</span>
+            <span className="text-success">
+              <span aria-hidden="true">↑ </span>
+              {formatPercent(allocationRate)} of Salary
+            </span>
           ) : null}
         </DesktopMetric>
-        <DesktopMetric title="Total in Wallets" value={dashboardMoney(data.walletBalance)}>
+        <DesktopMetric
+          title="Total in Wallets"
+          value={dashboardMoney(data.walletBalance)}
+          href="/destinations"
+        >
           <span>Active wallets</span>
-          <span>{data.wallets.data.length || "No wallet created"}</span>
-        </DesktopMetric>
-        <DesktopMetric title="Expected Next Split Run" value={nextRun}>
-          <span>Fund status</span>
-          <span className={data.nextSplitAt ? "text-success" : "text-field-hint"}>
-            {data.nextSplitAt ? "Scheduled" : "Awaiting salary"}
+          <span>
+            {data.wallets.data.filter(({ target }) => target.amountMinor > 0).length} target wallets
           </span>
+        </DesktopMetric>
+        <DesktopMetric title="Expected Next Split Run" value={nextRun} href="/split-rules">
+          <span>Fund status</span>
+          <StatusBadge tone={data.nextSplitAt ? "info" : "neutral"}>
+            {data.nextSplitAt ? "Scheduled" : "Unavailable"}
+          </StatusBadge>
         </DesktopMetric>
       </div>
     </div>
