@@ -107,6 +107,9 @@ Our own two-factor authentication. It uses standard authenticator codes (RFC 623
 
 5. TOOLS, AND WHY EACH ONE
 
+This is the short version. For the detailed review of each tool, with the alternatives we considered and the trade-offs, see docs/TOOL-CHOICES.md in the repository:
+https://github.com/EmeditWeb/paysplit-payment/blob/main/docs/TOOL-CHOICES.md
+
 LANGUAGE AND FRAMEWORKS
 
 TypeScript everywhere. One language lets the apps, the API and the business rules share types and schemas. We considered Go for the API, but the work is short database and provider calls, and a second language would lose the shared schemas.
