@@ -26,6 +26,7 @@ import { uploadPhoto } from "./photo";
 import { moneyApi, savePreferences, saveUsername, splitApi } from "./split-api";
 import { toTransaction } from "./split-data";
 import { useStatement } from "./statement";
+import { useTwoFactor } from "./two-factor";
 
 const zero = { amountMinor: 0, currency: "NGN" } as const;
 
@@ -56,7 +57,9 @@ export function LiveDashboard({
     <>
       <DashboardScreen
         data={data}
-        accountAction={testSalary ? <TestSalary /> : null}
+        {...(testSalary
+          ? { accountAction: (close) => <TestSalary received={data.received} onSent={close} /> }
+          : {})}
         onReadNotification={(id) => saveRead((token) => moneyApi.readNotification(token, id))}
         onReadAllNotifications={(upTo) => saveRead((token) => moneyApi.readNotifications(token, upTo))}
         onExport={exportStatement}
@@ -304,7 +307,7 @@ export function LiveKyc({ initial, loadError }: { initial: KycState | null; load
         }
         captureLabel={inReview ? "Back to dashboard" : challenge ? "Take shot" : "Start face check"}
         onCapture={() => (inReview ? router.push("/dashboard") : void capture())}
-        onClose={() => router.push("/setup")}
+        onClose={() => router.push(state?.status === "approved" ? "/setup" : "/dashboard")}
         submitting={submitting}
       />
       {notice}
@@ -334,6 +337,7 @@ export function LiveSettings({
   wallets,
   initial,
   tier,
+  twoFactorOn,
 }: {
   member: Member;
   username: string;
@@ -343,6 +347,7 @@ export function LiveSettings({
   wallets: Wallet[];
   initial: SettingsTab;
   tier: string;
+  twoFactorOn: boolean;
 }) {
   const router = useRouter();
   const { user } = useUser();
@@ -357,6 +362,7 @@ export function LiveSettings({
   const [submitting, setSubmitting] = useState(false);
   const [notice, show] = useNotice();
   const [confirmIdentity, guard] = useConfirmIdentity();
+  const [twoFactor, twoFactorCode] = useTwoFactor(twoFactorOn, guard);
 
   const loadSessions = useCallback(async () => {
     // Clerk keeps the first list it loads, so devices signed out since then are still in it.
@@ -479,8 +485,10 @@ export function LiveSettings({
         onAccountChange={setOpenAccount}
         onSubmit={save}
         submitting={submitting}
+        securitySettings={{ twoFactor }}
         {...(errors ? { errors } : {})}
       />
+      {twoFactorCode}
       {confirmIdentity}
       {notice}
     </>

@@ -71,6 +71,13 @@
       "when": 1796969674685,
       "tag": "0009_request_counts",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796974930374,
+      "tag": "0010_two_factor",
+      "breakpoints": true
     }
   ]
 }

@@ -7,7 +7,6 @@ import type {
   ResolvedAccount,
   SetupState,
   SplitRuleView,
-  TestSalaryResult,
   TransactionView,
   WalletView,
 } from "@paysplit/contracts";
@@ -48,11 +47,11 @@ export const moneyApi = {
     ),
   statement: (token: Token, from: string, to: string) =>
     download(token, `/v1/statements?from=${from}&to=${to}`, `paysplit-statement-${from}-to-${to}.pdf`),
-  testSalary: (token: Token, money: Money) =>
-    call<TestSalaryResult>(token, "/v1/test-salaries", json("POST", { money })),
+  testSalary: (token: Token, money: Money) => call<null>(token, "/v1/test-salaries", json("POST", { money })),
   runNow: (token: Token) => call<MoneySummary>(token, "/v1/split-runs", { method: "POST" }),
   move: (token: Token, input: { walletId: string; money: Money; key: string }) =>
     call<MoneySummary>(token, "/v1/wallet-moves", json("POST", input)),
+  summary: (token: Token) => call<MoneySummary>(token, "/v1/money/summary"),
   transactions: (token: Token, query: URLSearchParams) =>
     call<{ data: TransactionView[]; nextCursor: string | null }>(token, `/v1/transactions?${query}`),
   readNotification: (token: Token, id: string) =>

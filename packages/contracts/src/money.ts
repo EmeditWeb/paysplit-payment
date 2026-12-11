@@ -93,12 +93,6 @@ export const TestSalaryInput = z.object({
     "Send ₦5,000,000 or less.",
   ),
 });
-export const TestSalaryResult = z.object({
-  /** arrived: confirmed and split. on_its_way: Flutterwave hasn't confirmed it yet; it lands by webhook. */
-  status: z.enum(["arrived", "on_its_way"]),
-});
-export type TestSalaryResult = z.infer<typeof TestSalaryResult>;
-
 export const WalletMoveInput = z.object({
   walletId: z.uuid(),
   money: PositiveMoney,

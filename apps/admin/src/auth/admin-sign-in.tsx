@@ -4,6 +4,7 @@ import { useAuth, useClerk, useSignIn } from "@clerk/nextjs";
 import { isClerkAPIResponseError } from "@clerk/nextjs/errors";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { call } from "@/live/api";
 import { AdminLogin } from "@/screens/admin";
 
 const fieldNames: Record<string, string> = {
@@ -32,11 +33,23 @@ function describe(error: unknown): Outcome {
 }
 const text = (values: Values, name: string) => String(values[name] ?? "").trim();
 
-/** Admin sign-in and password reset against Clerk. Access itself is checked by the console layout. */
-export function AdminSignIn({ recovery = false, denied = false }: { recovery?: boolean; denied?: boolean }) {
+/**
+ * Admin sign-in and password reset against Clerk, then our own two-factor code for staff who turned it on. Access itself
+ * is checked by the console layout.
+ */
+export function AdminSignIn({
+  recovery = false,
+  denied = false,
+  twoFactor = false,
+}: {
+  recovery?: boolean;
+  denied?: boolean;
+  /** Signed in with Clerk, but this sign-in still owes a code. */
+  twoFactor?: boolean;
+}) {
   const router = useRouter();
   const { signIn } = useSignIn();
-  const { isSignedIn } = useAuth();
+  const { isSignedIn, getToken } = useAuth();
   const { signOut } = useClerk();
   const [step, setStep] = useState<"code" | "reset">();
   const [submitting, setSubmitting] = useState(false);
@@ -60,6 +73,17 @@ export function AdminSignIn({ recovery = false, denied = false }: { recovery?: b
   }
 
   async function submit(values: Values): Promise<Step> {
+    if (twoFactor) {
+      const code = text(values, "code");
+      const method = /^\d{6}$/.test(code) ? "totp" : "backup_code";
+      try {
+        await call(await getToken(), "/v1/two-factor/verify", { method, code });
+        window.location.assign("/");
+      } catch (error) {
+        setOutcome({ errors: { code: error instanceof Error ? error.message : "Please try again." } });
+      }
+      return undefined;
+    }
     if (step === "code") {
       const verified = await signIn.mfa.verifyEmailCode({ code: text(values, "code") });
       return verified.error ? verified : finish();
@@ -89,7 +113,8 @@ export function AdminSignIn({ recovery = false, denied = false }: { recovery?: b
   return (
     <AdminLogin
       recovery={recovery}
-      {...(step ? { step } : {})}
+      {...(twoFactor ? { step: "two-factor" as const } : step ? { step } : {})}
+      onSignOut={() => void signOut({ redirectUrl: "/sign-in" })}
       {...(outcome.message ? { message: outcome.message } : {})}
       {...(outcome.errors ? { errors: outcome.errors } : {})}
       submitting={submitting}

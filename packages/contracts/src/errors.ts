@@ -10,6 +10,8 @@ export const ERRORS = {
   MALFORMED_REQUEST: { status: 400, message: "The request could not be read." },
   UNAUTHENTICATED: { status: 401, message: "Please sign in to continue." },
   FORBIDDEN: { status: 403, message: "You don't have permission to do that." },
+  TWO_FACTOR_REQUIRED: { status: 403, message: "Enter your authenticator code to continue." },
+  CONFIRM_IDENTITY: { status: 403, message: "Enter your password again to continue." },
   NOT_FOUND: { status: 404, message: "We couldn't find what you were looking for." },
   CONFLICT: { status: 409, message: "That can't be done right now." },
   PAYLOAD_TOO_LARGE: { status: 413, message: "The request is too large." },

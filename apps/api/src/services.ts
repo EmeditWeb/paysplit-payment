@@ -9,6 +9,7 @@ import type {
   PaymentCardRow,
   SalaryAccountRow,
   SplitRuleRow,
+  TwoFactorRow,
   Wallet,
 } from "@paysplit/db";
 import type {
@@ -35,11 +36,19 @@ export type ClerkMember = {
   publicMetadata: unknown;
 };
 
+/** One sign-in. */
+export type Session = {
+  id: string;
+  userId: string;
+  /** How long ago the password (or an emailed code) was last given. null when unknown. */
+  passwordMinutesAgo: number | null;
+};
+
 export type NewAvatar = Omit<FileRecord, "id" | "purpose" | "createdAt">;
 
 export type Services = {
-  /** The Clerk user id behind a session token, or null if the token is missing, expired or forged. */
-  verifySession(token: string): Promise<string | null>;
+  /** The sign-in behind a session token, or null if the token is missing, expired or forged. */
+  verifySession(token: string): Promise<Session | null>;
   getMember(userId: string): Promise<ClerkMember | null>;
   /** Adds one to a counter that starts over after `seconds`. */
   countRequest(key: string, seconds: number): Promise<{ count: number; secondsLeft: number }>;
@@ -53,6 +62,7 @@ export type Services = {
   /** Mirrors the onboarding stage into Clerk, which the web app reads to lock and unlock features. */
   setOnboarding(userId: string, stage: OnboardingStage): Promise<void>;
   accounts: AccountStore;
+  twoFactor: TwoFactorStore;
   admin: AdminStore;
   kyc: KycStore;
   verification: VerificationProvider;
@@ -62,6 +72,11 @@ export type Services = {
   split: SplitStore;
   money: MoneyStore;
   payments: Payments;
+  /**
+   * Lets work go on after the answer was sent. On Vercel an instance may otherwise stop with the answer. It must be safe
+   * to lose: the daily check finishes whatever a stopped instance left open.
+   */
+  background(work: Promise<unknown>): void;
   /** Tells a member's open pages, and every open admin page, that something changed. */
   realtime: {
     publish(memberId: string): Promise<void>;
@@ -93,6 +108,7 @@ export type NewKycCheck = Pick<
 
 /** The member's own record: their 9-digit account ID and username. */
 export type AccountStore = {
+  exists(memberId: string): Promise<boolean>;
   /** The member's row, created with a new account ID the first time we see them. */
   ensure(member: ClerkMember): Promise<Member>;
   /** false when someone else has the name. */
@@ -333,6 +349,26 @@ export type MoneyStore = {
   /** Keeps a webhook. "done" when the same one was already dealt with. */
   recordEvent(event: EventKey & { type: string; payload: unknown }): Promise<"new" | "done">;
   finishEvent(event: EventKey): Promise<void>;
+};
+
+export type TwoFactorStore = {
+  /** `passed` is true when this session gave a code, or doesn't need to. */
+  state(memberId: string, sessionId: string): Promise<{ enabled: boolean; passed: boolean }>;
+  find(memberId: string): Promise<TwoFactorRow | null>;
+  /** Saves a key that is not on yet, replacing an unfinished one. false when two-factor is already on. */
+  begin(memberId: string, secretEncrypted: string): Promise<boolean>;
+  /** Turns that key on and lets the session that did it through. false when the key changed or is already on. */
+  turnOn(
+    memberId: string,
+    on: { secretEncrypted: string; step: number; codeHashes: string[]; sessionId: string },
+  ): Promise<boolean>;
+  /** false when this step, or a later one, was already used. */
+  useStep(memberId: string, step: number): Promise<boolean>;
+  /** Uses the code up. false when there is no such unused code. */
+  useBackupCode(memberId: string, codeHash: string): Promise<boolean>;
+  pass(memberId: string, sessionId: string): Promise<void>;
+  replaceBackupCodes(memberId: string, codeHashes: string[]): Promise<void>;
+  turnOff(memberId: string): Promise<void>;
 };
 
 export class NotEnoughMoney extends Error {

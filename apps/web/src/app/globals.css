@@ -218,10 +218,9 @@
     position: static;
   }
 
-  .paysplit-auth-code:focus-within > div:first-child {
-    border-radius: var(--radius-sm);
+  .paysplit-auth-code:focus-within [data-active="true"] {
     outline: 2px solid var(--color-primary-600);
-    outline-offset: 3px;
+    outline-offset: -1px;
   }
 
   .paysplit-auth[data-auth-flow="welcome"] .paysplit-dialog-heading {
@@ -645,10 +644,9 @@
     position: static;
   }
 
-  .paysplit-auth-code:focus-within > div:first-child {
-    border-radius: var(--radius-sm);
+  .paysplit-auth-code:focus-within [data-active="true"] {
     outline: 2px solid var(--color-primary-600);
-    outline-offset: 3px;
+    outline-offset: -1px;
   }
 
   .paysplit-confirmed-dialog > .paysplit-dialog-heading {

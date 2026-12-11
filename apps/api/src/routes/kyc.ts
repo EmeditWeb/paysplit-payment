@@ -14,7 +14,7 @@ import { validationHook } from "../errors.js";
 import { normalizeFrame } from "../images.js";
 import { createKyc } from "../kyc.js";
 import type { Services } from "../services.js";
-import { type MemberEnv, requireMember, requireVerified } from "./session.js";
+import { loadMember, type MemberEnv, requireMember, requireVerified } from "./session.js";
 
 const errors = (codes: Record<number, string>) =>
   Object.fromEntries(
@@ -164,7 +164,10 @@ export function kycRoutes(
   const member = requireMember(services);
   app.use("/kyc", member);
   app.use("/kyc/*", member);
-  app.use("/salary-account", requireVerified(services));
+  app.use("/salary-account", requireVerified(services), async (c, next) => {
+    c.set("member", await loadMember(services as Services, c.get("userId")));
+    await next();
+  });
   app.use(
     "/kyc/liveness",
     bodyLimit({

@@ -15,6 +15,7 @@ import { kycRoutes, livenessPath } from "./routes/kyc.js";
 import { meRoutes } from "./routes/me.js";
 import { moneyRoutes, systemRoutes } from "./routes/money.js";
 import { splitRoutes } from "./routes/split.js";
+import { twoFactorRoutes } from "./routes/two-factor.js";
 import type { Services } from "./services.js";
 
 export type AppEnv = { Variables: RequestIdVariables & { logger: Logger } };
@@ -86,6 +87,7 @@ export function createApp({ env, logger, checkDatabase, services }: AppDeps) {
     await next();
   });
   app.route("/v1", healthRoutes({ version: env.APP_VERSION, checkDatabase, payoutProxy: env.PAYOUT_PROXY }));
+  app.route("/v1", twoFactorRoutes(services));
   app.route("/v1", meRoutes(services));
   const onAccountError = (err: unknown) =>
     logger.error({ err }, "kyc: a step after approval failed, it is tried again on the member's next visit");

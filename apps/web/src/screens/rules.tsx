@@ -17,6 +17,7 @@ import type { SplitRule } from "./fixtures";
 import { RuleForm, type RuleOptions } from "./forms";
 import { MobileActionSuccess } from "./mobile-action-success";
 import {
+  ActionLink,
   Details,
   type FormContract,
   focus,
@@ -25,7 +26,6 @@ import {
   ScreenContent,
   type ScreenState,
   Tabs,
-  useGate,
   WebFrame,
 } from "./shared";
 
@@ -54,6 +54,11 @@ export type RulesProps = FormContract &
     banner?: ReactNode;
   };
 
+const statusLabels = { draft: "Draft", active: "Active", paused: "Paused" };
+const RuleStatus = ({ status }: Pick<SplitRule, "status">) => (
+  <StatusBadge tone={status === "active" ? "success" : "neutral"}>{statusLabels[status]}</StatusBadge>
+);
+
 export function RulesScreen({
   splitRules,
   salary,
@@ -76,14 +81,13 @@ export function RulesScreen({
   banner,
   ...state
 }: RulesProps) {
-  const gate = useGate();
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
   const totalWidth = Math.max(0, Math.min(10_000, basisPoints));
   let remainingWidth = totalWidth;
   const segmentColors = ["bg-primary-500", "bg-teal-500", "bg-charcoal", "bg-primary-800", "bg-primary-600"];
   const segments = splitRules.data
-    .filter(({ status }) => status === "active")
+    .filter(({ status }) => status !== "paused")
     .map(({ id, allocation, destination }, index) => {
       const points =
         "basisPoints" in allocation
@@ -113,9 +117,7 @@ export function RulesScreen({
       render: ({ name, status }) => (
         <div className="grid gap-1">
           <span>{name}</span>
-          <StatusBadge tone={status === "active" ? "success" : "neutral"}>
-            {status === "active" ? "Active" : "Paused"}
-          </StatusBadge>
+          <RuleStatus status={status} />
         </div>
       ),
     },
@@ -143,11 +145,7 @@ export function RulesScreen({
       active="/split-rules"
       title="Split Rules"
       mobile={{ actions: null }}
-      actions={
-        <Button onClick={() => onOpen("create")} {...gate}>
-          Add New Rule
-        </Button>
-      }
+      actions={<Button onClick={() => onOpen("create")}>Add New Rule</Button>}
     >
       <ScreenContent
         {...state}
@@ -274,7 +272,7 @@ export function RulesScreen({
                   />
                 </label>
                 <Tabs items={filters} value={filter} onChange={onFilterChange} label="Rule status" />
-                <Button size="sm" className="md:hidden" onClick={() => onOpen("create")} {...gate}>
+                <Button size="sm" className="md:hidden" onClick={() => onOpen("create")}>
                   Add New Rule
                 </Button>
               </>
@@ -294,9 +292,7 @@ export function RulesScreen({
                           <p className="break-words font-semibold">{rule.name}</p>
                           <p className="text-sm text-gray-700">{rule.destination}</p>
                         </div>
-                        <StatusBadge tone={rule.status === "active" ? "success" : "neutral"}>
-                          {rule.status === "active" ? "Active" : "Paused"}
-                        </StatusBadge>
+                        <RuleStatus status={rule.status} />
                       </button>
                     </li>
                   ))}
@@ -319,11 +315,7 @@ export function RulesScreen({
                 emptyState={
                   <EmptyState
                     title={query ? "No matching rules" : "No split rules yet"}
-                    action={
-                      <Button onClick={() => onOpen("create")} {...gate}>
-                        Add New Rule
-                      </Button>
-                    }
+                    action={<Button onClick={() => onOpen("create")}>Add New Rule</Button>}
                   />
                 }
               />
@@ -356,13 +348,20 @@ export function RulesScreen({
           mobileToolbar
           mobileTitle="Details"
           actions={
-            selected ? (
+            selected?.status === "draft" ? (
+              <ActionLink href="/kyc">Verify identity</ActionLink>
+            ) : selected ? (
               <Button onClick={() => onToggle(selected.id, selected.status === "paused")}>
                 {selected.status === "active" ? "Pause rule" : "Activate rule"}
               </Button>
             ) : null
           }
         >
+          {selected?.status === "draft" ? (
+            <p className="mb-3 rounded-xl bg-primary-50 px-3 py-2 text-sm">
+              This rule is a draft. It turns on when your identity is verified.
+            </p>
+          ) : null}
           {selected ? (
             <Details
               items={[

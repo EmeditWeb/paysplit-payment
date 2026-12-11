@@ -9,14 +9,8 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const member = await loadMember();
-  const verified = member.onboarding !== "kyc";
-  const [kyc, split, money] = await Promise.all([
-    loadKyc(),
-    verified ? loadSplit() : null,
-    verified ? loadMoney() : null,
-  ]);
+  const [member, kyc, split, money] = await Promise.all([loadMember(), loadKyc(), loadSplit(), loadMoney()]);
   // Never show a zero balance because something failed to load.
-  if (verified && !(split && money)) return <LiveUnavailable title="Analytics" active="/analytics" />;
+  if (!split || !money) return <LiveUnavailable title="Analytics" active="/analytics" />;
   return <LiveAnalytics data={dashboardData(member, kyc, split, money)} />;
 }

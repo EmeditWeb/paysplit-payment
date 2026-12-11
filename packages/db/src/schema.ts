@@ -9,6 +9,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   real,
   text,
   timestamp,
@@ -461,6 +462,44 @@ export const requestCounts = pgTable("request_counts", {
   count: integer("count").notNull(),
   startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
 });
+
+/** A member's authenticator app. It only counts once `confirmedAt` is set, when they typed a first code from it. */
+export const twoFactor = pgTable("two_factor", {
+  memberId: text("member_id")
+    .primaryKey()
+    .references(() => members.id),
+  secretEncrypted: text("secret_encrypted").notNull(),
+  /** The 30-second step of the last code used, so no code works twice. */
+  lastStep: integer("last_step").notNull().default(0),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+export type TwoFactorRow = typeof twoFactor.$inferSelect;
+
+/** One row per unused backup code. Using a code deletes its row. */
+export const twoFactorBackupCodes = pgTable(
+  "two_factor_backup_codes",
+  {
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id),
+    codeHash: text("code_hash").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.memberId, t.codeHash] })],
+);
+
+/** Clerk sessions that gave a code. A session that isn't here still has to, when its member has two-factor on. */
+export const twoFactorSessions = pgTable(
+  "two_factor_sessions",
+  {
+    sessionId: text("session_id").primaryKey(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id),
+    passedAt: timestamp("passed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("two_factor_sessions_member").on(t.memberId)],
+);
 
 export type Member = typeof members.$inferSelect;
 export type Wallet = typeof wallets.$inferSelect;

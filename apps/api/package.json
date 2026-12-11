@@ -17,6 +17,7 @@
     "@paysplit/domain": "workspace:*",
     "@scalar/hono-api-reference": "^0.12.30",
     "@vercel/blob": "^2.9.0",
+    "@vercel/functions": "^3.12.2",
     "hono": "^4.13.23",
     "pdfkit": "^0.21.0",
     "pino": "^10.4.0",

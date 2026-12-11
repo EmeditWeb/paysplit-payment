@@ -231,9 +231,12 @@ export function KycScreen({
                       label={`Verify ${identityMethod}`}
                       renderField={() => <VerificationCodeField error={errors?.code} />}
                     />
-                    <Button variant="text" className="min-h-11 justify-self-start" onClick={onResend}>
-                      Didn’t get a code? Click to resend.
-                    </Button>
+                    <p className="text-sm text-field-hint">
+                      Didn’t get a code?{" "}
+                      <Button variant="text" className="min-h-11 px-1 hover:no-underline" onClick={onResend}>
+                        Click to resend
+                      </Button>
+                    </p>
                   </>
                 ) : null}
                 {liveness ? (
@@ -311,6 +314,7 @@ const setupTitles: Record<SetupStage, string> = {
 };
 export function SetupScreen({
   stage,
+  verified = true,
   background,
   onStageChange,
   onPrevious,
@@ -332,6 +336,8 @@ export function SetupScreen({
     /** What is already saved for each stage, so going back edits it. */
     initial?: Partial<Record<SetupStage, Record<string, string>>>;
     stage: SetupStage;
+    /** false while the member can set up but not move money yet. */
+    verified?: boolean;
     background: ReactNode;
     onStageChange: (stage: SetupStage) => void;
     onPrevious: () => void;
@@ -419,11 +425,17 @@ export function SetupScreen({
             ) : null}
             {stage === "complete" ? (
               <>
-                <MobileSetupFlow stage="verified" />
+                <MobileSetupFlow stage={verified ? "verified" : "kyc"} setupDone />
                 <div className="hidden justify-items-center gap-4 py-4 text-center md:grid">
                   <StatusBadge tone="success">Setup complete</StatusBadge>
-                  <p>Your salary, wallets and split rule are ready.</p>
-                  <ActionLink href="/dashboard">Launch Dashboard</ActionLink>
+                  <p>
+                    {verified
+                      ? "Your salary, wallets and split rule are ready."
+                      : "Your split is saved. It turns on when your identity is verified."}
+                  </p>
+                  <ActionLink href={verified ? "/dashboard" : "/kyc"}>
+                    {verified ? "Launch Dashboard" : "Verify your identity"}
+                  </ActionLink>
                 </div>
               </>
             ) : null}

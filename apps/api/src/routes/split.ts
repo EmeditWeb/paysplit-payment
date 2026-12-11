@@ -20,7 +20,7 @@ import {
 import { validationHook } from "../errors.js";
 import type { Services } from "../services.js";
 import { createSplit } from "../split.js";
-import { type MemberEnv, requireVerified } from "./session.js";
+import { requireAccount, requireVerified, type SessionEnv } from "./session.js";
 
 const security = [{ bearer: [] }];
 const body = <T extends z.ZodType>(schema: T) => ({
@@ -31,7 +31,6 @@ const ok = <T extends z.ZodType>(description: string, schema: T) => ({
   content: { "application/json": { schema } },
 });
 const problem = (description: string) => ok(description, ErrorBody);
-/** Every route here needs a signed-in member whose identity is approved. */
 const guarded = { 401: problem("Not signed in"), 403: problem("Identity not verified") };
 const byId = { params: z.object({ id: z.uuid() }) };
 const all = <T>(data: T[]) => ({ data, nextCursor: null });
@@ -232,55 +231,59 @@ const routes = {
 };
 
 export function splitRoutes(services: Services | undefined) {
-  const app = new OpenAPIHono<MemberEnv>({ defaultHook: validationHook });
-  const verified = requireVerified(services);
-  for (const path of ["/setup", "/wallets", "/banks", "/beneficiaries", "/split-rules", "/card"]) {
-    app.use(path, verified);
-    app.use(`${path}/*`, verified);
+  const app = new OpenAPIHono<SessionEnv>({ defaultHook: validationHook });
+  // Members may set everything up before they are verified. Their rules stay drafts until then.
+  const account = requireAccount(services);
+  for (const path of ["/setup", "/wallets", "/banks", "/beneficiaries", "/split-rules"]) {
+    app.use(path, account);
+    app.use(`${path}/*`, account);
   }
+  const verified = requireVerified(services);
+  app.use("/card", verified);
+  app.use("/card/*", verified);
   // Built per request only after the guard ran, so services are known to exist here.
   const split = () => createSplit(services as Services);
 
   return app
-    .openapi(routes.setup, async (c) => c.json(await split().setup(c.get("member")), 200))
+    .openapi(routes.setup, async (c) => c.json(await split().setup(c.get("userId")), 200))
     .openapi(routes.salarySource, async (c) =>
-      c.json(await split().saveSalarySource(c.get("member"), c.req.valid("json")), 200),
+      c.json(await split().saveSalarySource(c.get("userId"), c.req.valid("json")), 200),
     )
-    .openapi(routes.wallets, async (c) => c.json(all(await split().wallets(c.get("member"))), 200))
+    .openapi(routes.wallets, async (c) => c.json(all(await split().wallets(c.get("userId"))), 200))
     .openapi(routes.createWallet, async (c) =>
-      c.json(await split().createWallet(c.get("member"), c.req.valid("json")), 201),
+      c.json(await split().createWallet(c.get("userId"), c.req.valid("json")), 201),
     )
     .openapi(routes.updateWallet, async (c) =>
-      c.json(await split().updateWallet(c.get("member"), c.req.valid("param").id, c.req.valid("json")), 200),
+      c.json(await split().updateWallet(c.get("userId"), c.req.valid("param").id, c.req.valid("json")), 200),
     )
     .openapi(routes.banks, async (c) => c.json(all(await split().banks()), 200))
     .openapi(routes.resolve, async (c) => c.json(await split().resolveAccount(c.req.valid("json")), 200))
     .openapi(routes.beneficiaries, async (c) =>
-      c.json(all(await split().beneficiaries(c.get("member"))), 200),
+      c.json(all(await split().beneficiaries(c.get("userId"))), 200),
     )
     .openapi(routes.createBeneficiary, async (c) =>
-      c.json(await split().createBeneficiary(c.get("member"), c.req.valid("json")), 201),
+      c.json(await split().createBeneficiary(c.get("userId"), c.req.valid("json")), 201),
     )
     .openapi(routes.updateBeneficiary, async (c) =>
       c.json(
-        await split().updateBeneficiary(c.get("member"), c.req.valid("param").id, c.req.valid("json")),
+        await split().updateBeneficiary(c.get("userId"), c.req.valid("param").id, c.req.valid("json")),
         200,
       ),
     )
-    .openapi(routes.rules, async (c) => c.json(all(await split().rules(c.get("member"))), 200))
+    .openapi(routes.rules, async (c) => c.json(all(await split().rules(c.get("userId"))), 200))
     .openapi(routes.createRule, async (c) =>
-      c.json(await split().createRule(c.get("member"), c.req.valid("json")), 201),
+      c.json(await split().createRule(c.get("userId"), c.req.valid("json")), 201),
     )
     .openapi(routes.updateRule, async (c) =>
-      c.json(await split().updateRule(c.get("member"), c.req.valid("param").id, c.req.valid("json")), 200),
+      c.json(await split().updateRule(c.get("userId"), c.req.valid("param").id, c.req.valid("json")), 200),
     )
     .openapi(routes.deleteRule, async (c) => {
-      await split().deleteRule(c.get("member"), c.req.valid("param").id);
+      await split().deleteRule(c.get("userId"), c.req.valid("param").id);
       return c.body(null, 204);
     })
-    .openapi(routes.card, async (c) => c.json(await split().card(c.get("member")), 200))
+    .openapi(routes.card, async (c) => c.json(await split().card(c.get("userId")), 200))
     .openapi(routes.cardNumber, async (c) => {
       c.header("Cache-Control", "no-store");
-      return c.json(await split().cardNumber(c.get("member")), 200);
+      return c.json(await split().cardNumber(c.get("userId")), 200);
     });
 }

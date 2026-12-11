@@ -10,6 +10,7 @@ import type { Logger } from "./logger.js";
 import {
   type ClerkMember,
   NotEnoughMoney,
+  type OpenPayout,
   type Services,
   type SplitPartRow,
   type TransactionRow,
@@ -73,6 +74,10 @@ export function createMoney(
   const now = opts.now ?? (() => new Date());
   const wait = opts.wait ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
 
+  /** Goes on after the answer was sent, so nobody waits for it. */
+  const later = (what: string, work: Promise<unknown>) =>
+    s.background(work.catch((err: unknown) => log.error({ err }, `${what}: failed after the answer`)));
+
   /** Tells the member's open pages to reload. A missed message only means a later refresh, so it never throws. */
   const changed = (memberId: string) =>
     s.realtime.publish(memberId).catch(() => log.warn({ memberId }, "realtime: publish failed"));
@@ -87,8 +92,8 @@ export function createMoney(
 
   /** Sends everything queued for a member. An unclear answer leaves the payout in flight; `reconcile` settles it. */
   async function sendPayouts(memberId: string) {
-    for (const p of await s.money.openPayouts({ memberId })) {
-      if (p.status !== "queued" || !(await s.money.claimPayout(p.reference, s.payments.name))) continue;
+    const send = async (p: OpenPayout) => {
+      if (p.status !== "queued" || !(await s.money.claimPayout(p.reference, s.payments.name))) return;
       try {
         const result = await s.payments.sendPayout(p);
         if (result.status !== "in_flight")
@@ -96,7 +101,10 @@ export function createMoney(
       } catch {
         log.warn({ reference: p.reference }, "payout: no clear answer, will check again");
       }
-    }
+    };
+    const open = await s.money.openPayouts({ memberId });
+    await Promise.all(open.map(send));
+    if (open.length) await changed(memberId);
   }
 
   /** Credits a confirmed pay-in, splits it and starts the payouts. Safe to call again for the same payment. */
@@ -117,9 +125,10 @@ export function createMoney(
     });
     log.info({ memberId, outcome }, "pay-in: processed");
     if (outcome === "unknown_member") return;
+    // The member sees the money arrive before the bank transfers are done.
+    if (outcome === "received") await changed(memberId);
     // Also after "already_received", in case the first attempt stopped before its payouts were sent.
     await sendPayouts(memberId);
-    if (outcome === "received") await changed(memberId);
   }
 
   /**
@@ -155,26 +164,22 @@ export function createMoney(
     };
   }
 
-  return {
-    receive,
-    reconcile,
-    sendPayouts,
-
-    /**
-     * Sends the member a test salary through Flutterwave's test mode and waits for it to be confirmed. If that takes
-     * too long the webhook finishes the job.
-     */
-    async sendTestSalary(member: { id: string; email: string }, amountKobo: bigint) {
-      if (!s.payments.startTestPayIn) throw new AppError("NOT_FOUND");
-      if (
-        (await s.money.salariesSince(member.id, new Date(now().getTime() - 86_400_000))) >= testSalariesPerDay
-      )
-        throw new AppError("RATE_LIMITED", {
-          message: "That's enough test salaries for today. Try again tomorrow.",
-        });
-      const reference = `ps-test-${member.id}-${crypto.randomUUID().slice(0, 8)}`;
-      await s.payments.startTestPayIn({ reference, email: member.email, amountKobo });
-      for (const ms of [4000, 4000, 5000, 6000, 8000, 10_000]) {
+  /**
+   * Starts a test salary in Flutterwave's test mode. The function it returns waits for it to be confirmed and splits it.
+   * If that takes too long the webhook finishes the job.
+   */
+  async function startTestSalary(member: { id: string; email: string }, amountKobo: bigint) {
+    if (!s.payments.startTestPayIn) throw new AppError("NOT_FOUND");
+    if (
+      (await s.money.salariesSince(member.id, new Date(now().getTime() - 86_400_000))) >= testSalariesPerDay
+    )
+      throw new AppError("RATE_LIMITED", {
+        message: "That's enough test salaries for today. Try again tomorrow.",
+      });
+    const reference = `ps-test-${member.id}-${crypto.randomUUID().slice(0, 8)}`;
+    await s.payments.startTestPayIn({ reference, email: member.email, amountKobo });
+    return async () => {
+      for (const ms of [2000, 2000, 2000, 3000, 4000, 6000, 8000, 10_000]) {
         await wait(ms);
         const payIn = await s.payments.findPayIn({ reference }).catch(() => null);
         if (payIn) {
@@ -183,13 +188,32 @@ export function createMoney(
         }
       }
       return { status: "on_its_way" as const };
+    };
+  }
+
+  return {
+    receive,
+    reconcile,
+    sendPayouts,
+
+    /** Settles what is overdue without holding up the page that asked. Open pages reload if anything changed. */
+    reconcileLater: (olderThanMs: number, memberId: string) =>
+      later("reconcile", reconcile(olderThanMs, memberId)),
+
+    /** Answers as soon as the payment has started. Open pages are told when it lands. */
+    async testSalaryLater(member: { id: string; email: string }, amountKobo: bigint) {
+      later("test salary", (await startTestSalary(member, amountKobo))());
     },
+
+    /** Waits for the payment, for staff who want to see how it was split. */
+    sendTestSalary: async (member: { id: string; email: string }, amountKobo: bigint) =>
+      (await startTestSalary(member, amountKobo))(),
 
     async runNow(memberId: string) {
       if (!(await s.money.runNow(memberId)))
         throw new AppError("CONFLICT", { message: "There's nothing left for your rules to split." });
-      await sendPayouts(memberId);
-      await changed(memberId);
+      // The ledger is settled. The bank transfers it queued go out after the answer.
+      later("run now", Promise.all([changed(memberId), sendPayouts(memberId)]));
     },
 
     async moveToSalary(memberId: string, input: { walletId: string; amountKobo: bigint; key: string }) {
@@ -199,7 +223,7 @@ export function createMoney(
         throw err;
       });
       if (!found) throw new AppError("NOT_FOUND");
-      await changed(memberId);
+      later("wallet move", changed(memberId));
     },
 
     /**

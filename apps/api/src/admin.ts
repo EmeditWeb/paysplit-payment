@@ -72,9 +72,9 @@ export function createAdmin(s: Services, log: Logger) {
       if (!rows[0]) throw new AppError("NOT_FOUND");
       const [{ member, check }, wallets, beneficiaries, rules, transactions] = await Promise.all([
         s.kyc.state(id),
-        split.wallets({ id }),
+        split.wallets(id),
         s.split.beneficiaries(id),
-        split.rules({ id }),
+        split.rules(id),
         money.transactions(id, {}),
       ]);
       return {

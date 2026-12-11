@@ -5,6 +5,7 @@ import {
   loadMe,
   loadMember,
   loadSplit,
+  loadTwoFactor,
   loadUsernameSuggestions,
   salaryAccountFor,
 } from "@/live/account";
@@ -19,11 +20,12 @@ export const metadata: Metadata = {
 };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Query> }) {
-  const member = await loadMember();
-  const [kyc, me, split, query] = await Promise.all([
+  const [member, kyc, me, split, twoFactor, query] = await Promise.all([
+    loadMember(),
     loadKyc(),
     loadMe(),
-    member.onboarding === "kyc" ? null : loadSplit(),
+    loadSplit(),
+    loadTwoFactor(),
     searchParams,
   ]);
   const suggestions = me && !me.username ? await loadUsernameSuggestions() : null;
@@ -42,6 +44,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
         salarySource={split?.setup.salarySource ?? null}
         wallets={split?.wallets.map(toWallet) ?? []}
         tier={tierFor(member.onboarding)}
+        twoFactorOn={twoFactor?.enabled ?? false}
         initial={pick(query, "tab", ["profile", "security", "notifications", "devices", "salary"], "profile")}
       />
     </ProfileSession>

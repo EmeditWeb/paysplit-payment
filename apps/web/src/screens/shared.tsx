@@ -56,7 +56,7 @@ export const ngn = (amountMinor: number): Money => ({ amountMinor, currency: "NG
 export const focus =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
 
-// Money actions (exports, wallets, beneficiaries, split rules) stay locked until onboarding is complete.
+// Moving money and exports stay locked until onboarding is complete. Setting things up is open to everyone.
 // The signed-in member, as every member screen needs it: name and photo for the header, and whether
 // money actions are locked because onboarding is incomplete.
 export type MemberChrome = { name: string; avatarUrl: string | null; locked: boolean };
@@ -75,21 +75,11 @@ export function ActionLink({
   href,
   children,
   outline = false,
-  gated = false,
 }: {
   href: string;
   children: ReactNode;
   outline?: boolean;
-  /** Lock this link with the money actions until onboarding is complete. */
-  gated?: boolean;
 }) {
-  const gate = useGate();
-  if (gated && gate.disabled)
-    return (
-      <Button variant={outline ? "outline" : "primary"} size="sm" {...gate}>
-        {children}
-      </Button>
-    );
   return (
     <Link
       href={href}

@@ -67,7 +67,7 @@ type DashboardProps = ScreenState & {
   /** Given the newest notification on the screen. */
   onReadAllNotifications?: (upTo: string) => Promise<void>;
   /** Shown under the account number: in test mode, a way to pay it a test salary. */
-  accountAction?: ReactNode;
+  accountAction?: (close: () => void) => ReactNode;
   openModal?: "profile" | "notifications" | "signOut" | "onboarding" | null;
 };
 export function DashboardScreen({
@@ -119,9 +119,7 @@ export function DashboardScreen({
           >
             Export
           </Button>
-          <ActionLink gated href="/destinations?action=wallet">
-            Create Wallet
-          </ActionLink>
+          <ActionLink href="/destinations?action=wallet">Create Wallet</ActionLink>
         </>
       }
       onProfile={() => setModal("profile")}
@@ -240,7 +238,7 @@ export function DashboardScreen({
                     ))}
                   </ul>
                   <div className="mt-2 flex justify-end">
-                    <ActionLink gated outline href="/destinations?action=wallet">
+                    <ActionLink outline href="/destinations?action=wallet">
                       Create Wallet
                     </ActionLink>
                   </div>
@@ -248,11 +246,7 @@ export function DashboardScreen({
               ) : (
                 <EmptyState
                   title="No wallet created"
-                  action={
-                    <ActionLink gated href="/destinations?action=wallet">
-                      Create Wallet
-                    </ActionLink>
-                  }
+                  action={<ActionLink href="/destinations?action=wallet">Create Wallet</ActionLink>}
                 />
               )}
             </Panel>
@@ -287,7 +281,7 @@ export function DashboardScreen({
               { label: "Bank Name", value: data.salaryAccount.bankName },
             ]}
           />
-          {accountAction}
+          {accountAction?.(() => setModal(null))}
         </Modal>
         <Modal
           open={modal === "signOut"}
@@ -315,13 +309,20 @@ export function DashboardScreen({
           className="paysplit-mobile-account-setup"
           description="Verify your account and complete setup to activate salary splitting."
           actions={
-            <div className="hidden md:block">
+            <div className="hidden gap-2 md:flex">
               {data.onboarding === "verified" ? (
                 <Button onClick={() => setModal(null)}>Go to Dashboard</Button>
               ) : (
-                <ActionLink href={data.onboarding === "setup" ? "/setup" : "/kyc"}>
-                  {data.onboarding === "setup" ? "Continue to Setup Checklist" : "Continue to KYC"}
-                </ActionLink>
+                <>
+                  {data.onboarding === "kyc" ? (
+                    <ActionLink outline href="/setup">
+                      Set up your split first
+                    </ActionLink>
+                  ) : null}
+                  <ActionLink href={data.onboarding === "setup" ? "/setup" : "/kyc"}>
+                    {data.onboarding === "setup" ? "Continue to Setup Checklist" : "Continue to KYC"}
+                  </ActionLink>
+                </>
               )}
             </div>
           }

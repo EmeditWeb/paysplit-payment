@@ -10,6 +10,7 @@ import type {
   PaymentCardRow,
   SalaryAccountRow,
   SplitRuleRow,
+  TwoFactorRow,
 } from "@paysplit/db";
 import type { IdentityRecord, LivenessReading, PayoutResult } from "@paysplit/domain";
 import { createSimulatedProvider } from "./providers/simulated.js";
@@ -54,6 +55,9 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
   const usedRules = new Set<string>();
   const cards = new Map<string, PaymentCardRow>();
   const audit: NewAudit[] = [];
+  const twoFactor = new Map<string, TwoFactorRow>();
+  const backupCodes = new Map<string, Set<string>>();
+  const passedSessions = new Set<string>();
   const counts = new Map<string, number>();
   const stamps = () => ({ id: crypto.randomUUID(), createdAt: new Date(), updatedAt: new Date() });
   const mine = <T extends { memberId: string }>(list: T[], memberId: string) =>
@@ -68,7 +72,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
     if (row) Object.assign(row, change);
     return !!row;
   };
-  const calls = { lookup: 0, faceRead: 0, liveness: 0, match: 0, createAccount: 0 };
+  const calls = { lookup: 0, faceRead: 0, liveness: 0, match: 0, createAccount: 0, getMember: 0 };
   // The face reader takes the next queued reading; the live check for the same frame reports its live part.
   let current = liveReading();
   /** What Dojah says about each frame, in the order the frames are checked. Defaults to a live neutral face. */
@@ -83,6 +87,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
     } as IdentityRecord,
     matchConfidence: 99,
     role: "customer",
+    passwordMinutesAgo: 1 as number | null,
     accountProviderDown: false,
   };
   const simulated = createSimulatedProvider();
@@ -99,6 +104,8 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
     rows: [] as TransactionRow[],
     periods: [] as { since: Date; before: Date }[],
   };
+  /** Work that goes on after the answer. */
+  const background: Promise<unknown>[] = [];
   const users: Record<string, { firstName: string; lastName: string }> = {
     user_1: { firstName: "Ada", lastName: "Okafor" },
     user_2: { firstName: "Bola", lastName: "Ade" },
@@ -110,20 +117,30 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
   };
 
   const services: Services = {
-    verifySession: async (token) => (token === "good" ? "user_1" : token === "other" ? "user_2" : null),
-    getMember: async (id) => ({
-      id,
-      ...(users[id] ?? { firstName: "Ada", lastName: "Okafor" }),
-      email: `${id}@example.com`,
-      publicMetadata: { role: control.role, onboarding: onboarding.get(id) ?? "kyc" },
-    }),
+    // "good" and "other" are two members; anything after a dash is another sign-in by the same one.
+    verifySession: async (token) => {
+      const userId = { good: "user_1", other: "user_2" }[token.split("-")[0] as string];
+      return userId ? { id: `sess_${token}`, userId, passwordMinutesAgo: control.passwordMinutesAgo } : null;
+    },
+    getMember: async (id) => {
+      calls.getMember++;
+      return {
+        id,
+        ...(users[id] ?? { firstName: "Ada", lastName: "Okafor" }),
+        email: `${id}@example.com`,
+        publicMetadata: { role: control.role, onboarding: onboarding.get(id) ?? "kyc" },
+      };
+    },
     countRequest: async (key, seconds) => {
       const count = (counts.get(key) ?? 0) + 1;
       counts.set(key, count);
       return { count, secondsLeft: seconds };
     },
+    background: (work) => void background.push(work),
     accounts: {
+      exists: async (id) => members.has(id),
       ensure: async ({ id, email, firstName, lastName }) => {
+        if (!members.has(id)) money.published.push(id);
         const row: Member = members.get(id) ?? {
           id,
           accountId: String(100_000_001 + members.size),
@@ -161,6 +178,50 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
         [...members.values()].flatMap((m) =>
           m.username && usernames.includes(m.username) ? m.username : [],
         ),
+    },
+    twoFactor: {
+      state: async (memberId, sessionId) => {
+        const enabled = !!twoFactor.get(memberId)?.confirmedAt;
+        return { enabled, passed: !enabled || passedSessions.has(sessionId) };
+      },
+      find: async (memberId) => twoFactor.get(memberId) ?? null,
+      begin: async (memberId, secretEncrypted) => {
+        if (twoFactor.get(memberId)?.confirmedAt) return false;
+        twoFactor.set(memberId, {
+          memberId,
+          secretEncrypted,
+          lastStep: 0,
+          confirmedAt: null,
+          createdAt: new Date(),
+        });
+        return true;
+      },
+      turnOn: async (memberId, { step, codeHashes, sessionId }) => {
+        const row = twoFactor.get(memberId);
+        if (!row) return false;
+        Object.assign(row, { confirmedAt: new Date(), lastStep: step });
+        backupCodes.set(memberId, new Set(codeHashes));
+        passedSessions.add(sessionId);
+        return true;
+      },
+      useStep: async (memberId, step) => {
+        const row = twoFactor.get(memberId);
+        if (!row || row.lastStep >= step) return false;
+        row.lastStep = step;
+        return true;
+      },
+      useBackupCode: async (memberId, codeHash) => backupCodes.get(memberId)?.delete(codeHash) ?? false,
+      pass: async (_, sessionId) => {
+        passedSessions.add(sessionId);
+      },
+      replaceBackupCodes: async (memberId, hashes) => {
+        backupCodes.set(memberId, new Set(hashes));
+      },
+      turnOff: async (memberId) => {
+        twoFactor.delete(memberId);
+        backupCodes.delete(memberId);
+        passedSessions.clear();
+      },
     },
     /** Paging and search are tested against Postgres. */
     admin: {
@@ -370,6 +431,8 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
           .sort((a, b) => a.priority - b.priority)
           .map((r) => ({
             ...r,
+            status:
+              r.status === "active" && members.get(memberId)?.kycStatus !== "approved" ? "draft" : r.status,
             allocatedThisMonthKobo: 0n,
             destinationName:
               [...wallets, ...beneficiaries].find((d) => d.id === (r.walletId ?? r.beneficiaryId))?.name ??
@@ -510,6 +573,8 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
     money,
     usedRules,
     calls,
+    /** Waits for work that went on after the answer. */
+    settle: () => Promise.all(background.splice(0)),
     readings,
     control,
   };

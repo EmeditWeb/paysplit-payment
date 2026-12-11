@@ -25,12 +25,15 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
       await tx.insert(members).values({ id, email: "t@example.com", firstName: "T", lastName: "Est" });
     const split = createSplitStore(tx);
     const store = createMoneyStore(tx);
+    const background: Promise<unknown>[] = [];
     const services = {
       money: store,
       payments: createSimulatedProvider(),
       realtime: { publish: async () => {}, access: async () => null },
+      background: (work: Promise<unknown>) => void background.push(work),
     } as unknown as Services;
     const money = createMoney(services, createLogger("silent"));
+    const settled = () => Promise.all(background.splice(0));
     const wallet = await split.createWallet(a, {
       name: "Emergency",
       category: "Emergency",
@@ -67,7 +70,7 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
       const [row] = await tx.select().from(ledgerAccounts).where(eq(ledgerAccounts.key, key));
       return row ? displayBalance(key, row.netDebitKobo) : 0n;
     };
-    return { a, b, split, store, money, wallet, payee, balance };
+    return { a, b, split, store, money, settled, wallet, payee, balance };
   }
 
   const rolledBack = (
@@ -190,7 +193,7 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
   });
 
   it("gives the money back when a payout fails, and Run Now tries only that rule again", async () => {
-    await rolledBack(async ({ a, money, balance, payee, wallet }, tx) => {
+    await rolledBack(async ({ a, money, balance, payee, wallet, settled }, tx) => {
       await money.receive(pay(a));
       expect(await balance(accounts.salary(a))).toBe(naira(80_000));
       const [failed] = (await money.transactions(a, { type: "beneficiary" })).data;
@@ -205,6 +208,7 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
         .set({ accountNumber: "0690000031" })
         .where(eq(beneficiaries.id, payee.id));
       await money.runNow(a);
+      await settled();
       expect(await balance(accounts.salary(a))).toBe(naira(50_000));
       expect(await balance(accounts.wallet(wallet.id))).toBe(naira(20_000));
       await expect(money.runNow(a)).rejects.toMatchObject({ code: "CONFLICT" });

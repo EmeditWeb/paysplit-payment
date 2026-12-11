@@ -9,6 +9,19 @@ import { describe } from "@/auth/auth-flow";
 import { ApiError } from "./api";
 
 type Check = { complete: () => void; cancel: () => void };
+/** Our API's "password needed again", in the shape Clerk's hook understands. */
+const passwordNeeded = {
+  clerk_error: {
+    type: "forbidden",
+    reason: "reverification-error",
+    metadata: { reverification: { level: "first_factor", afterMinutes: 10 } },
+  },
+};
+const orAsk = (error: unknown) => {
+  if (error instanceof ApiError && error.code === "CONFIRM_IDENTITY") return passwordNeeded;
+  throw error;
+};
+
 type Way = "password" | "email_code" | "totp";
 
 const asks: Record<Way, { label: string; hint: string }> = {
@@ -20,7 +33,7 @@ const asks: Record<Way, { label: string; hint: string }> = {
 /**
  * Signing out a device or changing a password needs proof it is really the member, unless they gave it in the last
  * ten minutes. Clerk checks this; here we ask in our own window instead of Clerk's. `guard` runs the action, asks
- * when Clerk wants it, then runs it again.
+ * when Clerk or our API wants it, then runs it again.
  */
 export function useConfirmIdentity(): [
   dialog: ReactNode,
@@ -96,7 +109,7 @@ export function useConfirmIdentity(): [
     });
   }
 
-  const run = useReverification((action: () => Promise<unknown>) => action(), {
+  const run = useReverification((action: () => Promise<unknown>) => action().catch(orAsk), {
     onNeedsReverification: ({ complete, cancel, level }) => {
       check.current = { complete, cancel };
       ask(level);

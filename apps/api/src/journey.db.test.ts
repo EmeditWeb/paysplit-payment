@@ -12,6 +12,8 @@ import { createLogger } from "./logger.js";
 import { createMoneyStore } from "./money-store.js";
 import { createSplitStore } from "./split-store.js";
 import { fakeServices, liveReading, testIds } from "./test-fakes.js";
+import { codeAt, stepAt } from "./totp.js";
+import { createTwoFactorStore } from "./two-factor-store.js";
 
 const url = process.env.DATABASE_URL;
 const undo = new Error("undo");
@@ -40,7 +42,10 @@ describe.skipIf(!url)("from sign-up to receipt", { timeout: 90_000 }, () => {
     const fake = fakeServices();
     const services = {
       ...fake.services,
-      verifySession: async (token: string) => ids[token] ?? null,
+      verifySession: async (token: string) => {
+        const userId = ids[token.split("-")[0] as string];
+        return userId ? { id: `sess_${token}_${userId}`, userId, passwordMinutesAgo: 1 } : null;
+      },
       getMember: async (id: string) => ({
         id,
         firstName: "Ada",
@@ -53,6 +58,7 @@ describe.skipIf(!url)("from sign-up to receipt", { timeout: 90_000 }, () => {
       }),
       countRequest: createRequestCounter(tx),
       accounts: createAccountStore(tx),
+      twoFactor: createTwoFactorStore(tx),
       admin: createAdminStore(tx),
       kyc: createKycStore(tx),
       split: createSplitStore(tx),
@@ -98,9 +104,17 @@ describe.skipIf(!url)("from sign-up to receipt", { timeout: 90_000 }, () => {
           body: JSON.stringify({ event, data: { id, reference } }),
         });
 
-      // Signs up. Money features stay locked until the identity check is done.
+      // Signs up, has a look around and saves a first rule. Money stays locked until the identity check is done.
       expect(await did("GET", "/me")).toMatchObject({ onboarding: "kyc", role: "customer" });
-      expect((await send("member", "GET", "/money/summary")).status).toBe(403);
+      expect(await did("GET", "/money/summary")).toMatchObject({ balance: ngn(0), latest: null });
+      const rule = (name: string, type: string, id: string, allocation: object, priority: number) =>
+        did("POST", "/split-rules", { name, destination: { type, id }, allocation, priority }, 201);
+      const wallet = await did("POST", "/wallets", { name: "Rainy day", category: "Emergency" }, 201);
+      expect(await rule("Save", "wallet", wallet.id, { basisPoints: 2000 }, 1)).toMatchObject({
+        status: "draft",
+      });
+      expect((await send("member", "POST", "/split-runs")).status).toBe(403);
+      expect((await send("member", "POST", "/test-salaries", { money: ngn(1000) })).status).toBe(403);
 
       // Gets verified: phone, BVN, then a live face check.
       await did("PUT", "/kyc/profile", { country: "NG", phoneNumber: "0803 123 4567" });
@@ -120,19 +134,16 @@ describe.skipIf(!url)("from sign-up to receipt", { timeout: 90_000 }, () => {
       expect(verified.status).toBe("approved");
       expect(verified.salaryAccount.accountNumber).toMatch(/^\d{10}$/);
 
-      // Sets up: where the salary comes from, a wallet, a beneficiary and a rule for each.
+      // The draft is on now. Finishes setup: where the salary comes from, a beneficiary and a rule for it.
+      expect(await did("GET", "/split-rules")).toMatchObject({ data: [{ name: "Save", status: "active" }] });
       await did("PUT", "/setup/salary-source", {
         employerName: "Acme",
         monthlySalary: ngn(850_000),
         payday: 25,
       });
-      const wallet = await did("POST", "/wallets", { name: "Rainy day", category: "Emergency" }, 201);
       const account = { bankCode: "044", accountNumber: "0690000002" };
       expect(await did("POST", "/beneficiaries/resolve", account)).toMatchObject({ bankName: "Access Bank" });
       const payee = await did("POST", "/beneficiaries", { ...account, category: "Housing" }, 201);
-      const rule = (name: string, type: string, id: string, allocation: object, priority: number) =>
-        did("POST", "/split-rules", { name, destination: { type, id }, allocation, priority }, 201);
-      await rule("Save", "wallet", wallet.id, { basisPoints: 2000 }, 1);
       await rule("Rent", "beneficiary", payee.id, { money: ngn(100_000) }, 2);
       expect(await did("GET", "/setup")).toMatchObject({ nextStep: "complete" });
 
@@ -168,7 +179,7 @@ describe.skipIf(!url)("from sign-up to receipt", { timeout: 90_000 }, () => {
         expect([file.status, file.headers.get("Content-Type")]).toEqual([200, "application/pdf"]);
         expect(Buffer.from(await file.arrayBuffer()).toString("latin1", 0, 5)).toBe("%PDF-");
       }
-      expect((await send("stranger", "GET", `/transactions/${paid?.id}/receipt`)).status).toBe(403);
+      expect((await send("stranger", "GET", `/transactions/${paid?.id}/receipt`)).status).toBe(404);
 
       // Was told about it, and staff see the same figures.
       expect((await did("GET", "/notifications")).data.length).toBeGreaterThanOrEqual(2);
@@ -275,6 +286,52 @@ describe.skipIf(!url)("from sign-up to receipt", { timeout: 90_000 }, () => {
           })
         ).status,
       ).toBe(403);
+    });
+  });
+
+  it("two-factor holds every new sign-in at the door until it gives a code", async () => {
+    await rolledBack(async (tx) => {
+      const stamp = crypto.randomUUID().replaceAll("-", "");
+      const { app } = realApi(tx, { member: `user_M${stamp}`, stranger: `user_S${stamp}` });
+      const send = (who: string, method: string, path: string, body?: unknown) =>
+        app.request(`/v1${path}`, {
+          method,
+          headers: { Authorization: `Bearer ${who}`, "Content-Type": "application/json" },
+          ...(body ? { body: JSON.stringify(body) } : {}),
+        });
+      const verify = async (who: string, method: string, code: string | undefined) =>
+        (await send(who, "POST", "/two-factor/verify", { method, code })).status;
+      const start = async () =>
+        ((await (await send("member", "POST", "/two-factor/setup")).json()) as { setupKey: string }).setupKey;
+
+      const abandoned = await start();
+      const setupKey = await start();
+      expect(setupKey).not.toBe(abandoned);
+      const key = setupKey.replaceAll(" ", "");
+      const now = stepAt(new Date());
+      const on = await send("member", "POST", "/two-factor/confirm", { code: codeAt(key, now - 1) });
+      const { codes } = (await on.json()) as { codes: string[] };
+      expect([on.status, codes.length]).toEqual([200, 8]);
+      expect((await send("member", "POST", "/two-factor/setup")).status).toBe(409);
+
+      expect((await send("member", "GET", "/me")).status).toBe(200);
+      expect((await send("member-phone", "GET", "/me")).status).toBe(403);
+      expect((await send("stranger", "GET", "/me")).status).toBe(200);
+      expect(await verify("member-phone", "totp", codeAt(key, now))).toBe(204);
+      expect((await send("member-phone", "GET", "/me")).status).toBe(200);
+      expect(await verify("member-laptop", "totp", codeAt(key, now))).toBe(400);
+
+      expect(await verify("member-laptop", "backup_code", codes[0])).toBe(204);
+      expect(await verify("member-tablet", "backup_code", codes[0])).toBe(400);
+      const renew = { method: "backup_code", code: codes[1] };
+      expect((await send("member", "POST", "/two-factor/backup-codes", renew)).status).toBe(200);
+      expect(await verify("member-tablet", "backup_code", codes[2])).toBe(400);
+
+      // Nothing readable is stored.
+      const { rows } = await tx.execute<{ all: string }>(sql`
+        select (select row_to_json(t)::text from two_factor t where member_id = ${`user_M${stamp}`}) ||
+          (select json_agg(b)::text from two_factor_backup_codes b where member_id = ${`user_M${stamp}`}) as all`);
+      for (const secret of [key, ...codes]) expect(rows[0]?.all).not.toContain(secret);
     });
   });
 

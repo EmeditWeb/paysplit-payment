@@ -5,6 +5,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly fields: Record<string, string> = {},
+    readonly code?: string,
   ) {
     super(message);
   }
@@ -17,10 +18,13 @@ async function request(token: string | null, path: string, init: RequestInit): P
   if (!res) throw new Error("We couldn't reach PaySplit. Check your connection and try again.");
   if (res.ok) return res;
   const body = await res.json().catch(() => null);
+  // Two-factor was turned on from another device while this page was open.
+  if (body?.error?.code === "TWO_FACTOR_REQUIRED") window.location.assign("/two-factor");
   const details: { field: string; message: string }[] = body?.error?.details ?? [];
   throw new ApiError(
     details[0]?.message ?? body?.error?.message ?? "Something went wrong. Please try again.",
     Object.fromEntries(details.map((d) => [d.field.split(".")[0], d.message])),
+    body?.error?.code,
   );
 }
 

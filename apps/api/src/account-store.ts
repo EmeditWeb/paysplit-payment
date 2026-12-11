@@ -2,11 +2,17 @@ import { type Db, eq, inArray, members, sql } from "@paysplit/db";
 import { postgresError } from "./kyc-store.js";
 import type { AccountStore } from "./services.js";
 
-export function createAccountStore(db: Db): AccountStore {
+/** `onCreated` runs after a new member's record is made, so open admin pages can show them. */
+export function createAccountStore(
+  db: Db,
+  onCreated: (memberId: string) => Promise<void> = async () => {},
+): AccountStore {
   const find = async (id: string) =>
     (await db.select().from(members).where(eq(members.id, id)).limit(1))[0] ?? null;
 
   return {
+    exists: async (id) => !!(await find(id)),
+
     async ensure({ id, email, firstName, lastName }) {
       // Nothing is inserted when the member exists, or when the random account ID is taken: then try another.
       for (let attempt = 0; attempt < 5; attempt++) {
@@ -17,7 +23,10 @@ export function createAccountStore(db: Db): AccountStore {
           .values({ id, email, firstName, lastName })
           .onConflictDoNothing()
           .returning();
-        if (created) return created;
+        if (created) {
+          await onCreated(id);
+          return created;
+        }
       }
       throw new Error("No free account ID after 5 tries");
     },

@@ -187,10 +187,12 @@ export function LiveSetup({
   data: loaded,
   banks,
   dashboard,
+  verified,
 }: {
   data: SplitData;
   banks: BankView[];
   dashboard: DashboardData;
+  verified: boolean;
 }) {
   const router = useRouter();
   const [data, setData] = useState(loaded);
@@ -243,6 +245,7 @@ export function LiveSetup({
     <>
       <SetupScreen
         stage={stage}
+        verified={verified}
         background={<LiveDashboard data={dashboard} />}
         wallets={data.wallets}
         beneficiaries={data.beneficiaries}
@@ -402,9 +405,14 @@ export function LiveRules({
 
   async function createRule(values: FormValues) {
     const draft = ruleDraft(values, show);
-    if (!draft || !(await save((token) => splitApi.rule(token, draft)))) return;
+    const saved = draft && (await save((token) => splitApi.rule(token, draft)));
+    if (!saved) return;
     setDialog(null);
-    show({ tone: "success", title: "Split rule activated" });
+    show(
+      saved.status === "draft"
+        ? { tone: "info", title: "Split rule saved. It turns on when your identity is verified." }
+        : { tone: "success", title: "Split rule activated" },
+    );
     router.refresh();
   }
 

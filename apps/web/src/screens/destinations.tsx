@@ -213,14 +213,13 @@ export function DestinationsScreen({
   testAccount,
   ...state
 }: DestinationsProps) {
-  const gate = useGate();
   return (
     <WebFrame
       active="/destinations"
       title="Destinations"
       mobile={{ title: "Destination", actions: null }}
       actions={
-        <Button onClick={() => onOpen(tab === "wallets" ? "wallet" : "beneficiary")} {...gate}>
+        <Button onClick={() => onOpen(tab === "wallets" ? "wallet" : "beneficiary")}>
           {tab === "wallets" ? "Create Wallet" : "Add beneficiary"}
         </Button>
       }
@@ -263,7 +262,7 @@ export function DestinationsScreen({
               {wallets.data.length ? (
                 <>
                   <WalletCards wallets={wallets.data} />
-                  <Button className="md:hidden" onClick={() => onOpen("wallet")} {...gate}>
+                  <Button className="md:hidden" onClick={() => onOpen("wallet")}>
                     Create Wallet
                   </Button>
                 </>
@@ -272,11 +271,7 @@ export function DestinationsScreen({
                   <EmptyState
                     title="No wallet yet"
                     description="Create a wallet to organise your money."
-                    action={
-                      <Button onClick={() => onOpen("wallet")} {...gate}>
-                        Create Wallet
-                      </Button>
-                    }
+                    action={<Button onClick={() => onOpen("wallet")}>Create Wallet</Button>}
                   />
                 </Panel>
               )}
@@ -314,7 +309,7 @@ export function DestinationsScreen({
                     Load more
                   </Button>
                 ) : null}
-                <Button className="mt-3 w-full" onClick={() => onOpen("beneficiary")} {...gate}>
+                <Button className="mt-3 w-full" onClick={() => onOpen("beneficiary")}>
                   Add Beneficiary
                 </Button>
               </div>
@@ -510,7 +505,7 @@ export function DestinationDetail({
       }
       actions={
         <>
-          <Button variant="outline" onClick={() => onOpen("edit")} {...gate}>
+          <Button variant="outline" onClick={() => onOpen("edit")}>
             Edit {wallet ? "Wallet" : "Beneficiary"}
           </Button>
           {wallet ? (

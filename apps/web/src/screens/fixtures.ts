@@ -42,7 +42,7 @@ export type SplitRule = {
   name: string;
   destination: string;
   allocation: { money: Money } | { basisPoints: number };
-  status: "active" | "paused";
+  status: "draft" | "active" | "paused";
   createdAt: string;
   priority: number;
   allocated: Money;

@@ -1,7 +1,7 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 
 /**
- * Field encryption for ID numbers (BVN, NIN). AES-256-GCM with a fresh IV per value; the key comes from
+ * Field encryption for ID numbers (BVN, NIN) and authenticator keys. AES-256-GCM with a fresh IV per value; the key comes from
  * KYC_ENCRYPTION_KEY (32 bytes, base64) and never leaves the server. The hash is keyed too, so a stolen database
  * can't be matched against a list of known numbers.
  */

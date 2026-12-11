@@ -1,14 +1,11 @@
 "use client";
 
-import { useAuth } from "@clerk/nextjs";
 import type { MoneySummary } from "@paysplit/contracts";
 import { Button, type CursorPage, formatMoney, Modal, type Money } from "@paysplit/ui";
-import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import type { Transaction } from "@/screens/fixtures";
 import { Details, type FormValues, ScreenForm } from "@/screens/shared";
-import { useNotice } from "./notice";
-import { moneyApi } from "./split-api";
+import { usePayments } from "./payments";
 
 function Banner({ title, text, action }: { title: string; text: string; action: ReactNode }) {
   return (
@@ -22,61 +19,35 @@ function Banner({ title, text, action }: { title: string; text: string; action: 
   );
 }
 
-/** Runs one money call at a time, shows its error in a notice, and reloads the page's figures when it worked. */
-function useAction() {
-  const { getToken } = useAuth();
-  const router = useRouter();
-  const [notice, show] = useNotice();
-  const [busy, setBusy] = useState(false);
-  async function run<T>(work: (token: string | null) => Promise<T>): Promise<T | null> {
-    setBusy(true);
-    try {
-      const result = await work(await getToken());
-      router.refresh();
-      return result;
-    } catch (err) {
-      show({ tone: "danger", title: err instanceof Error ? err.message : "Something went wrong." });
-      return null;
-    } finally {
-      setBusy(false);
-    }
-  }
-  return { run, busy, notice, show };
-}
-
-/** Test mode only: pays the member a salary that isn't real money, through the same path a real one takes. */
-export function TestSalary() {
-  const { run, busy, notice, show } = useAction();
+/**
+ * Test mode only: pays the member a salary that isn't real money, through the same path a real one takes. The window
+ * closes at once, with the one it was opened from, and the payment carries on in the corner.
+ */
+export function TestSalary({ received, onSent }: { received: Money; onSent: () => void }) {
+  const { ongoing, sendTestSalary } = usePayments();
   const [open, setOpen] = useState(false);
-  async function submit(values: FormValues) {
+  function submit(values: FormValues) {
     const money = values.money;
     if (typeof money !== "object" || !("amountMinor" in money)) return;
-    const result = await run((token) => moneyApi.testSalary(token, money));
-    if (!result) return;
     setOpen(false);
-    show(
-      result.status === "arrived"
-        ? { tone: "success", title: "Your test salary arrived and your rules ran." }
-        : { tone: "info", title: "Your test salary is on its way." },
-    );
+    onSent();
+    sendTestSalary(money, received);
   }
   return (
     <div className="mt-4 grid gap-2">
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button variant="outline" disabled={ongoing} onClick={() => setOpen(true)}>
         Send test salary
       </Button>
       <p className="text-center text-xs text-gray-700">Test mode. No real money moves.</p>
       <Modal
         open={open}
-        onClose={() => {
-          if (!busy) setOpen(false);
-        }}
+        onClose={() => setOpen(false)}
         title="Send a test salary"
-        description="It takes up to 30 seconds to arrive, then your split rules run on it."
+        description="It takes a few seconds to arrive, then your split rules run on it. You can keep using PaySplit."
       >
         <ScreenForm
-          onSubmit={(values) => void submit(values)}
-          submitting={busy}
+          onSubmit={submit}
+          submitting={ongoing}
           label="Send test salary"
           fields={[
             {
@@ -88,19 +59,17 @@ export function TestSalary() {
           ]}
         />
       </Modal>
-      {notice}
     </div>
   );
 }
 
 /** Offers to split what is left of the newest salary, and shows exactly what will happen first. */
 export function RunNow({ plan }: { plan: MoneySummary["runNow"] }) {
-  const { run, busy, notice, show } = useAction();
+  const { ongoing, runRules } = usePayments();
   const [open, setOpen] = useState(false);
-  async function confirm() {
-    const done = await run(moneyApi.runNow);
+  function confirm() {
     setOpen(false);
-    if (done) show({ tone: "success", title: "Your rules ran." });
+    runRules();
   }
   return (
     <>
@@ -108,7 +77,11 @@ export function RunNow({ plan }: { plan: MoneySummary["runNow"] }) {
         <Banner
           title="Money left to split"
           text={`Your rules can still split ${formatMoney(plan.total)} of your last salary.`}
-          action={<Button onClick={() => setOpen(true)}>Run now</Button>}
+          action={
+            <Button disabled={ongoing} onClick={() => setOpen(true)}>
+              Run now
+            </Button>
+          }
         />
       ) : null}
       <Modal
@@ -121,9 +94,7 @@ export function RunNow({ plan }: { plan: MoneySummary["runNow"] }) {
             <Button variant="outline" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button disabled={busy} onClick={() => void confirm()}>
-              {busy ? "Running…" : "Run now"}
-            </Button>
+            <Button onClick={confirm}>Run now</Button>
           </>
         }
       >
@@ -134,7 +105,6 @@ export function RunNow({ plan }: { plan: MoneySummary["runNow"] }) {
           ]}
         />
       </Modal>
-      {notice}
     </>
   );
 }

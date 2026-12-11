@@ -77,7 +77,7 @@ export const toRule = (r: SplitRuleView): SplitRule => ({
   name: r.name,
   destination: r.destination.name,
   allocation: r.allocation,
-  status: r.status === "active" ? "active" : "paused",
+  status: r.status,
   createdAt: r.createdAt,
   priority: r.priority,
   allocated: r.allocatedThisMonth,
@@ -94,14 +94,17 @@ export const linkedRule = (data: SplitData, id: string) => {
 export const withoutRule = <T extends { id: string }>(data: SplitData, items: T[]) =>
   items.filter((item) => !ruleFor(data, item.id));
 
-/** What the active rules would do with the expected salary, worked out by the engine that runs real splits. */
+/**
+ * What the rules would do with the expected salary, worked out by the engine that runs real splits. Drafts count, so
+ * members see their plan before they are verified.
+ */
 export function preview(data: SplitData) {
   const salary = data.setup.salarySource?.monthlySalary.amountMinor ?? 0;
   const plan = planSplit({
     salaryKobo: BigInt(salary),
     availableKobo: BigInt(salary),
     rules: data.rules
-      .filter((r) => r.status === "active")
+      .filter((r) => r.status !== "paused")
       .map((r) => ({
         id: r.id,
         destination: r.destination,

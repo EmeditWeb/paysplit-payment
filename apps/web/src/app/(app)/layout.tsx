@@ -3,15 +3,15 @@ import { canTransact } from "@paysplit/contracts";
 import type { ReactNode } from "react";
 import { loadCard, loadMember } from "@/live/account";
 import { LiveCard } from "@/live/card";
-import { LiveUpdates } from "@/live/realtime";
+import { PaymentsProvider } from "@/live/payments";
 import { MemberProvider } from "@/screens/shared";
 
 // Every page in this group belongs to a signed-in member; anyone else is sent to sign in.
-// Money actions stay locked until the member has finished KYC and setup.
+// Moving money and exports stay locked until the member has finished KYC and setup.
 export default async function MemberLayout({ children }: { children: ReactNode }) {
   await auth.protect();
-  const member = await loadMember();
-  const card = member.onboarding === "kyc" ? null : await loadCard();
+  // Asked for together, so the page waits for one answer and not two. The API gives a card only to verified members.
+  const [member, card] = await Promise.all([loadMember(), loadCard()]);
   return (
     <MemberProvider
       value={{
@@ -20,8 +20,9 @@ export default async function MemberLayout({ children }: { children: ReactNode }
         locked: !canTransact(member.onboarding),
       }}
     >
-      {member.onboarding === "kyc" ? null : <LiveUpdates />}
-      <LiveCard card={card}>{children}</LiveCard>
+      <PaymentsProvider>
+        <LiveCard card={card}>{children}</LiveCard>
+      </PaymentsProvider>
     </MemberProvider>
   );
 }

@@ -5,12 +5,15 @@ import { useEffect, useRef } from "react";
 
 /**
  * Reloads the page's data when the API says something changed, so nothing has to poll. Listens with the browser's
- * own EventSource; the address is valid for an hour, so a dropped connection asks for a new one.
+ * own EventSource; the address is valid for an hour, so a dropped connection asks for a new one. `onChange` also hears
+ * about each change.
  */
-export function useLiveUpdates(getAddress: () => Promise<{ url: string } | null>) {
+export function useLiveUpdates(getAddress: () => Promise<{ url: string } | null>, onChange?: () => void) {
   const router = useRouter();
   const address = useRef(getAddress);
   address.current = getAddress;
+  const heard = useRef(onChange);
+  heard.current = onChange;
   useEffect(() => {
     let source: EventSource | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -19,6 +22,7 @@ export function useLiveUpdates(getAddress: () => Promise<{ url: string } | null>
     let stopped = false;
     let dropped = false;
     const refresh = () => {
+      heard.current?.();
       clearTimeout(reload);
       reload = setTimeout(() => router.refresh(), 300);
     };

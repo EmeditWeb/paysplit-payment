@@ -7,6 +7,7 @@ import {
 import { AppError } from "@paysplit/contracts";
 import { and, type Db, eq, files } from "@paysplit/db";
 import { del, put } from "@vercel/blob";
+import { waitUntil } from "@vercel/functions";
 import { createAccountStore } from "./account-store.js";
 import { createAdminStore } from "./admin-store.js";
 import { createKycStore } from "./kyc-store.js";
@@ -14,6 +15,7 @@ import { createRequestCounter } from "./limits.js";
 import { createMoneyStore } from "./money-store.js";
 import type { Services } from "./services.js";
 import { createSplitStore } from "./split-store.js";
+import { createTwoFactorStore } from "./two-factor-store.js";
 
 const yearInSeconds = 60 * 60 * 24 * 365;
 
@@ -61,7 +63,13 @@ export function createServices(
           // Only tokens minted for our own web and admin apps are accepted.
           authorizedParties: opts.authorizedParties,
         });
-        return claims.sub;
+        const [password = -1] = claims.fva ?? [];
+        return {
+          id: claims.sid,
+          userId: claims.sub,
+          // Clerk says -1 for "never".
+          passwordMinutesAgo: password < 0 ? null : password,
+        };
       } catch (err) {
         if (err instanceof TokenVerificationError && badSession.has(err.reason)) return null;
         throw unavailable(err);
@@ -83,6 +91,7 @@ export function createServices(
       }
     },
     countRequest: createRequestCounter(opts.db),
+    background: waitUntil,
     verification: opts.verification,
     faceReader: opts.faceReader,
     salaryAccounts: opts.salaryAccounts,
@@ -94,7 +103,9 @@ export function createServices(
     testAccount: opts.testAccount,
     cards: opts.cards,
     idSecrets: opts.idSecrets,
-    accounts: createAccountStore(opts.db),
+    // A missed message only means admin pages show the new member on the next load.
+    accounts: createAccountStore(opts.db, (id) => opts.realtime.publish(id).catch(() => {})),
+    twoFactor: createTwoFactorStore(opts.db),
     admin: createAdminStore(opts.db),
     kyc: createKycStore(opts.db),
     async setOnboarding(userId, stage) {

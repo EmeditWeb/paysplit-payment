@@ -1006,17 +1006,23 @@ export function AdminLogin({
   submitting,
   step,
   message,
+  onSignOut,
 }: AccountForm & {
   recovery?: boolean;
-  /** "code": Clerk emailed a sign-in code. "reset": Clerk emailed a password reset code. */
-  step?: "code" | "reset";
+  /**
+   * "code": Clerk emailed a sign-in code. "reset": Clerk emailed a password reset code. "two-factor": a code from the
+   * authenticator app.
+   */
+  step?: "code" | "reset" | "two-factor";
   message?: string;
+  /** Leaves the two-factor step to sign in as someone else. */
+  onSignOut?: () => void;
 }) {
   const code = (
     <Input
-      label="Verification code"
+      label={step === "two-factor" ? "Authenticator or backup code" : "Verification code"}
       name="code"
-      inputMode="numeric"
+      inputMode={step === "two-factor" ? "text" : "numeric"}
       autoComplete="one-time-code"
       placeholder="000000"
       required
@@ -1033,11 +1039,13 @@ export function AdminLogin({
           <header className="mb-6 text-center">
             <h1 className="text-2xl font-medium">{recovery ? "Forgot password?" : "Welcome back!"}</h1>
             <p className="mt-1 text-sm text-gray-700">
-              {step
-                ? "Enter the code we emailed you."
-                : recovery
-                  ? "Enter your admin email to receive reset instructions."
-                  : "Please enter your details, to log in to your account"}
+              {step === "two-factor"
+                ? "Enter the 6-digit code from your authenticator app, or a backup code."
+                : step
+                  ? "Enter the code we emailed you."
+                  : recovery
+                    ? "Enter your admin email to receive reset instructions."
+                    : "Please enter your details, to log in to your account"}
             </p>
             {message ? (
               <p role="alert" className="mt-3 text-sm text-danger">
@@ -1095,6 +1103,11 @@ export function AdminLogin({
               <Button className="h-[60px] w-full" type="submit" disabled={submitting}>
                 {recovery && !step ? "Send reset instructions" : "Confirm"}
               </Button>
+              {step === "two-factor" ? (
+                <Button type="button" variant="text" className="mt-2 min-h-11 w-full" onClick={onSignOut}>
+                  Back to sign in
+                </Button>
+              ) : null}
             </div>
           </form>
         </main>

@@ -276,9 +276,12 @@ export function AuthScreen({
                 ) : null}
                 {flow === "verify-email" ? (
                   <div className="text-center">
-                    <Button variant="text" className="min-h-11" onClick={onResend}>
-                      Didn’t get a code? Click to resend.
-                    </Button>
+                    <p className="text-sm text-field-hint">
+                      Didn’t get a code?{" "}
+                      <Button variant="text" className="min-h-11 px-1 hover:no-underline" onClick={onResend}>
+                        Click to resend
+                      </Button>
+                    </p>
                   </div>
                 ) : null}
               </ScreenForm>

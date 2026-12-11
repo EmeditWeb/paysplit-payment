@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
-import { loadBanks, loadMember, loadSplit, loadTransactions } from "@/live/account";
+import { notFound } from "next/navigation";
+import { loadBanks, loadSplit, loadTransactions } from "@/live/account";
 import { LiveDestinationDetail } from "@/live/split-views";
 import { LiveUnavailable } from "@/live/unavailable";
 
@@ -10,8 +10,6 @@ export const metadata: Metadata = {
 };
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  const member = await loadMember();
-  if (member.onboarding === "kyc") redirect("/kyc");
   const { id } = await params;
   const [split, banks, transactions] = await Promise.all([
     loadSplit(),

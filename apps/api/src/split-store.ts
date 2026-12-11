@@ -21,6 +21,7 @@ import { DestinationHasRule, RuleHasHistory, type SplitStore } from "./services.
 export function createSplitStore(db: Db): SplitStore {
   const ruleNames = {
     rule: splitRules,
+    kycStatus: members.kycStatus,
     walletName: wallets.name,
     beneficiaryName: beneficiaries.name,
     allocated: sql<string>`(select coalesce(sum(${splitItems.amountKobo}), 0) from ${splitItems}
@@ -31,10 +32,13 @@ export function createSplitStore(db: Db): SplitStore {
     db
       .select(ruleNames)
       .from(splitRules)
+      .innerJoin(members, eq(members.id, splitRules.memberId))
       .leftJoin(wallets, eq(wallets.id, splitRules.walletId))
       .leftJoin(beneficiaries, eq(beneficiaries.id, splitRules.beneficiaryId));
   const named = (r: Awaited<ReturnType<typeof rules>>[number]) => ({
     ...r.rule,
+    // Nothing runs before the member is verified, so until then a rule that is on is still a draft.
+    status: r.rule.status === "active" && r.kycStatus !== "approved" ? ("draft" as const) : r.rule.status,
     destinationName: r.walletName ?? r.beneficiaryName ?? "",
     allocatedThisMonthKobo: BigInt(r.allocated),
   });

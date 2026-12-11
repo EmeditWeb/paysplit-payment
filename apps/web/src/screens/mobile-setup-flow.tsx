@@ -11,15 +11,18 @@ const steps = [
 export function MobileSetupSteps({
   welcome = false,
   completed,
+  setupDone = false,
 }: {
   welcome?: boolean;
   completed: 1 | 2 | 3;
+  /** The last step can be finished before the identity check. */
+  setupDone?: boolean;
 }) {
   return (
     <ol className="grid list-none gap-2.5" aria-label="Account setup steps">
       {steps.slice(welcome ? 1 : 0).map(({ label, detail }, index) => {
         const step = welcome ? index + 1 : index;
-        const done = !welcome && step < completed;
+        const done = !welcome && (step < completed || (setupDone && step === 2));
         const current = step === completed;
         return (
           <li
@@ -61,9 +64,11 @@ const progress = {
 export function MobileSetupFlow({
   stage,
   completeAction,
+  setupDone = false,
 }: {
   stage: keyof typeof progress;
   completeAction?: ReactNode;
+  setupDone?: boolean;
 }) {
   const state = progress[stage];
   return (
@@ -121,11 +126,18 @@ export function MobileSetupFlow({
           </p>
         </div>
       </div>
-      <MobileSetupSteps completed={state.done} />
+      <MobileSetupSteps completed={state.done} setupDone={setupDone} />
       {stage === "verified" && completeAction ? (
         completeAction
       ) : (
-        <ActionLink href={state.href}>{state.label}</ActionLink>
+        <>
+          <ActionLink href={state.href}>{state.label}</ActionLink>
+          {stage === "kyc" && !setupDone ? (
+            <ActionLink outline href="/setup">
+              Set up your split first
+            </ActionLink>
+          ) : null}
+        </>
       )}
     </section>
   );

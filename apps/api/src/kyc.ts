@@ -54,10 +54,7 @@ export function createKyc(
   async function state(member: ClerkMember): Promise<KycState> {
     const { member: row, check, account } = await s.kyc.state(member.id);
     // Every page asks for this first, so a new sign-up gets their record and account ID on their first visit.
-    if (!row) {
-      await s.accounts.ensure(member);
-      await announce(member.id);
-    }
+    if (!row) await s.accounts.ensure(member);
     const status: KycStatus = row?.kycStatus ?? "not_started";
     // Approved, but Clerk couldn't be told at the time: unlock the app now.
     if (status === "approved" && onboardingFrom(member.publicMetadata) === "kyc")
@@ -227,9 +224,12 @@ export function createKyc(
       ...member,
       publicMetadata: { ...(member.publicMetadata as object | null), onboarding: "setup" },
     };
+    const split = createSplit(s);
     await Promise.all([
       ensureSalaryAccount(unlocked).catch(failed),
-      createSplit(s).card(unlocked).catch(failed),
+      split.card(unlocked.id).catch(failed),
+      // Anyone who set up their split before this is done now, so nothing is left to unlock.
+      split.setup(unlocked.id).catch(failed),
     ]);
     return state(unlocked);
   }

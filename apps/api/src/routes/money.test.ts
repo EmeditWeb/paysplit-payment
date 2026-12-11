@@ -1,4 +1,4 @@
-import type { MoneySummary, NotificationView } from "@paysplit/contracts";
+import { AppError, type MoneySummary, type NotificationView } from "@paysplit/contracts";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { loadEnv } from "../env.js";
@@ -48,25 +48,33 @@ beforeEach(async () => {
   );
   const m = fake.members.get("user_1");
   if (m) fake.members.set("user_1", { ...m, kycStatus: "approved" });
+  fake.money.published.length = 0;
 });
 
 describe("who gets in", () => {
+  const unverified = { Authorization: "Bearer other" };
   it.each([
-    ["GET", "/money/summary"],
-    ["GET", "/transactions"],
-    ["GET", `/transactions/${crypto.randomUUID()}`],
-    ["GET", `/transactions/${crypto.randomUUID()}/receipt`],
     ["GET", "/statements?from=2026-12-01&to=2026-12-10"],
     ["POST", "/split-runs"],
     ["POST", "/wallet-moves"],
     ["POST", "/test-salaries"],
-    ["GET", "/notifications"],
-    ["POST", `/notifications/${crypto.randomUUID()}/read`],
-    ["POST", "/notifications/read"],
-    ["GET", "/realtime"],
   ])("%s %s needs a signed-in, verified member", async (method, path) => {
     expect((await call(method, path, undefined, {})).status).toBe(401);
-    expect((await call(method, path, undefined, { Authorization: "Bearer other" })).status).toBe(403);
+    expect((await call(method, path, undefined, unverified)).status).toBe(403);
+  });
+
+  it.each([
+    ["GET", "/money/summary", 200],
+    ["GET", "/transactions", 200],
+    ["GET", `/transactions/${crypto.randomUUID()}`, 404],
+    ["GET", `/transactions/${crypto.randomUUID()}/receipt`, 404],
+    ["GET", "/notifications", 200],
+    ["POST", `/notifications/${crypto.randomUUID()}/read`, 204],
+    ["POST", "/notifications/read", 400],
+    ["GET", "/realtime", 200],
+  ])("%s %s is open to members who are not verified yet", async (method, path, status) => {
+    expect((await call(method, path, undefined, {})).status).toBe(401);
+    expect((await call(method, path, undefined, unverified)).status).toBe(status);
   });
 });
 
@@ -80,6 +88,37 @@ describe("test salary", () => {
   it("says it is on its way when the provider is slow", async () => {
     fake.services.payments = { ...fake.services.payments, findPayIn: async () => null };
     expect(await service().sendTestSalary(ada, 500_000n)).toEqual({ status: "on_its_way" });
+  });
+
+  it("answers at once, and the salary arrives afterwards", async () => {
+    let land = () => {};
+    const landed = new Promise<void>((resolve) => {
+      land = resolve;
+    });
+    const { findPayIn } = fake.services.payments;
+    fake.services.payments = {
+      ...fake.services.payments,
+      findPayIn: async (by) => {
+        await landed;
+        return findPayIn(by);
+      },
+    };
+    expect((await call("POST", "/test-salaries", { money: ngn(5000) })).status).toBe(202);
+    expect(fake.money.salaries).toEqual([]);
+    land();
+    await fake.settle();
+    expect(fake.money.salaries).toMatchObject([{ memberId: "user_1", amountKobo: 500_000n }]);
+    expect(fake.money.published).toContain("user_1");
+  });
+
+  it("says so when the payment can't start", async () => {
+    fake.services.payments = {
+      ...fake.services.payments,
+      startTestPayIn: async () => {
+        throw new AppError("SERVICE_UNAVAILABLE");
+      },
+    };
+    expect((await call("POST", "/test-salaries", { money: ngn(5000) })).status).toBe(503);
   });
 
   it("does not exist with live keys", async () => {
@@ -209,6 +248,19 @@ describe("payouts", () => {
     fake.money.broken.push("salary:user_1");
     expect(await service().dailyCheck()).toEqual({ payIns: 1, failed: 0, payouts: 0, brokenAccounts: 1 });
     expect(fake.money.salaries).toHaveLength(1);
+  });
+});
+
+describe("speed", () => {
+  it("looking at money never waits for Clerk or the bank", async () => {
+    await call("GET", "/money/summary");
+    const asked = fake.calls.getMember;
+    const overdue = { memberId: "user_1", reference: "ps-slow", status: "in_flight" };
+    fake.money.payouts.push(overdue as (typeof fake.money.payouts)[number]);
+    fake.services.payments = { ...fake.services.payments, findPayout: () => new Promise(() => {}) };
+    for (const path of ["/money/summary", "/transactions", "/notifications", "/wallets", "/split-rules"])
+      expect((await call("GET", path)).status).toBe(200);
+    expect(fake.calls.getMember).toBe(asked);
   });
 });
 

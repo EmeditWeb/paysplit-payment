@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 
 export default async function Page() {
   const [member, kyc] = await Promise.all([loadMember(), loadKyc()]);
-  if (member.onboarding === "setup" || kyc?.status === "approved") redirect("/setup");
   if (member.onboarding === "verified") redirect("/dashboard");
+  if (member.onboarding === "setup" || kyc?.status === "approved") redirect("/setup");
   return kyc ? (
     <LiveKyc initial={kyc} />
   ) : (

@@ -17,8 +17,14 @@ describe("checking who is signed in", () => {
   beforeEach(() => vi.resetAllMocks());
 
   it("gives the member behind a good token", async () => {
-    clerk.verifyToken.mockResolvedValue({ sub: "user_1" });
-    expect(await services.verifySession("t")).toBe("user_1");
+    clerk.verifyToken.mockResolvedValue({ sub: "user_1", sid: "sess_1", fva: [3, -1] });
+    expect(await services.verifySession("t")).toEqual({
+      id: "sess_1",
+      userId: "user_1",
+      passwordMinutesAgo: 3,
+    });
+    clerk.verifyToken.mockResolvedValue({ sub: "user_1", sid: "sess_1", fva: [-1, -1] });
+    expect(await services.verifySession("t")).toMatchObject({ passwordMinutesAgo: null });
   });
 
   it.each(["token-expired", "token-invalid-signature", "token-invalid-authorized-parties"])(

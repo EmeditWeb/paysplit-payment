@@ -13,6 +13,7 @@ import {
   type SetupState,
   type SplitRuleView,
   type TransactionView,
+  type TwoFactorState,
   type WalletView,
 } from "@paysplit/contracts";
 import { greeting, type Money } from "@paysplit/ui";
@@ -32,10 +33,17 @@ export type Member = {
   avatarUrl: string | null;
 };
 
-/** The signed-in member as Clerk knows them, fetched once per request. The (app) layout guarantees a session. */
+/** Whether two-factor is on, and whether this sign-in still owes a code. */
+export const loadTwoFactor = cache(() => load<TwoFactorState>("/v1/two-factor"));
+
+/**
+ * The signed-in member as Clerk knows them, fetched once per request. The (app) layout guarantees a session. A sign-in
+ * that still owes a two-factor code is sent to give it; the API refuses it everything else anyway.
+ */
 export const loadMember = cache(async (): Promise<Member> => {
-  const user = await currentUser();
+  const [user, twoFactor] = await Promise.all([currentUser(), loadTwoFactor()]);
   if (!user) redirect("/sign-in");
+  if (twoFactor && !twoFactor.passed) redirect("/two-factor");
   return {
     firstName: user.firstName ?? "",
     lastName: user.lastName ?? "",

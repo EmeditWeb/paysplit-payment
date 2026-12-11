@@ -13,6 +13,13 @@ const limits: Limit[] = [
   // Answers with the name on any bank account, so it could be used to fish for names.
   { name: "account-name", on: /^(POST|PUT) \/v1\/beneficiaries(\/|$)/, max: 30, seconds: 3600 },
   { name: "test-salary", on: /^POST \/v1\/.*test-salaries$/, max: 5, seconds: 60 },
+  // Six digits can be guessed with enough tries.
+  {
+    name: "two-factor",
+    on: /^POST \/v1\/two-factor\/(confirm|verify|backup-codes|turn-off)$/,
+    max: 10,
+    seconds: 900,
+  },
   // Each one is a paid call to a provider.
   { name: "identity", on: /^POST \/v1\/kyc\/identity$/, max: 5, seconds: 60 },
   { name: "face-check", on: /^POST \/v1\/kyc\/liveness/, max: 10, seconds: 60 },

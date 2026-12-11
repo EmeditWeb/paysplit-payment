@@ -9,21 +9,15 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const member = await loadMember();
-  const verified = member.onboarding !== "kyc";
-  const [kyc, split, money] = await Promise.all([
-    loadKyc(),
-    verified ? loadSplit() : null,
-    verified ? loadMoney() : null,
-  ]);
+  const [member, kyc, split, money] = await Promise.all([loadMember(), loadKyc(), loadSplit(), loadMoney()]);
   // Never show a zero balance because something failed to load.
-  if (verified && !(split && money)) return <LiveUnavailable title="Dashboard" active="/dashboard" />;
-  const setup = split?.setup;
+  if (!split || !money) return <LiveUnavailable title="Dashboard" active="/dashboard" />;
+  const { setup } = split;
   return (
     <LiveDashboard
       data={dashboardData(member, kyc, split, money)}
-      // Only offered in test mode, and only once there are rules to run.
-      testSalary={!!setup?.testAccount && setup.nextStep === "complete"}
+      // Only offered in test mode, to verified members, and only once there are rules to run.
+      testSalary={!!setup.testAccount && setup.nextStep === "complete" && kyc?.status === "approved"}
     />
   );
 }

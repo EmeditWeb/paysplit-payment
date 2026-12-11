@@ -75,16 +75,54 @@ const endpoints: [string, string][] = [
   ["POST", "/split-rules"],
   ["PATCH", `/split-rules/${crypto.randomUUID()}`],
   ["DELETE", `/split-rules/${crypto.randomUUID()}`],
+];
+const cardEndpoints: [string, string][] = [
   ["POST", "/card"],
   ["GET", "/card/number"],
 ];
 
 describe("who gets in", () => {
-  it.each(endpoints)("%s %s needs a session and an approved identity", async (method, path) => {
-    expect((await call(method, path, undefined, null)).status).toBe(401);
+  const unverify = () => {
     const m = fake.members.get("user_1");
     if (m) fake.members.set("user_1", { ...m, kycStatus: "pending_review" });
+    fake.onboarding.set("user_1", "kyc");
+  };
+
+  it.each([...endpoints, ...cardEndpoints])("%s %s needs a session", async (method, path) => {
+    expect((await call(method, path, undefined, null)).status).toBe(401);
+  });
+
+  it.each(cardEndpoints)("%s %s also needs an approved identity", async (method, path) => {
+    unverify();
     expect((await call(method, path)).status).toBe(403);
+  });
+
+  it("lets a brand new member set everything up, but keeps the rule a draft until they are verified", async () => {
+    fake.members.delete("user_1");
+    fake.onboarding.delete("user_1");
+    await json(call("PUT", "/setup/salary-source", source));
+    const w = await newWallet();
+    await newPayee();
+    const r = await json<SplitRuleView>(call("POST", "/split-rules", rule(w.id, { status: "active" })), 201);
+    expect(r.status).toBe("draft");
+    expect((await call("PATCH", `/split-rules/${r.id}`, { status: "active" })).status).toBe(403);
+    expect((await call("PATCH", `/split-rules/${r.id}`, { name: "School" })).status).toBe(200);
+    // Setup is complete, and money is still locked.
+    expect((await json<SetupState>(call("GET", "/setup"))).nextStep).toBe("complete");
+    expect(fake.onboarding.get("user_1")).toBeUndefined();
+    for (const [path, sent] of [
+      ["/split-runs", undefined],
+      ["/test-salaries", { money: naira(1000) }],
+      ["/wallet-moves", { walletId: w.id, money: naira(1), key: crypto.randomUUID() }],
+    ] as const)
+      expect((await call("POST", path, sent)).status).toBe(403);
+
+    await verify("user_1");
+    expect((await json<{ data: SplitRuleView[] }>(call("GET", "/split-rules"))).data[0]?.status).toBe(
+      "active",
+    );
+    await json(call("GET", "/setup"));
+    expect(fake.onboarding.get("user_1")).toBe("verified");
   });
 });
 

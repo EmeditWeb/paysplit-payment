@@ -10,7 +10,6 @@ import {
   RealtimeAccess,
   StatementQuery,
   TestSalaryInput,
-  TestSalaryResult,
   TransactionQuery,
   TransactionView,
   WalletMoveInput,
@@ -20,7 +19,7 @@ import { validationHook } from "../errors.js";
 import type { Logger } from "../logger.js";
 import { createMoney } from "../money.js";
 import type { Services } from "../services.js";
-import { type MemberEnv, requireVerified } from "./session.js";
+import { loadMember, requireAccount, requireVerified, type SessionEnv } from "./session.js";
 
 const security = [{ bearer: [] }];
 const ok = <T extends z.ZodType>(description: string, schema: T) => ({
@@ -131,11 +130,11 @@ const routes = {
     tags,
     summary: "Send yourself a test salary (test mode only)",
     description:
-      "Makes a test bank transfer at Flutterwave and waits for it to be confirmed, then splits it. No real money moves. 404 with live keys.",
+      "Starts a test bank transfer at Flutterwave and answers at once. When it is confirmed it is split, and open pages hear about it through `/v1/realtime`. No real money moves. 404 with live keys.",
     security,
     request: json(TestSalaryInput),
     responses: {
-      200: ok("Sent", TestSalaryResult),
+      202: { description: "Started" },
       400: problem("Invalid amount"),
       404: problem("Not in test mode"),
       429: problem("Daily limit reached"),
@@ -181,32 +180,30 @@ const routes = {
 };
 
 export function moneyRoutes(services: Services | undefined, logger: Logger) {
-  const app = new OpenAPIHono<MemberEnv>({ defaultHook: validationHook });
+  const app = new OpenAPIHono<SessionEnv>({ defaultHook: validationHook });
+  // Looking at your own money, which is empty until you are verified, is open to every member. Moving it is not.
+  const account = requireAccount(services);
+  for (const path of ["/money", "/transactions", "/notifications", "/realtime"]) {
+    app.use(path, account);
+    app.use(`${path}/*`, account);
+  }
   const verified = requireVerified(services);
-  for (const path of [
-    "/money",
-    "/transactions",
-    "/statements",
-    "/split-runs",
-    "/wallet-moves",
-    "/test-salaries",
-    "/notifications",
-    "/realtime",
-  ]) {
+  for (const path of ["/statements", "/split-runs", "/wallet-moves", "/test-salaries"]) {
     app.use(path, verified);
     app.use(`${path}/*`, verified);
   }
   const money = () => createMoney(services as Services, logger);
+  const profile = (userId: string) => loadMember(services as Services, userId);
 
   return (
     app
-      // Both first ask the provider about payouts that should have finished by now, in case a webhook never came.
+      // Both also ask the provider about payouts that should have finished by now, in case a webhook never came.
       .openapi(routes.summary, async (c) => {
-        await money().reconcile(overdueMs, c.get("userId"));
+        money().reconcileLater(overdueMs, c.get("userId"));
         return c.json(await money().summary(c.get("userId")), 200);
       })
       .openapi(routes.transactions, async (c) => {
-        await money().reconcile(overdueMs, c.get("userId"));
+        money().reconcileLater(overdueMs, c.get("userId"));
         return c.json(await money().transactions(c.get("userId"), c.req.valid("query")), 200);
       })
       .openapi(routes.transaction, async (c) =>
@@ -214,13 +211,13 @@ export function moneyRoutes(services: Services | undefined, logger: Logger) {
       )
       .openapi(routes.receipt, async (c) => {
         const { id } = c.req.valid("param");
-        const file = await money().receipt(c.get("member"), id);
+        const file = await money().receipt(await profile(c.get("userId")), id);
         return c.body(new Uint8Array(file), 200, pdfHeaders(`paysplit-receipt-${id.slice(0, 8)}`));
       })
       .openapi(routes.statement, async (c) => {
         const period = c.req.valid("query");
         await money().reconcile(overdueMs, c.get("userId"));
-        const file = await money().statement(c.get("member"), period);
+        const file = await money().statement(await profile(c.get("userId")), period);
         return c.body(
           new Uint8Array(file),
           200,
@@ -240,12 +237,13 @@ export function moneyRoutes(services: Services | undefined, logger: Logger) {
         });
         return c.json(await money().summary(c.get("userId")), 200);
       })
-      .openapi(routes.testSalary, async (c) =>
-        c.json(
-          await money().sendTestSalary(c.get("member"), BigInt(c.req.valid("json").money.amountMinor)),
-          200,
-        ),
-      )
+      .openapi(routes.testSalary, async (c) => {
+        await money().testSalaryLater(
+          await profile(c.get("userId")),
+          BigInt(c.req.valid("json").money.amountMinor),
+        );
+        return c.body(null, 202);
+      })
       .openapi(routes.notifications, async (c) =>
         c.json({ data: await money().notifications(c.get("userId")), nextCursor: null }, 200),
       )
