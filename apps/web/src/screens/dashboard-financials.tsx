@@ -12,6 +12,12 @@ const colors = { blue: "var(--color-primary-500)", green: "var(--color-charcoal)
 const panel = "min-w-0 rounded-[18px] bg-surface p-3 md:border md:border-border md:p-5";
 const zero: Money = { amountMinor: 0, currency: "NGN" };
 
+/**
+ * How far each partition stops short of the next, out of 10,000 around the ring. The rounded ends reach 4.5 units past
+ * each stroke (about 93 out of 10,000 on this ring), so this leaves a clear gap between the two parts, as in Figma.
+ */
+const partitionGap = 160;
+
 export function dashboardMoney(value: Money) {
   return formatMoney(value).replace(/\.00$/, "");
 }
@@ -108,8 +114,8 @@ export function SalaryPartition({
                   stroke={tone === "blue" ? colors.blue : colors.green}
                   strokeWidth="9"
                   strokeLinecap="round"
-                  strokeDasharray={`${Math.max(1, share - 140)} 10000`}
-                  strokeDashoffset="-70"
+                  strokeDasharray={`${Math.max(1, share - 2 * partitionGap)} 10000`}
+                  strokeDashoffset={-partitionGap}
                   transform={
                     tone === "blue"
                       ? "translate(200 0) scale(-1 1) rotate(-90 100 100)"
