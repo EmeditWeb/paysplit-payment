@@ -14,9 +14,9 @@ const zero: Money = { amountMinor: 0, currency: "NGN" };
 
 /**
  * How far each partition stops short of the next, out of 10,000 around the ring. The rounded ends reach 4.5 units past
- * each stroke (about 93 out of 10,000 on this ring), so this leaves a clear gap between the two parts, as in Figma.
+ * each stroke (about 93 out of 10,000 on this ring), so this leaves a small gap between the two parts, as in Figma.
  */
-const partitionGap = 160;
+const partitionGap = 126;
 
 export function dashboardMoney(value: Money) {
   return formatMoney(value).replace(/\.00$/, "");

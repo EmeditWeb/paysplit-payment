@@ -236,6 +236,7 @@ export function LiveKyc({ initial, loadError }: { initial: KycState | null; load
 
   async function capture() {
     if (!challenge) {
+      say(""); // Phones only allow speech that starts from a tap, so open the voice now for the instructions to come.
       setSubmitting(true);
       try {
         setChallenge(await kycApi.challenge(await getToken()));
@@ -262,6 +263,11 @@ export function LiveKyc({ initial, loadError }: { initial: KycState | null; load
 
   const inReview = state?.nextStep === "review" || state?.nextStep === "rejected";
   const prompt = challenge?.prompts[frames.current.length];
+  // Read each instruction aloud, so the member can keep looking at the camera.
+  useEffect(() => {
+    if (prompt) say(prompt.text);
+  }, [prompt]);
+  useEffect(() => () => window.speechSynthesis?.cancel(), []);
   return (
     <>
       <KycScreen
@@ -313,6 +319,17 @@ export function LiveKyc({ initial, loadError }: { initial: KycState | null; load
       {notice}
     </>
   );
+}
+
+/** Speaks with the browser's own voice. Does nothing where the browser has none. */
+function say(words: string) {
+  const voice = typeof window === "undefined" ? undefined : window.speechSynthesis;
+  if (!voice) return;
+  voice.cancel();
+  const line = new SpeechSynthesisUtterance(words);
+  line.lang = "en-GB";
+  line.rate = 0.95;
+  voice.speak(line);
 }
 
 const text = (values: FormValues, name: string) => String(values[name] ?? "").trim();
