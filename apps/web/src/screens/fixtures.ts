@@ -8,7 +8,7 @@ export type Transaction = {
   createdAt: string;
   money: Money;
   status: "successful" | "pending" | "failed" | "retrying";
-  destinationType: "wallet" | "beneficiary" | "salary";
+  destinationType: "wallet" | "beneficiary" | "salary" | "transfer";
   /** Why it failed, when it did. */
   reason?: string | null;
 };

@@ -271,6 +271,43 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
     });
   });
 
+  it("sends money between members once per key, never more than the sender has, and both see it", async () => {
+    await rolledBack(async ({ a, b, money, balance, settled }, tx) => {
+      const username = `b${Date.now().toString(36)}`.slice(0, 20);
+      await tx
+        .update(members)
+        .set({ kycStatus: "approved", username, firstName: "Bola", lastName: "Adeyemi" })
+        .where(eq(members.id, b));
+      await money.receive(pay(a));
+      await settled();
+      const before = await balance(accounts.salary(a));
+      expect(await money.recipient(a, `@${username.toUpperCase()}`)).toMatchObject({
+        name: "Bola A.",
+        username,
+      });
+
+      const send = { to: username, amountKobo: naira(10_000), key: crypto.randomUUID() };
+      await money.sendToMember(a, send);
+      await money.sendToMember(a, send);
+      expect(await balance(accounts.salary(a))).toBe(before - naira(10_000));
+      expect(await balance(accounts.salary(b))).toBe(naira(10_000));
+
+      await expect(
+        money.sendToMember(a, { ...send, key: crypto.randomUUID(), amountKobo: before }),
+      ).rejects.toMatchObject({ code: "VALIDATION_FAILED" });
+      await expect(
+        money.sendToMember(b, { to: username, amountKobo: 1n, key: crypto.randomUUID() }),
+      ).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
+
+      const sent = (await money.transactions(a, { type: "transfer" })).data;
+      const got = (await money.transactions(b, { type: "transfer" })).data;
+      expect(sent).toMatchObject([{ title: "To Bola Adeyemi", money: { amountMinor: -1_000_000 } }]);
+      expect(got).toMatchObject([{ title: "From T Est", money: { amountMinor: 1_000_000 } }]);
+    });
+  });
+
   it("remembers a webhook it has finished", async () => {
     await rolledBack(async ({ a, store }) => {
       const key = { provider: "simulated" as const, eventId: `charge:${a}` };

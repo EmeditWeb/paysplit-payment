@@ -4,7 +4,7 @@ import { PositiveMoney } from "./split.js";
 
 /** Money that has moved: salaries in, splits out, and what is left. */
 
-export const transactionTypes = ["salary", "wallet", "beneficiary"] as const;
+export const transactionTypes = ["salary", "wallet", "beneficiary", "transfer"] as const;
 export const TransactionView = z.object({
   id: z.uuid(),
   reference: z.string(),
@@ -93,6 +93,31 @@ export const TestSalaryInput = z.object({
     "Send ₦5,000,000 or less.",
   ),
 });
+/** "@ada", "ada" or a 9-digit PaySplit account ID. */
+const Recipient = z
+  .string()
+  .trim()
+  .min(3, "Enter a username or account ID.")
+  .max(21, "Enter a username or account ID.");
+
+export const TransferRecipientQuery = z.object({ to: Recipient });
+
+/** Enough to be sure it's the right person, without giving away their full name. */
+export const TransferRecipient = z.object({
+  name: z.string(),
+  username: z.string().nullable(),
+  accountId: z.string(),
+});
+export type TransferRecipient = z.infer<typeof TransferRecipient>;
+
+export const TransferInput = z.object({
+  to: Recipient,
+  money: PositiveMoney,
+  /** Made once per form; sending the same key again never sends the money twice. */
+  key: z.uuid(),
+});
+export type TransferInput = z.infer<typeof TransferInput>;
+
 export const WalletMoveInput = z.object({
   walletId: z.uuid(),
   money: PositiveMoney,

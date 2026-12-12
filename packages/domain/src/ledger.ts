@@ -38,7 +38,8 @@ export type JournalKind =
   | "reserve_payout"
   | "settle_payout"
   | "reverse_payout"
-  | "wallet_to_salary";
+  | "wallet_to_salary"
+  | "member_transfer";
 
 export type JournalEntry = Readonly<{
   /** Unique per entry; posting the same reference twice is how a retry is detected. */
@@ -110,6 +111,15 @@ export const entries = {
       { account: accounts.wallet(o.walletId), amountKobo: positive(o.amountKobo) },
       { account: accounts.salary(o.userId), amountKobo: -o.amountKobo },
     ]),
+  /** One member sends money to another, from salary account to salary account. Nothing leaves PaySplit. */
+  memberTransfer: (o: { reference: string; fromId: string; toId: string; amountKobo: bigint }) => {
+    if (o.fromId === o.toId)
+      throw new DomainError("INVALID_RULE", "A member can't send money to themselves.");
+    return journal(o.reference, "member_transfer", [
+      { account: accounts.salary(o.fromId), amountKobo: positive(o.amountKobo) },
+      { account: accounts.salary(o.toId), amountKobo: -o.amountKobo },
+    ]);
+  },
 };
 
 /** Net debits per account across many entries; the basis for balances and for reconciliation. */

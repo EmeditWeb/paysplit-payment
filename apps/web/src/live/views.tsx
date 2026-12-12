@@ -20,7 +20,7 @@ import { ApiError } from "./api";
 import { type CameraHandle, LiveCamera } from "./camera";
 import { useConfirmIdentity } from "./confirm-identity";
 import { kycApi, type LivenessChallenge } from "./kyc-api";
-import { TestSalary } from "./money-actions";
+import { SendMoney, TestSalary } from "./money-actions";
 import { useNotice } from "./notice";
 import { uploadPhoto } from "./photo";
 import { moneyApi, savePreferences, saveUsername, splitApi } from "./split-api";
@@ -57,8 +57,15 @@ export function LiveDashboard({
     <>
       <DashboardScreen
         data={data}
-        {...(testSalary
-          ? { accountAction: (close) => <TestSalary received={data.received} onSent={close} /> }
+        {...(data.salaryAccount.status === "active"
+          ? {
+              accountAction: (close) => (
+                <>
+                  {testSalary ? <TestSalary received={data.received} onSent={close} /> : null}
+                  <SendMoney />
+                </>
+              ),
+            }
           : {})}
         onReadNotification={(id) => saveRead((token) => moneyApi.readNotification(token, id))}
         onReadAllNotifications={(upTo) => saveRead((token) => moneyApi.readNotifications(token, upTo))}

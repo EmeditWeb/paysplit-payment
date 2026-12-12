@@ -66,6 +66,9 @@ const notificationView = (n: Notification): NotificationView => ({
 });
 
 /** Salaries in, splits, payouts and what the member sees of them. */
+/** The most one member can send another in one go. */
+const maxTransferKobo = 100_000_000n;
+
 export function createMoney(
   s: Services,
   log: Pick<Logger, "info" | "warn" | "error">,
@@ -233,6 +236,46 @@ export function createMoney(
         throw new AppError("CONFLICT", { message: "There's nothing left for your rules to split." });
       // The ledger is settled. The bank transfers it queued go out after the answer.
       later("run now", Promise.all([changed(memberId), sendPayouts(memberId)]));
+    },
+
+    /** Who a username or account ID belongs to, so the sender can check before sending. */
+    async recipient(memberId: string, to: string) {
+      const found = await s.money.findRecipient(to);
+      if (!found || found.id === memberId)
+        throw new AppError("NOT_FOUND", {
+          message:
+            found?.id === memberId
+              ? "That's your own account."
+              : "No verified PaySplit member has that username or account ID.",
+        });
+      return {
+        name: `${found.firstName} ${found.lastName.slice(0, 1)}${found.lastName ? "." : ""}`.trim(),
+        username: found.username,
+        accountId: found.accountId,
+      };
+    },
+
+    /** Instant: both salary accounts are inside PaySplit, so no bank is involved. Both members' pages reload. */
+    async sendToMember(memberId: string, input: { to: string; amountKobo: bigint; key: string }) {
+      if (input.amountKobo > maxTransferKobo)
+        throw new AppError("VALIDATION_FAILED", {
+          details: [{ field: "money", message: "You can send up to ₦1,000,000 at a time." }],
+        });
+      const found = await s.money.findRecipient(input.to);
+      if (!found || found.id === memberId)
+        throw new AppError("NOT_FOUND", {
+          message: "No verified PaySplit member has that username or account ID.",
+        });
+      await s.money
+        .sendToMember(memberId, { toId: found.id, amountKobo: input.amountKobo, key: input.key })
+        .catch((err: unknown) => {
+          if (err instanceof NotEnoughMoney)
+            throw new AppError("VALIDATION_FAILED", {
+              details: [{ field: "money", message: "You don't have that much in your salary account." }],
+            });
+          throw err;
+        });
+      later("member transfer", Promise.all([changed(memberId), changed(found.id)]));
     },
 
     async moveToSalary(memberId: string, input: { walletId: string; amountKobo: bigint; key: string }) {

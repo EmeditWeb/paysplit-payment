@@ -22,6 +22,7 @@ const types = [
   { key: "all", label: "All" },
   { key: "wallet", label: "Wallet" },
   { key: "beneficiary", label: "Beneficiary" },
+  { key: "transfer", label: "Transfers" },
 ] as const;
 export type LedgerFilter = (typeof types)[number]["key"];
 const transactionTime = new Intl.DateTimeFormat("en-NG", {
@@ -289,6 +290,7 @@ export function Ledger({
                       { key: "all", label: "All Transactions" },
                       { key: "wallet", label: "Wallets" },
                       { key: "beneficiary", label: "Beneficiaries" },
+                      { key: "transfer", label: "Transfers" },
                     ]
                   : types
               }

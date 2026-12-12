@@ -1,11 +1,15 @@
 "use client";
 
-import type { MoneySummary } from "@paysplit/contracts";
+import { useAuth } from "@clerk/nextjs";
+import type { MoneySummary, TransferRecipient } from "@paysplit/contracts";
 import { Button, type CursorPage, formatMoney, Modal, type Money } from "@paysplit/ui";
+import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import type { Transaction } from "@/screens/fixtures";
 import { Details, type FormValues, ScreenForm } from "@/screens/shared";
+import { useNotice } from "./notice";
 import { usePayments } from "./payments";
+import { moneyApi } from "./split-api";
 
 function Banner({ title, text, action }: { title: string; text: string; action: ReactNode }) {
   return (
@@ -59,6 +63,123 @@ export function TestSalary({ received, onSent }: { received: Money; onSent: () =
           ]}
         />
       </Modal>
+    </div>
+  );
+}
+
+type Draft = { to: string; money: Money; recipient: TransferRecipient; key: string };
+
+/**
+ * Sends money from the member's salary account to another verified member, found by username or account ID. The
+ * sender sees who it is before anything moves, so a typo can't send money to the wrong person.
+ */
+export function SendMoney() {
+  const { getToken } = useAuth();
+  const router = useRouter();
+  const [notice, show] = useNotice("corner");
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const close = () => {
+    setOpen(false);
+    setDraft(null);
+    setError("");
+  };
+  const message = (err: unknown) =>
+    err instanceof Error ? err.message : "Something went wrong. Please try again.";
+
+  async function check(values: FormValues) {
+    const to = String(values.to ?? "").trim();
+    const money = values.money;
+    if (!to || typeof money !== "object" || !("amountMinor" in money)) return;
+    setBusy(true);
+    setError("");
+    try {
+      const recipient = await moneyApi.recipient(await getToken(), to);
+      setDraft({ to, money, recipient, key: crypto.randomUUID() });
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function send() {
+    if (!draft) return;
+    setBusy(true);
+    setError("");
+    try {
+      // The same key if this is pressed again, so the money is never sent twice.
+      await moneyApi.sendToMember(await getToken(), { to: draft.to, money: draft.money, key: draft.key });
+      show({ tone: "success", title: `${formatMoney(draft.money)} sent to ${draft.recipient.name}` });
+      close();
+      router.refresh();
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-2 grid gap-2">
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        Send to a PaySplit member
+      </Button>
+      <Modal
+        open={open}
+        onClose={close}
+        title={draft ? "Check before you send" : "Send to a PaySplit member"}
+        description={
+          draft
+            ? "The money leaves your salary account at once and can't be taken back."
+            : "Use their PaySplit username or account ID. It arrives at once."
+        }
+        {...(draft
+          ? {
+              actions: (
+                <>
+                  <Button variant="outline" disabled={busy} onClick={() => setDraft(null)}>
+                    Back
+                  </Button>
+                  <Button disabled={busy} onClick={() => void send()}>
+                    {busy ? "Sending…" : `Send ${formatMoney(draft.money)}`}
+                  </Button>
+                </>
+              ),
+            }
+          : {})}
+      >
+        {draft ? (
+          <Details
+            items={[
+              { label: "To", value: draft.recipient.name },
+              ...(draft.recipient.username
+                ? [{ label: "Username", value: `@${draft.recipient.username}` }]
+                : []),
+              { label: "Account ID", value: draft.recipient.accountId },
+              { label: "Amount", value: formatMoney(draft.money) },
+            ]}
+          />
+        ) : (
+          <ScreenForm
+            onSubmit={(values) => void check(values)}
+            submitting={busy}
+            label="Continue"
+            fields={[
+              { name: "to", label: "Username or account ID", placeholder: "e.g. @ada or 158010001" },
+              { name: "money", label: "Amount (₦)", format: "money", placeholder: "e.g. 50,000" },
+            ]}
+          />
+        )}
+        {error ? (
+          <p role="alert" className="mt-3 text-sm text-danger">
+            {error}
+          </p>
+        ) : null}
+      </Modal>
+      {notice}
     </div>
   );
 }

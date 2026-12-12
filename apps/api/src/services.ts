@@ -259,9 +259,16 @@ export type SplitStore = {
 };
 
 export type SplitPartRow = { type: "wallet" | "beneficiary"; name: string; amountKobo: bigint };
+export type Recipient = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  username: string | null;
+  accountId: string;
+};
 export type TransactionRow = {
   id: string;
-  type: "salary" | "wallet" | "beneficiary";
+  type: "salary" | "wallet" | "beneficiary" | "transfer";
   title: string;
   category: string;
   /** Positive came into the salary account, negative left it. */
@@ -324,6 +331,16 @@ export type MoneyStore = {
     memberId: string,
     input: { walletId: string; amountKobo: bigint; key: string },
   ): Promise<boolean>;
+  /** A verified member found by username (any case, with or without "@") or account ID. null if none. */
+  findRecipient(to: string): Promise<Recipient | null>;
+  /**
+   * Moves money between two members' salary accounts in one transaction. Throws `NotEnoughMoney`. The same key never
+   * sends twice: a repeat answers "repeat" and moves nothing.
+   */
+  sendToMember(
+    fromId: string,
+    input: { toId: string; amountKobo: bigint; key: string },
+  ): Promise<"sent" | "repeat">;
   summary(memberId: string): Promise<MoneySummaryRow>;
   transactions(
     memberId: string,

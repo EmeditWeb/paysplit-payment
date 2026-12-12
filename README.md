@@ -94,6 +94,8 @@ requires a staff account. [Staff portal](https://paysplit-admin.vercel.app)
 - **Setup checklist:** employer, expected monthly salary and payday, then first wallet, first beneficiary, first rule.
 - **Wallets:** internal pots (Savings, Rent, Emergency…) with optional targets and progress.
 - **Beneficiaries:** external bank accounts, with the account name confirmed by bank lookup before saving.
+- **Send to a member:** instant transfers between verified members by username or account ID. The sender sees the
+  first name and last initial before sending, and it is one balanced ledger entry, sent once per key.
 - **Split rules:** fixed amount or percentage, one rule per destination, priority 1 to 10, draft / active / paused.
 - **Automatic splits:** salary arrives, gets confirmed, then the split runs. There is also a **Run Now** button with a preview.
 - **Visibility:** dashboard, cash-flow and salary-partition charts, analytics, split history with per-rule breakdown,
@@ -273,20 +275,20 @@ Member calls use a Clerk session token in `Authorization: Bearer <token>`. The A
 the role, ownership or KYC eligibility required by each route. Errors use `{ "error": { "code", "message", "status", "requestId", "details" } }`.
 The `details` array is optional and can include field-level validation errors. Health probes are `GET /v1/health` and `GET /v1/ready`.
 
-| Area                       | Representative routes                                                                                                            |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Account                    | `/v1/me`, `/v1/me/username`, `/v1/me/username-suggestions`, `/v1/me/avatar`, `/v1/me/notification-preferences`                   |
-| Verification and setup     | `/v1/kyc`, `/v1/salary-account`, `/v1/setup`, `/v1/setup/salary-source`                                                          |
-| Destinations and rules     | `/v1/wallets`, `/v1/banks`, `/v1/beneficiaries`, `/v1/split-rules`                                                               |
-| Money and activity         | `/v1/money/summary`, `/v1/transactions`, `/v1/transactions/{id}/receipt`, `/v1/statements`, `/v1/split-runs`, `/v1/wallet-moves` |
-| Notifications and realtime | `/v1/notifications`, `/v1/realtime`                                                                                              |
-| Staff                      | `/v1/admin/summary`, `/v1/admin/members`, `/v1/admin/salaries`, `/v1/admin/audit-log`                                            |
+| Area                       | Representative routes                                                                                                                                                        |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account                    | `/v1/me`, `/v1/me/username`, `/v1/me/username-suggestions`, `/v1/me/avatar`, `/v1/me/notification-preferences`                                                               |
+| Verification and setup     | `/v1/kyc`, `/v1/salary-account`, `/v1/setup`, `/v1/setup/salary-source`                                                                                                      |
+| Destinations and rules     | `/v1/wallets`, `/v1/banks`, `/v1/beneficiaries`, `/v1/split-rules`                                                                                                           |
+| Money and activity         | `/v1/money/summary`, `/v1/transactions`, `/v1/transactions/{id}/receipt`, `/v1/statements`, `/v1/split-runs`, `/v1/wallet-moves`, `/v1/transfer-recipients`, `/v1/transfers` |
+| Notifications and realtime | `/v1/notifications`, `/v1/realtime`                                                                                                                                          |
+| Staff                      | `/v1/admin/summary`, `/v1/admin/members`, `/v1/admin/salaries`, `/v1/admin/audit-log`                                                                                        |
 
 [Interactive API reference](https://paysplit-api.vercel.app/docs) · [Deployed OpenAPI JSON](https://paysplit-api.vercel.app/v1/openapi.json)
 
 ### Wallet moves and retry protection
 
-`POST /v1/wallet-moves` takes an idempotency UUID in the JSON body as `key`.
+`POST /v1/wallet-moves` and `POST /v1/transfers` take an idempotency UUID in the JSON body as `key`.
 
 ```json
 {
@@ -317,16 +319,18 @@ Once a member turns it on, every new sign-in gets `403 TWO_FACTOR_REQUIRED` unti
 
 Too many requests get `429 Too Many Requests` (`RATE_LIMITED`) with a `Retry-After` header in seconds. Limits are per member:
 
-| What                                                | Limit                    |
-| --------------------------------------------------- | ------------------------ |
-| Anything that looks up the name on a bank account   | 30 an hour               |
-| ID number checks                                    | 5 a minute, and 5 a day  |
-| Two-factor codes                                    | 10 every 15 minutes      |
-| Test salaries                                       | 5 a minute, and 10 a day |
-| Face checks, photo uploads, showing the card number | 10 a minute each         |
-| PDF receipts and statements                         | 20 a minute              |
-| Every other change                                  | 60 a minute              |
-| Every other read                                    | 300 a minute             |
+| What                                                | Limit                       |
+| --------------------------------------------------- | --------------------------- |
+| Anything that looks up the name on a bank account   | 30 an hour                  |
+| ID number checks                                    | 5 a minute, and 5 a day     |
+| Two-factor codes                                    | 10 every 15 minutes         |
+| Member lookups before sending money                 | 30 an hour                  |
+| Sending money to a member                           | 20 an hour, ₦1,000,000 each |
+| Test salaries                                       | 5 a minute, and 10 a day    |
+| Face checks, photo uploads, showing the card number | 10 a minute each            |
+| PDF receipts and statements                         | 20 a minute                 |
+| Every other change                                  | 60 a minute                 |
+| Every other read                                    | 300 a minute                |
 
 The public status page has the same read limit per internet address. Webhooks and the daily job are refused before any
 work unless they carry the secret. Sign-in attempts are limited by Clerk.

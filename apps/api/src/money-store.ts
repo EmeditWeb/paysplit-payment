@@ -6,6 +6,7 @@ import {
   type Db,
   desc,
   eq,
+  inArray,
   journalEntries,
   ledgerAccounts,
   lt,
@@ -221,7 +222,15 @@ const movements = (memberId: string) => sql`
   select e.id, 'wallet', 'From ' || w.name, w.category, l.amount_kobo, 'successful', e.created_at, 2, w.id
   from journal_entries e join postings l on l.entry_id = e.id and l.amount_kobo > 0
     join wallets w on l.account_key = 'wallet:' || w.id
-  where e.member_id = ${memberId} and e.kind = 'wallet_to_salary'`;
+  where e.member_id = ${memberId} and e.kind = 'wallet_to_salary'
+  union all
+  select e.id, 'transfer',
+    case when mine.amount_kobo > 0 then 'To ' else 'From ' end || trim(m.first_name || ' ' || m.last_name),
+    'Transfer', -mine.amount_kobo, 'successful', e.created_at, 3, null::uuid
+  from postings mine join journal_entries e on e.id = mine.entry_id and e.kind = 'member_transfer'
+    join postings other on other.entry_id = e.id and other.id <> mine.id
+    join members m on other.account_key = 'salary:' || m.id
+  where mine.account_key = ${`salary:${memberId}`}`;
 type MovementRow = {
   id: string;
   type: TransactionRow["type"];
@@ -472,6 +481,67 @@ export function createMoneyStore(db: Db): MoneyStore {
           body: "It's back in your salary account.",
         });
         return true;
+      });
+    },
+
+    async findRecipient(to) {
+      const wanted = to.trim().replace(/^@/, "").toLowerCase();
+      // Both columns have unique indexes, so this is a lookup, never a scan.
+      const [row] = await db
+        .select({
+          id: members.id,
+          firstName: members.firstName,
+          lastName: members.lastName,
+          username: members.username,
+          accountId: members.accountId,
+        })
+        .from(members)
+        .where(
+          and(
+            /^\d+$/.test(wanted) ? eq(members.accountId, wanted) : eq(members.username, wanted),
+            eq(members.kycStatus, "approved"),
+          ),
+        );
+      return row ?? null;
+    },
+
+    async sendToMember(fromId, { toId, amountKobo, key }) {
+      return db.transaction(async (tx) => {
+        const reference = `send:${fromId}:${key}`;
+        const [repeat] = await tx
+          .select({ id: journalEntries.id })
+          .from(journalEntries)
+          .where(eq(journalEntries.reference, reference));
+        if (repeat) return "repeat" as const;
+        const [from, to] = [accounts.salary(fromId), accounts.salary(toId)];
+        await tx
+          .insert(ledgerAccounts)
+          .values({ key: to, kind: "salary", memberId: toId })
+          .onConflictDoNothing();
+        // Locked in the same order every time, so two members sending to each other at once can't deadlock.
+        const balances = new Map<string, bigint>();
+        for (const k of [from, to].sort()) balances.set(k, await lockBalance(tx, k));
+        if (amountKobo > (balances.get(from) ?? 0n)) throw new NotEnoughMoney();
+        await post(tx, entries.memberTransfer({ reference, fromId, toId, amountKobo }), { memberId: fromId });
+        const names = await tx
+          .select({ id: members.id, firstName: members.firstName, lastName: members.lastName })
+          .from(members)
+          .where(inArray(members.id, [fromId, toId]));
+        const name = (id: string) => {
+          const m = names.find((n) => n.id === id);
+          return m ? `${m.firstName} ${m.lastName}`.trim() : "a PaySplit member";
+        };
+        await notify(tx, fromId, {
+          kind: "transfer",
+          title: `${show(amountKobo)} sent to ${name(toId)}`,
+          body: "It left your salary account.",
+        });
+        await notify(tx, toId, {
+          kind: "transfer",
+          title: `${show(amountKobo)} from ${name(fromId)}`,
+          body: "It's in your salary account.",
+        });
+        return "sent" as const;
       });
     },
 

@@ -8,6 +8,7 @@ import type {
   SetupState,
   SplitRuleView,
   TransactionView,
+  TransferRecipient,
   WalletView,
 } from "@paysplit/contracts";
 import type { Money } from "@paysplit/ui";
@@ -52,6 +53,10 @@ export const moneyApi = {
   move: (token: Token, input: { walletId: string; money: Money; key: string }) =>
     call<MoneySummary>(token, "/v1/wallet-moves", json("POST", input)),
   summary: (token: Token) => call<MoneySummary>(token, "/v1/money/summary"),
+  recipient: (token: Token, to: string) =>
+    call<TransferRecipient>(token, `/v1/transfer-recipients?to=${encodeURIComponent(to)}`),
+  sendToMember: (token: Token, input: { to: string; money: Money; key: string }) =>
+    call<MoneySummary>(token, "/v1/transfers", json("POST", input)),
   transactions: (token: Token, query: URLSearchParams) =>
     call<{ data: TransactionView[]; nextCursor: string | null }>(token, `/v1/transactions?${query}`),
   readNotification: (token: Token, id: string) =>

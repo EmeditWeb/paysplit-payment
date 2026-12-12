@@ -95,6 +95,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
   const money = {
     salaries: [] as { memberId: string; providerReference: string; amountKobo: bigint }[],
     paydayMembers: [] as { id: string; email: string; payday: number; expectedSalaryKobo: bigint }[],
+    transfers: [] as { reference: string; fromId: string; toId: string; amountKobo: bigint }[],
     payouts: [] as OpenPayout[],
     settled: [] as { reference: string; result: Pick<PayoutResult, "status"> }[],
     events: new Map<string, boolean>(),
@@ -338,6 +339,33 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
         if (!p) return null;
         money.settled.push({ reference, result });
         return { memberId: p.memberId };
+      },
+      findRecipient: async (to) => {
+        const wanted = to.trim().replace(/^@/, "").toLowerCase();
+        const m = [...members.values()].find(
+          (x) => (x.username === wanted || x.accountId === wanted) && x.kycStatus === "approved",
+        );
+        return m
+          ? {
+              id: m.id,
+              firstName: m.firstName,
+              lastName: m.lastName,
+              username: m.username,
+              accountId: m.accountId,
+            }
+          : null;
+      },
+      sendToMember: async (fromId, { toId, amountKobo, key }) => {
+        const reference = `send:${fromId}:${key}`;
+        if (money.transfers.some((t) => t.reference === reference)) return "repeat";
+        const sum = (xs: bigint[]) => xs.reduce((a, b) => a + b, 0n);
+        const balance =
+          sum(money.salaries.filter((p) => p.memberId === fromId).map((p) => p.amountKobo)) +
+          sum(money.transfers.filter((t) => t.toId === fromId).map((t) => t.amountKobo)) -
+          sum(money.transfers.filter((t) => t.fromId === fromId).map((t) => t.amountKobo));
+        if (amountKobo > balance) throw new NotEnoughMoney();
+        money.transfers.push({ reference, fromId, toId, amountKobo });
+        return "sent";
       },
       moveToSalary: async (memberId, { walletId, amountKobo }) => {
         if (!mine(wallets, memberId).some((w) => w.id === walletId)) return false;

@@ -427,6 +427,7 @@ export const journalEntries = pgTable(
         "settle_payout",
         "reverse_payout",
         "wallet_to_salary",
+        "member_transfer",
       ],
     }).notNull(),
     memberId: text("member_id").references(() => members.id),

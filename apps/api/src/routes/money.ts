@@ -12,6 +12,9 @@ import {
   TestSalaryInput,
   TransactionQuery,
   TransactionView,
+  TransferInput,
+  TransferRecipient,
+  TransferRecipientQuery,
   WalletMoveInput,
 } from "@paysplit/contracts";
 import type { Env } from "../env.js";
@@ -110,6 +113,37 @@ const routes = {
       ...guarded,
     },
   }),
+  recipient: createRoute({
+    method: "get",
+    path: "/transfer-recipients",
+    tags,
+    summary: "Check who a username or account ID belongs to before sending money",
+    description:
+      "Only verified members can be found, and only their first name and last initial are shown. Limited to 30 lookups an hour.",
+    security,
+    request: { query: TransferRecipientQuery },
+    responses: {
+      200: ok("The member", TransferRecipient),
+      404: problem("No verified member with that username or account ID, or it is your own"),
+      ...guarded,
+    },
+  }),
+  transfer: createRoute({
+    method: "post",
+    path: "/transfers",
+    tags,
+    summary: "Send money to another PaySplit member",
+    description:
+      "Moves money from your salary account to theirs at once, in one ledger entry. Up to ₦1,000,000 at a time and 20 transfers an hour. Sending the same key again never sends twice.",
+    security,
+    request: json(TransferInput),
+    responses: {
+      200: ok("The money after the transfer", MoneySummary),
+      400: problem("Not enough in the salary account, or over the limit"),
+      404: problem("No verified member with that username or account ID"),
+      ...guarded,
+    },
+  }),
   move: createRoute({
     method: "post",
     path: "/wallet-moves",
@@ -188,7 +222,14 @@ export function moneyRoutes(services: Services | undefined, logger: Logger) {
     app.use(`${path}/*`, account);
   }
   const verified = requireVerified(services);
-  for (const path of ["/statements", "/split-runs", "/wallet-moves", "/test-salaries"]) {
+  for (const path of [
+    "/statements",
+    "/split-runs",
+    "/wallet-moves",
+    "/test-salaries",
+    "/transfers",
+    "/transfer-recipients",
+  ]) {
     app.use(path, verified);
     app.use(`${path}/*`, verified);
   }
@@ -226,6 +267,14 @@ export function moneyRoutes(services: Services | undefined, logger: Logger) {
       })
       .openapi(routes.runNow, async (c) => {
         await money().runNow(c.get("userId"));
+        return c.json(await money().summary(c.get("userId")), 200);
+      })
+      .openapi(routes.recipient, async (c) =>
+        c.json(await money().recipient(c.get("userId"), c.req.valid("query").to), 200),
+      )
+      .openapi(routes.transfer, async (c) => {
+        const { to, money: amount, key } = c.req.valid("json");
+        await money().sendToMember(c.get("userId"), { to, key, amountKobo: BigInt(amount.amountMinor) });
         return c.json(await money().summary(c.get("userId")), 200);
       })
       .openapi(routes.move, async (c) => {

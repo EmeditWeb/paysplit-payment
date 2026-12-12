@@ -58,6 +58,8 @@ describe("who gets in", () => {
     ["POST", "/split-runs"],
     ["POST", "/wallet-moves"],
     ["POST", "/test-salaries"],
+    ["POST", "/transfers"],
+    ["GET", "/transfer-recipients?to=bola"],
   ])("%s %s needs a signed-in, verified member", async (method, path) => {
     expect((await call(method, path, undefined, {})).status).toBe(401);
     expect((await call(method, path, undefined, unverified)).status).toBe(403);
@@ -371,5 +373,62 @@ describe("the member's own actions", () => {
     // The third came in after the member looked.
     expect((await list()).map((n) => n.read)).toEqual([true, true, false]);
     expect((await call("POST", "/notifications/read", { upTo: "everything" })).status).toBe(400);
+  });
+});
+
+describe("sending money to another member", () => {
+  const bola = () => {
+    const m = fake.members.get("user_1");
+    if (!m) throw new Error("no member");
+    fake.members.set("user_2", {
+      ...m,
+      id: "user_2",
+      firstName: "Bola",
+      lastName: "Adeyemi",
+      username: "bola",
+      accountId: "200000002",
+    });
+  };
+  const send = (body: object) => call("POST", "/transfers", { key: crypto.randomUUID(), ...body });
+  beforeEach(() => {
+    bola();
+    fake.money.salaries.push({ memberId: "user_1", providerReference: "s1", amountKobo: 5_000_000n });
+  });
+
+  it("finds a verified member by username or account ID and shows only their first name and last initial", async () => {
+    for (const to of ["bola", "@Bola", "200000002"]) {
+      const res = await call("GET", `/transfer-recipients?to=${encodeURIComponent(to)}`);
+      expect(await res.json()).toEqual({ name: "Bola A.", username: "bola", accountId: "200000002" });
+    }
+    expect((await call("GET", "/transfer-recipients?to=nobody")).status).toBe(404);
+  });
+
+  it("won't find an unverified member or yourself", async () => {
+    const m = fake.members.get("user_2");
+    if (m) fake.members.set("user_2", { ...m, kycStatus: "in_progress" });
+    expect((await call("GET", "/transfer-recipients?to=bola")).status).toBe(404);
+    const me = fake.members.get("user_1");
+    if (me) fake.members.set("user_1", { ...me, username: "ada" });
+    expect(await (await call("GET", "/transfer-recipients?to=ada")).json()).toMatchObject({
+      error: { message: "That's your own account." },
+    });
+  });
+
+  it("sends once per key, and both members' pages reload", async () => {
+    const key = crypto.randomUUID();
+    expect((await send({ to: "@bola", money: ngn(20_000), key })).status).toBe(200);
+    expect((await send({ to: "@bola", money: ngn(20_000), key })).status).toBe(200);
+    expect(fake.money.transfers).toEqual([
+      { reference: `send:user_1:${key}`, fromId: "user_1", toId: "user_2", amountKobo: 2_000_000n },
+    ]);
+    await fake.settle();
+    expect(fake.money.published).toEqual(expect.arrayContaining(["user_1", "user_2"]));
+  });
+
+  it("refuses more than the salary account holds, more than the limit, and unknown members", async () => {
+    expect((await send({ to: "bola", money: ngn(60_000) })).status).toBe(400);
+    expect((await send({ to: "bola", money: ngn(1_000_001) })).status).toBe(400);
+    expect((await send({ to: "nobody", money: ngn(10) })).status).toBe(404);
+    expect(fake.money.transfers).toHaveLength(0);
   });
 });
