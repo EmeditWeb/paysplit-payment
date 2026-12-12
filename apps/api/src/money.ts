@@ -238,7 +238,7 @@ export function createMoney(
       later("run now", Promise.all([changed(memberId), sendPayouts(memberId)]));
     },
 
-    /** Who a username or account ID belongs to, so the sender can check before sending. */
+    /** Who a username or account ID belongs to, shown as the sender types, like a bank's account name check. */
     async recipient(memberId: string, to: string) {
       const found = await s.money.findRecipient(to);
       if (!found || found.id === memberId)
@@ -249,7 +249,7 @@ export function createMoney(
               : "No verified PaySplit member has that username or account ID.",
         });
       return {
-        name: `${found.firstName} ${found.lastName.slice(0, 1)}${found.lastName ? "." : ""}`.trim(),
+        name: `${found.firstName} ${found.lastName}`.trim(),
         username: found.username,
         accountId: found.accountId,
       };

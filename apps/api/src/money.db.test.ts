@@ -282,7 +282,7 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
       await settled();
       const before = await balance(accounts.salary(a));
       expect(await money.recipient(a, `@${username.toUpperCase()}`)).toMatchObject({
-        name: "Bola A.",
+        name: "Bola Adeyemi",
         username,
       });
 

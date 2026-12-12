@@ -102,7 +102,7 @@ const Recipient = z
 
 export const TransferRecipientQuery = z.object({ to: Recipient });
 
-/** Enough to be sure it's the right person, without giving away their full name. */
+/** Who the money will go to, shown as the sender types, like the name a bank shows for an account number. */
 export const TransferRecipient = z.object({
   name: z.string(),
   username: z.string().nullable(),

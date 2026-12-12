@@ -119,7 +119,7 @@ const routes = {
     tags,
     summary: "Check who a username or account ID belongs to before sending money",
     description:
-      "Only verified members can be found, and only their first name and last initial are shown. Limited to 30 lookups an hour.",
+      "Only verified members can be found. Shows their full name, like a bank's account name check. Limited to 60 lookups an hour.",
     security,
     request: { query: TransferRecipientQuery },
     responses: {

@@ -395,10 +395,10 @@ describe("sending money to another member", () => {
     fake.money.salaries.push({ memberId: "user_1", providerReference: "s1", amountKobo: 5_000_000n });
   });
 
-  it("finds a verified member by username or account ID and shows only their first name and last initial", async () => {
+  it("finds a verified member by username or account ID and shows their full name", async () => {
     for (const to of ["bola", "@Bola", "200000002"]) {
       const res = await call("GET", `/transfer-recipients?to=${encodeURIComponent(to)}`);
-      expect(await res.json()).toEqual({ name: "Bola A.", username: "bola", accountId: "200000002" });
+      expect(await res.json()).toEqual({ name: "Bola Adeyemi", username: "bola", accountId: "200000002" });
     }
     expect((await call("GET", "/transfer-recipients?to=nobody")).status).toBe(404);
   });

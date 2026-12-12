@@ -95,7 +95,7 @@ requires a staff account. [Staff portal](https://paysplit-admin.vercel.app)
 - **Wallets:** internal pots (Savings, Rent, Emergency…) with optional targets and progress.
 - **Beneficiaries:** external bank accounts, with the account name confirmed by bank lookup before saving.
 - **Send to a member:** instant transfers between verified members by username or account ID. The sender sees the
-  first name and last initial before sending, and it is one balanced ledger entry, sent once per key.
+  member's full name as they type, like a bank's account name check, and it is one balanced ledger entry, sent once per key.
 - **Split rules:** fixed amount or percentage, one rule per destination, priority 1 to 10, draft / active / paused.
 - **Automatic splits:** salary arrives, gets confirmed, then the split runs. There is also a **Run Now** button with a preview.
 - **Visibility:** dashboard, cash-flow and salary-partition charts, analytics, split history with per-rule breakdown,
@@ -324,7 +324,7 @@ Too many requests get `429 Too Many Requests` (`RATE_LIMITED`) with a `Retry-Aft
 | Anything that looks up the name on a bank account   | 30 an hour                  |
 | ID number checks                                    | 5 a minute, and 5 a day     |
 | Two-factor codes                                    | 10 every 15 minutes         |
-| Member lookups before sending money                 | 30 an hour                  |
+| Member lookups before sending money                 | 60 an hour                  |
 | Sending money to a member                           | 20 an hour, ₦1,000,000 each |
 | Test salaries                                       | 5 a minute, and 10 a day    |
 | Face checks, photo uploads, showing the card number | 10 a minute each            |

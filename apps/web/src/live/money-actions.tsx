@@ -2,11 +2,11 @@
 
 import { useAuth } from "@clerk/nextjs";
 import type { MoneySummary, TransferRecipient } from "@paysplit/contracts";
-import { Button, type CursorPage, formatMoney, Modal, type Money } from "@paysplit/ui";
+import { Button, type CursorPage, formatMoney, Input, Modal, type Money, onAmountInput } from "@paysplit/ui";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Transaction } from "@/screens/fixtures";
-import { Details, type FormValues, ScreenForm } from "@/screens/shared";
+import { Details, decimalMinor, type FormValues, ScreenForm } from "@/screens/shared";
 import { useNotice } from "./notice";
 import { usePayments } from "./payments";
 import { moneyApi } from "./split-api";
@@ -67,56 +67,82 @@ export function TestSalary({ received, onSent }: { received: Money; onSent: () =
   );
 }
 
-type Draft = { to: string; money: Money; recipient: TransferRecipient; key: string };
+/** A whole username or a 9-digit account ID: only then is it worth asking who it is. */
+const lookupable = (to: string) => {
+  const clean = to.trim().replace(/^@/, "");
+  return /^\d{9}$/.test(clean) || /^[a-zA-Z][a-zA-Z0-9_]{2,19}$/.test(clean) ? clean : null;
+};
 
 /**
- * Sends money from the member's salary account to another verified member, found by username or account ID. The
- * sender sees who it is before anything moves, so a typo can't send money to the wrong person.
+ * Sends money from the member's salary account to another verified member. As they type a username or account ID,
+ * the member's full name shows under the box, like a bank's account name check, so a typo can't send money to the
+ * wrong person.
  */
 export function SendMoney() {
   const { getToken } = useAuth();
   const router = useRouter();
   const [notice, show] = useNotice("corner");
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [to, setTo] = useState("");
+  const [amount, setAmount] = useState("");
+  const [recipient, setRecipient] = useState<TransferRecipient | null>(null);
+  const [lookup, setLookup] = useState<"idle" | "looking" | "none">("idle");
+  const [lookupError, setLookupError] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // One key per transfer: pressing Send again after an error reuses it, so the money never goes twice.
+  const key = useRef(crypto.randomUUID());
+  const asked = useRef(0);
+
+  useEffect(() => {
+    const clean = lookupable(to);
+    setRecipient(null);
+    setLookupError("");
+    if (!clean) {
+      setLookup("idle");
+      return;
+    }
+    setLookup("looking");
+    const ask = ++asked.current;
+    // Waits until typing stops, so a name isn't looked up letter by letter.
+    const timer = setTimeout(async () => {
+      try {
+        const found = await moneyApi.recipient(await getToken(), clean);
+        if (ask !== asked.current) return;
+        setRecipient(found);
+        setLookup("idle");
+      } catch (err) {
+        if (ask !== asked.current) return;
+        setLookup("none");
+        setLookupError(err instanceof Error ? err.message : "We couldn't check that. Please try again.");
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [to, getToken]);
+
+  const money = { amountMinor: amount ? decimalMinor(amount) : 0, currency: "NGN" as const };
+  const ready = recipient !== null && money.amountMinor > 0 && !busy;
+
   const close = () => {
     setOpen(false);
-    setDraft(null);
+    setTo("");
+    setAmount("");
     setError("");
   };
-  const message = (err: unknown) =>
-    err instanceof Error ? err.message : "Something went wrong. Please try again.";
 
-  async function check(values: FormValues) {
-    const to = String(values.to ?? "").trim();
-    const money = values.money;
-    if (!to || typeof money !== "object" || !("amountMinor" in money)) return;
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!ready || !recipient) return;
     setBusy(true);
     setError("");
     try {
-      const recipient = await moneyApi.recipient(await getToken(), to);
-      setDraft({ to, money, recipient, key: crypto.randomUUID() });
-    } catch (err) {
-      setError(message(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function send() {
-    if (!draft) return;
-    setBusy(true);
-    setError("");
-    try {
-      // The same key if this is pressed again, so the money is never sent twice.
-      await moneyApi.sendToMember(await getToken(), { to: draft.to, money: draft.money, key: draft.key });
-      show({ tone: "success", title: `${formatMoney(draft.money)} sent to ${draft.recipient.name}` });
+      await moneyApi.sendToMember(await getToken(), { to: lookupable(to) ?? to, money, key: key.current });
+      show({ tone: "success", title: `${formatMoney(money)} sent to ${recipient.name}` });
+      key.current = crypto.randomUUID();
       close();
       router.refresh();
     } catch (err) {
-      setError(message(err));
+      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -130,54 +156,59 @@ export function SendMoney() {
       <Modal
         open={open}
         onClose={close}
-        title={draft ? "Check before you send" : "Send to a PaySplit member"}
-        description={
-          draft
-            ? "The money leaves your salary account at once and can't be taken back."
-            : "Use their PaySplit username or account ID. It arrives at once."
-        }
-        {...(draft
-          ? {
-              actions: (
-                <>
-                  <Button variant="outline" disabled={busy} onClick={() => setDraft(null)}>
-                    Back
-                  </Button>
-                  <Button disabled={busy} onClick={() => void send()}>
-                    {busy ? "Sending…" : `Send ${formatMoney(draft.money)}`}
-                  </Button>
-                </>
-              ),
-            }
-          : {})}
+        title="Send to a PaySplit member"
+        description="It leaves your salary account at once and can't be taken back."
       >
-        {draft ? (
-          <Details
-            items={[
-              { label: "To", value: draft.recipient.name },
-              ...(draft.recipient.username
-                ? [{ label: "Username", value: `@${draft.recipient.username}` }]
-                : []),
-              { label: "Account ID", value: draft.recipient.accountId },
-              { label: "Amount", value: formatMoney(draft.money) },
-            ]}
+        <form className="grid gap-4" onSubmit={(event) => void send(event)}>
+          <div className="grid gap-1.5">
+            <Input
+              label="Username or account ID"
+              name="to"
+              placeholder="e.g. @ada or 158010001"
+              autoComplete="off"
+              value={to}
+              onChange={(event) => {
+                setTo(event.target.value);
+                key.current = crypto.randomUUID();
+              }}
+              aria-describedby="send-to-name"
+            />
+            <p id="send-to-name" aria-live="polite" className="min-h-5 text-sm font-semibold">
+              {recipient ? (
+                <span className="text-success">{recipient.name}</span>
+              ) : lookup === "looking" ? (
+                <span className="font-normal text-field-hint">Checking…</span>
+              ) : lookup === "none" ? (
+                <span className="font-normal text-danger">{lookupError}</span>
+              ) : null}
+            </p>
+          </div>
+          <Input
+            label="Amount (₦)"
+            name="money"
+            inputMode="decimal"
+            placeholder="e.g. 50,000"
+            autoComplete="off"
+            value={amount}
+            onInput={onAmountInput}
+            onChange={(event) => {
+              setAmount(event.target.value);
+              key.current = crypto.randomUUID();
+            }}
           />
-        ) : (
-          <ScreenForm
-            onSubmit={(values) => void check(values)}
-            submitting={busy}
-            label="Continue"
-            fields={[
-              { name: "to", label: "Username or account ID", placeholder: "e.g. @ada or 158010001" },
-              { name: "money", label: "Amount (₦)", format: "money", placeholder: "e.g. 50,000" },
-            ]}
-          />
-        )}
-        {error ? (
-          <p role="alert" className="mt-3 text-sm text-danger">
-            {error}
-          </p>
-        ) : null}
+          {error ? (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          ) : null}
+          <Button type="submit" disabled={!ready}>
+            {busy
+              ? "Sending…"
+              : recipient && money.amountMinor > 0
+                ? `Send ${formatMoney(money)} to ${recipient.name.split(" ")[0]}`
+                : "Send"}
+          </Button>
+        </form>
       </Modal>
       {notice}
     </div>
