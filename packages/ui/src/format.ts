@@ -39,3 +39,30 @@ export function greeting(now = new Date()): string {
   if (hour < 17) return "Good Afternoon";
   return "Good Evening";
 }
+
+/** "1234567.5" → "1,234,567.5": digits and one point, at most 2 decimals, with commas every three figures. */
+export function groupAmount(text: string): string {
+  const clean = text.replace(/[^\d.]/g, "");
+  const point = clean.indexOf(".");
+  const whole = (point === -1 ? clean : clean.slice(0, point)).replace(/^0+(?=\d)/, "");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return point === -1
+    ? grouped
+    : `${grouped || "0"}.${clean
+        .slice(point + 1)
+        .replace(/\./g, "")
+        .slice(0, 2)}`;
+}
+
+/** For an amount box's onInput: adds commas as the member types and keeps the cursor after the same digit. */
+export function onAmountInput(event: { currentTarget: HTMLInputElement }) {
+  const box = event.currentTarget;
+  const caret = box.selectionStart ?? box.value.length;
+  const before = box.value.slice(0, caret).replace(/[^\d.]/g, "").length;
+  const next = groupAmount(box.value);
+  if (next === box.value) return;
+  box.value = next;
+  let at = 0;
+  for (let seen = 0; at < next.length && seen < before; at++) if (/[\d.]/.test(next[at] ?? "")) seen++;
+  box.setSelectionRange(at, at);
+}

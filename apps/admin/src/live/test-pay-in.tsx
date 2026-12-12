@@ -2,7 +2,7 @@
 
 import { useAuth } from "@clerk/nextjs";
 import type { AdminMember, AdminTestSalaryResult } from "@paysplit/contracts";
-import { Button, formatMoney, Input, Modal, Toast } from "@paysplit/ui";
+import { Button, formatMoney, Input, Modal, onAmountInput, Toast } from "@paysplit/ui";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useId, useState } from "react";
 import { call } from "./api";
@@ -93,6 +93,7 @@ export function TestPayIn({ member, onClose }: { member: AdminMember | null; onC
           <Input
             name="amount"
             label="Amount (₦)"
+            onInput={onAmountInput}
             placeholder="e.g. 850,000"
             hint={
               member?.expectedSalary

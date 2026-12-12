@@ -7,8 +7,10 @@ import {
   buttonClass,
   Checkbox,
   EmptyState,
+  groupAmount,
   Input,
   type Money,
+  onAmountInput,
   ScrollReveal,
   Select,
   Toast,
@@ -405,7 +407,10 @@ export function FormFields({
             {...common}
             type={field.type ?? "text"}
             {...(field.placeholder ? { placeholder: field.placeholder } : {})}
-            {...(field.initial ? { defaultValue: field.initial } : {})}
+            {...(field.initial
+              ? { defaultValue: field.format === "money" ? groupAmount(field.initial) : field.initial }
+              : {})}
+            {...(field.format === "money" ? { onInput: onAmountInput } : {})}
             {...(field.autoComplete ? { autoComplete: field.autoComplete } : {})}
             {...(field.maxLength ? { maxLength: field.maxLength } : {})}
             {...(field.type === "file" ? { accept: "image/png,image/jpeg" } : {})}
