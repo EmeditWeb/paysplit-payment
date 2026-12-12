@@ -8,9 +8,9 @@ import { loadEnv } from "./env.js";
 import { createLogger } from "./logger.js";
 import { createAbly, noRealtime } from "./providers/ably.js";
 import { createDojahProvider } from "./providers/dojah.js";
+import { createFaceppReader } from "./providers/facepp.js";
 import { fixedAddressFetch } from "./providers/fixed-address.js";
 import { createFlutterwave, flutterwaveTestAccount } from "./providers/flutterwave.js";
-import { createLuxandReader } from "./providers/luxand.js";
 import { createSimulatedProvider } from "./providers/simulated.js";
 import { createTestCards } from "./providers/test-card.js";
 import { createIdSecrets } from "./secrets.js";
@@ -33,7 +33,8 @@ const services =
   env.DOJAH_APP_ID &&
   env.DOJAH_SECRET_KEY &&
   env.KYC_ENCRYPTION_KEY &&
-  env.LUXAND_API_TOKEN
+  env.FACEPP_API_KEY &&
+  env.FACEPP_API_SECRET
     ? createServices({
         db,
         clerkSecretKey: env.CLERK_SECRET_KEY,
@@ -44,8 +45,9 @@ const services =
           secretKey: env.DOJAH_SECRET_KEY,
           baseUrl: env.DOJAH_BASE_URL,
         }),
-        faceReader: createLuxandReader({
-          token: env.LUXAND_API_TOKEN,
+        faceReader: createFaceppReader({
+          apiKey: env.FACEPP_API_KEY,
+          apiSecret: env.FACEPP_API_SECRET,
           onMeasure: (measure) => logger.info({ measure }, "kyc: face check frame read"),
         }),
         salaryAccounts: provider,

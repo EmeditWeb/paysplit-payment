@@ -15,7 +15,7 @@ Status: ✅ installed and in use · 🟡 chosen, arrives in a later milestone
 | Clerk                 | Auth (users and admins)                                    | ✅               |
 | Flutterwave (test)    | Salary accounts, pay-ins, bank lookup, transfers, webhooks | ✅ test mode     |
 | Dojah (sandbox)       | BVN/NIN lookup, live-person check, ID photo match          | ✅ sandbox       |
-| Luxand.cloud          | Reads faces and expressions in face check frames           | ✅ free plan     |
+| Face++                | Reads faces and expressions in face check frames           | ✅ free key      |
 | Vercel                | Hosting web, admin, API                                    | ✅               |
 | Vercel Blob           | Profile photo storage (store `paysplit-avatars`, fra1)     | ✅               |
 | Ably                  | Realtime push to clients (no polling)                      | ✅               |

@@ -87,18 +87,23 @@ the hosted widget, so the server issues the random instructions and checks every
 Sits behind a `VerificationProvider` interface with a region router, so an international provider can be added as one adapter.
 **Alternatives:** Smile ID, Prembly (Nigeria); Didit, Persona, Stripe Identity (international).
 
-## Face reading: Luxand.cloud 🟡
+## Face reading: Face++ 🟡
 
 Dojah's sandbox returns the same canned face result for every picture, so it can't tell whether a member followed an
-instruction. Luxand analyses each frame on the server: number of faces, a happiness score (smile) and mouth points
-(mouth open). It runs behind a `FaceReader` port, so it can be swapped without touching the KYC flow.
-Free plan: 500 requests a month, no card, about 80 face checks.
+instruction. Face++ reads each frame on the server in one request: number of faces, a smile score with its own
+threshold, and how open the mouth is. It runs behind a `FaceReader` port, so it can be swapped without touching the KYC flow.
+Free key, no card. One face check uses 3 requests. The free key allows only a few requests at a time, so a busy answer
+is retried a few times before the member is told to try again.
 
-**Known limit:** its lip points are rough (a closed mouth measured a gap of 26% of the mouth's width), so the
-mouth-open cut-off is set high and tuned from measured numbers in the logs. Pictures are never logged.
+**Why it replaced Luxand (2026-12-12):** Luxand worked well, but its free trial ended and every request was refused,
+although the dashboard still showed free calls left. Its paid plans start at $5 a month.
 
-**Alternatives:** Amazon Rekognition (needs a Visa, Mastercard or Amex to sign up), MediaPipe (runs only in the
-browser, where a result can be faked), Face++ (privacy concerns for identity photos).
+**Trade-off:** we had set Face++ aside over privacy, because face pictures go to a company in China. PaySplit doesn't
+store the pictures, and in test mode they are test faces. Before real members, this should move to a provider with a
+data processing agreement that suits Nigerian data protection law.
+
+**Alternatives:** Luxand (trial ended), Amazon Rekognition (needs a card), Rosto.io (smile and mouth points, 1,000 a
+month free), MediaPipe (runs only in the browser, where a result can be faked).
 
 ## Payments: Flutterwave (test mode) 🟡
 

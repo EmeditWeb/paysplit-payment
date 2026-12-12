@@ -199,7 +199,7 @@ export function createKyc(
     const frames: FrameResult[] = await Promise.all(
       challenge.prompts.map(async (prompt, i) => {
         const imageBase64 = framesBase64[i] as string;
-        // Luxand reads the faces and expression; the identity provider checks liveness and matches the ID photo.
+        // Face++ reads the faces and expression; the identity provider checks liveness and matches the ID photo.
         const [seen, live, face] = await Promise.all([
           s.faceReader.read(imageBase64),
           s.verification.checkLiveness(imageBase64),

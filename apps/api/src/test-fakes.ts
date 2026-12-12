@@ -288,7 +288,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
       },
     },
     faceReader: {
-      name: "luxand",
+      name: "facepp",
       read: async () => {
         calls.faceRead++;
         current = readings.shift() ?? liveReading();

@@ -7,7 +7,7 @@ import type { IdentityRecord, KycMethod, LiveCheck, VerificationProvider } from 
  *   BVN lookup: GET /api/v1/kyc/bvn/full?bvn=   NIN lookup: GET /api/v1/kyc/nin?nin=
  *   Face match: POST /api/v1/kyc/{bvn|nin}/verify { bvn|nin, selfie_image } → entity.selfie_verification
  *   Liveness:   POST /api/v1/ml/liveness { image } → entity.liveness { liveness_check, liveness_probability }
- *               (faces and expressions are read by Luxand instead; the sandbox returns canned ones)
+ *               (faces and expressions are read by Face++ instead; the sandbox returns canned ones)
  * Images are base64 without the data-URL prefix.
  * An unknown number comes back as 400 or 404 with an error message; anything else unexpected is a provider outage.
  * Response bodies hold personal data and photos: nothing from them is logged.

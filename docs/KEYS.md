@@ -95,15 +95,16 @@ payouts. Paystack was dropped in M0 because its test mode would not issue dedica
 `pnpm secrets:set KYC_ENCRYPTION_KEY`. It encrypts BVN and NIN numbers in the database. Losing it makes stored numbers
 unreadable, so the deployed API keeps its own copy in Vercel's encrypted environment variables.
 
-### 5. Luxand.cloud (face reading) → `LUXAND_API_TOKEN`
+### 5. Face++ (face reading) → `FACEPP_API_KEY`, `FACEPP_API_SECRET`
 
 Reads each face check picture for real (how many faces, smiling, mouth open). Dojah's sandbox can't, because it
 returns the same canned answer for every picture.
 
-1. Sign up at <https://dashboard.luxand.cloud>. The free plan needs no card and includes 500 requests a month.
-2. Copy the token from <https://dashboard.luxand.cloud/token> and run `pnpm secrets:set LUXAND_API_TOKEN`.
+1. Sign up at <https://www.faceplusplus.com> (international site). The free key needs no card.
+2. In the console, open **API Key**, create a free key, and run `pnpm secrets:set FACEPP_API_KEY` and
+   `pnpm secrets:set FACEPP_API_SECRET`.
 
-One face check uses 6 requests (3 pictures, 2 readings each), so the free plan covers about 80 face checks a month.
+One face check uses 3 requests (one per picture).
 
 ### 6. Ably (live updates) → `ABLY_API_KEY`
 

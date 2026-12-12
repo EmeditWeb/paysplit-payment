@@ -110,9 +110,9 @@ export type FaceReading = { faceCount: number; smiling: boolean; mouthOpen: bool
 /** Whether a frame shows a live person rather than a photo or screen. */
 export type LiveCheck = { live: boolean /** 0 to 100 */; liveProbability: number };
 
-/** Reads faces and expressions from a frame. Implemented by Luxand; tests use fakes. */
+/** Reads faces and expressions from a frame. Implemented by Face++; tests use fakes. */
 export interface FaceReader {
-  readonly name: "luxand";
+  readonly name: "facepp";
   read(imageBase64: string): Promise<FaceReading>;
 }
 

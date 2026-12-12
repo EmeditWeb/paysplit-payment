@@ -141,7 +141,7 @@ key, a **simulated** payment provider stands in behind the same interface. Spike
    record or a name that doesn't match the profile asks the member to try again. Five lookups a day.
 3. **Live face check:** the camera opens in the oval and the API issues three instructions (look straight, smile,
    open your mouth) in a random order, valid for 2 minutes and one use. One frame is taken per instruction. Every
-   frame must hold exactly one face and show the expression asked for (read by Luxand), be a live
+   frame must hold exactly one face and show the expression asked for (read by Face++), be a live
    person (Dojah liveness), and match the BVN/NIN photo (Dojah). A near miss, or a third failed try, goes to a person instead of locking the member out. Frames are
    checked and discarded, never stored.
 4. **Approved:** the member moves on to setup and gets a salary account (Flutterwave permanent virtual account),
@@ -151,7 +151,7 @@ key, a **simulated** payment provider stands in behind the same interface. Spike
 **Sandbox limit:** Dojah's sandbox knows only its own test IDs (BVN `22222222222`, NIN `70123456789`); any other number
 comes back "not found". The BVN/NIN step has a **Use test BVN / Use test NIN** button that fills them in, shown only
 while the API runs on sandbox keys. The sandbox also returns canned liveness and match results, so with sandbox keys the ID photo match is not real. Faces and expressions are read for real by
-Luxand, so the instructions are genuinely checked on the member's own face. Live Dojah keys make the ID
+Face++, so the instructions are genuinely checked on the member's own face. Live Dojah keys make the ID
 match real too, with no code change (`DOJAH_BASE_URL=https://api.dojah.io`).
 
 ### How setup works (M3)
@@ -217,7 +217,7 @@ flowchart LR
     CL[Clerk<br/>auth]
     PS[Flutterwave test mode<br/>accounts, pay-ins, transfers]
     DJ[Dojah sandbox<br/>BVN/NIN + liveness]
-    LX[Luxand<br/>face reading]
+    LX[Face++<br/>face reading]
   end
   W & A & M -->|REST /v1| API
   W & A & M -.->|subscribe| RT
@@ -344,7 +344,7 @@ work unless they carry the secret. Sign-in attempts are limited by Clerk.
 | Auth            | Clerk, with our own two-factor check on top                                                    |
 | Background jobs | Vercel Cron (one daily check)                                                                  |
 | Realtime        | Ably                                                                                           |
-| KYC             | Dojah (sandbox), Luxand for reading faces                                                      |
+| KYC             | Dojah (sandbox), Face++ for reading faces                                                      |
 | Payments        | Flutterwave (test mode)                                                                        |
 | Logs            | pino structured logs with private fields removed, health and readiness checks                  |
 | Rate limiting   | Counters in Postgres                                                                           |

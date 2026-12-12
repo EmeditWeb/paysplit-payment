@@ -49,7 +49,7 @@ NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY: Clerk
 BLOB_READ_WRITE_TOKEN: Vercel Blob
 FLUTTERWAVE_SECRET_KEY: Flutterwave, test mode
 DOJAH_APP_ID and DOJAH_SECRET_KEY: Dojah, sandbox
-LUXAND_API_TOKEN: Luxand
+FACEPP_API_KEY and FACEPP_API_SECRET: Face++
 KYC_ENCRYPTION_KEY: 32 random bytes in base64, which you generate yourself
 ABLY_API_KEY: Ably (optional, for live updates)
 
@@ -142,7 +142,7 @@ Flutterwave, test mode (salary accounts, incoming payments, bank account names, 
 
 Dojah, sandbox (BVN and NIN lookup, liveness and photo match). It covers the Nigerian identity checks in one place. Its sandbox returns fixed answers.
 
-Luxand (reading the face). Because Dojah's sandbox gives the same answer to any picture, Luxand reads the real picture: exactly one face, smiling, mouth open. So the instructions are truly checked. Amazon Rekognition needed a card, and a check done only in the browser can be faked.
+Face++ (reading the face). Because Dojah's sandbox gives the same answer to any picture, Face++ reads the real picture: exactly one face, smiling, mouth open. So the instructions are truly checked. We started with Luxand, but its free trial ended. Amazon Rekognition needed a card, and a check done only in the browser can be faked. Before real members, face reading should move to a provider with a data agreement that suits Nigerian data protection law.
 
 Webshare (a fixed internet address for payouts). Flutterwave only accepts transfers from listed addresses, and Vercel's address changes. Only transfer calls go through this proxy, still encrypted from end to end. For real money we would use an address of our own.
 
