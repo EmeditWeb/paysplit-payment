@@ -319,6 +319,19 @@ export function createMoneyStore(db: Db): MoneyStore {
       return row?.n ?? 0;
     },
 
+    async paydayMembers() {
+      const { rows } = await db.execute<{ id: string; email: string; payday: number; expected: string }>(sql`
+        select m.id, m.email, m.payday, m.expected_salary_kobo::text as expected
+        from members m join salary_accounts a on a.member_id = m.id
+        where m.kyc_status = 'approved' and m.payday is not null and m.expected_salary_kobo is not null`);
+      return rows.map((r) => ({
+        id: r.id,
+        email: r.email,
+        payday: r.payday,
+        expectedSalaryKobo: BigInt(r.expected),
+      }));
+    },
+
     async brokenAccounts() {
       const { rows } = await db.execute<{ key: string }>(sql`
         select a.key from ledger_accounts a left join postings p on p.account_key = a.key

@@ -3,7 +3,7 @@ const lagosOffsetMs = 60 * 60 * 1000;
 
 /**
  * The next expected payday (today counts), as midnight in Lagos. Days past a month's end clamp to its last day, so
- * 31 means "the last day" in every month. For display only: a payday never triggers a split.
+ * 31 means "the last day" in every month. A payday never splits anything by itself.
  */
 export function nextPayday(payday: number, now: Date): Date {
   const lagos = new Date(now.getTime() + lagosOffsetMs);
@@ -15,3 +15,19 @@ export function nextPayday(payday: number, now: Date): Date {
   const thisMonth = inMonth(lagos.getUTCMonth());
   return new Date((thisMonth >= today ? thisMonth : inMonth(lagos.getUTCMonth() + 1)) - lagosOffsetMs);
 }
+
+/** Midnight in Lagos at the start of today. */
+export function lagosToday(now: Date): Date {
+  const lagos = new Date(now.getTime() + lagosOffsetMs);
+  return new Date(Date.UTC(lagos.getUTCFullYear(), lagos.getUTCMonth(), lagos.getUTCDate()) - lagosOffsetMs);
+}
+
+/** Midnight in Lagos on the first of this month. */
+export function lagosMonthStart(now: Date): Date {
+  const lagos = new Date(now.getTime() + lagosOffsetMs);
+  return new Date(Date.UTC(lagos.getUTCFullYear(), lagos.getUTCMonth(), 1) - lagosOffsetMs);
+}
+
+/** Whether today, in Lagos, is the member's payday. */
+export const isPayday = (payday: number, now: Date) =>
+  nextPayday(payday, now).getTime() === lagosToday(now).getTime();

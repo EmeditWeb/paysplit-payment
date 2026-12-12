@@ -303,6 +303,8 @@ export type MoneyStore = {
   /** Splits what is left of the newest salary. false when no rule has anything to do. */
   runNow(memberId: string): Promise<boolean>;
   salariesSince(memberId: string, since: Date): Promise<number>;
+  /** Verified members with a salary account, a payday and an expected salary: the ones a test employer can pay. */
+  paydayMembers(): Promise<{ id: string; email: string; payday: number; expectedSalaryKobo: bigint }[]>;
   /** Ledger accounts whose cached balance differs from their postings. Should always be empty. */
   brokenAccounts(): Promise<string[]>;
   /** Payouts with no final answer yet, oldest first. */

@@ -246,8 +246,29 @@ describe("payouts", () => {
     await fake.services.payments.startTestPayIn?.(payIn);
     await service().dailyCheck();
     fake.money.broken.push("salary:user_1");
-    expect(await service().dailyCheck()).toEqual({ payIns: 1, failed: 0, payouts: 0, brokenAccounts: 1 });
+    expect(await service().dailyCheck()).toEqual({
+      payIns: 1,
+      failed: 0,
+      payouts: 0,
+      brokenAccounts: 1,
+      paydaySalaries: 0,
+    });
     expect(fake.money.salaries).toHaveLength(1);
+  });
+
+  it("plays the employer on payday in test mode, only for members with no salary yet this month", async () => {
+    // 15 June 2026, 06:00 in Lagos.
+    const at = new Date("2026-06-15T05:00:00Z");
+    const daily = () =>
+      createMoney(fake.services, logger, { wait: async () => {}, now: () => at }).dailyCheck();
+    fake.money.paydayMembers.push(
+      { id: "user_1", email: ada.email, payday: 15, expectedSalaryKobo: 50_000_000n },
+      { id: "user_2", email: "b@example.com", payday: 16, expectedSalaryKobo: 50_000_000n },
+    );
+    expect(await daily()).toMatchObject({ paydaySalaries: 1 });
+    await fake.settle();
+    expect(fake.money.salaries).toMatchObject([{ memberId: "user_1", amountKobo: 50_000_000n }]);
+    expect(await daily()).toMatchObject({ paydaySalaries: 0 });
   });
 });
 

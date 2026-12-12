@@ -5,7 +5,7 @@ import {
   type TransactionView,
 } from "@paysplit/contracts";
 import type { Notification } from "@paysplit/db";
-import type { PayIn } from "@paysplit/domain";
+import { isPayday, lagosMonthStart, type PayIn } from "@paysplit/domain";
 import type { Logger } from "./logger.js";
 import {
   type ClerkMember,
@@ -191,6 +191,25 @@ export function createMoney(
     };
   }
 
+  /** Test mode only: the salaries the test employer sends today. Never in live mode, where real employers pay. */
+  async function payTestSalaries() {
+    if (!s.payments.startTestPayIn) return 0;
+    const today = now();
+    let sent = 0;
+    for (const m of await s.money.paydayMembers()) {
+      if (!isPayday(m.payday, today)) continue;
+      if ((await s.money.salariesSince(m.id, lagosMonthStart(today))) > 0) continue;
+      try {
+        later("payday test salary", (await startTestSalary(m, m.expectedSalaryKobo))());
+        sent++;
+      } catch (err) {
+        log.error({ memberId: m.id, err }, "daily check: payday test salary not sent");
+      }
+    }
+    if (sent) log.info({ sent }, "daily check: payday test salaries sent");
+    return sent;
+  }
+
   return {
     receive,
     reconcile,
@@ -245,6 +264,8 @@ export function createMoney(
     /**
      * The daily check. Credits salaries whose webhook never arrived, finishes open payouts, and makes sure the
      * ledger still adds up. An account that doesn't is logged as an error for a person to look at, never "fixed".
+     * In test mode it also plays the employer: a member whose payday is today and who has had no salary this month
+     * gets a test salary of their expected amount, so payday works even when nobody presses the button.
      */
     async dailyCheck() {
       const payIns = await s.payments.listPayIns(new Date(now().getTime() - 3 * 86_400_000));
@@ -257,7 +278,14 @@ export function createMoney(
       const payouts = await reconcile(10 * 60_000);
       const brokenAccounts = await s.money.brokenAccounts();
       if (brokenAccounts.length) log.error({ brokenAccounts }, "daily check: ledger does not add up");
-      return { payIns: payIns.length, failed, payouts, brokenAccounts: brokenAccounts.length };
+      const paydaySalaries = await payTestSalaries();
+      return {
+        payIns: payIns.length,
+        failed,
+        payouts,
+        brokenAccounts: brokenAccounts.length,
+        paydaySalaries,
+      };
     },
 
     async summary(memberId: string): Promise<MoneySummary> {

@@ -190,7 +190,7 @@ balance matches its ledger entries. A payout that is overdue is also checked whe
 
 **Test salary:** with Flutterwave test keys, **View Account Details** on the home page has a **Send test salary** button. Flutterwave makes a test
 transfer, and it takes the same path as a real one. On a local machine webhooks can't arrive, so the API asks
-Flutterwave until the payment is confirmed. Test payouts finish after about a minute.
+Flutterwave until the payment is confirmed. Test payouts finish after about a minute. In test mode the daily job also plays the employer: on a verified member's payday, if no salary has arrived this month, it sends a test salary of their expected amount.
 
 **Fees:** Flutterwave's fees are PaySplit's cost. Members are credited the full amount sent, and fees are not yet in the ledger.
 

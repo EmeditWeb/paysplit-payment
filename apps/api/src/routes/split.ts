@@ -50,7 +50,7 @@ const routes = {
     tags: ["Setup"],
     summary: "Employer, expected salary and payday",
     description:
-      "For previews only. A split always uses the confirmed pay-in, and a payday never triggers one.",
+      "A split always uses the confirmed pay-in, never this amount. In test mode only, a member with no salary this month gets a test salary of this amount on their payday.",
     security,
     request: body(SalarySourceInput),
     responses: { 200: ok("Saved", SetupState), 400: problem("Invalid details"), ...guarded },
