@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { dashboardData, loadKyc, loadMember, loadMoney, loadSplit } from "@/live/account";
 import { LiveUnavailable } from "@/live/unavailable";
 import { LiveDashboard } from "@/live/views";
-import { balanceHiddenCookie } from "@/screens/mobile-dashboard-metrics";
+import { balanceHiddenCookie } from "@/screens/balance-cookie";
 
 export const metadata: Metadata = {
   title: "Dashboard",

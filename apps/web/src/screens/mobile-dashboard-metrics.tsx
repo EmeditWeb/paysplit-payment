@@ -1,12 +1,11 @@
 import { formatPercent, StatusBadge } from "@paysplit/ui";
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
+import { balanceHiddenCookie } from "./balance-cookie";
 import { dashboardMoney } from "./dashboard-financials";
 import { MobilePager } from "./mobile-app-frame";
 import type { DashboardData } from "./overview";
 import { focus, formatDate } from "./shared";
-
-export const balanceHiddenCookie = "ps_balance_hidden";
 
 function BalanceVisibility({ hidden, onToggle }: { hidden: boolean; onToggle: () => void }) {
   return (
