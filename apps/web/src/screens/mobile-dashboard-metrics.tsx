@@ -6,6 +6,8 @@ import { MobilePager } from "./mobile-app-frame";
 import type { DashboardData } from "./overview";
 import { focus, formatDate } from "./shared";
 
+export const balanceHiddenCookie = "ps_balance_hidden";
+
 function BalanceVisibility({ hidden, onToggle }: { hidden: boolean; onToggle: () => void }) {
   return (
     <button
@@ -113,11 +115,15 @@ function DesktopMetric({
 }
 
 export function DashboardMetrics({ data, onProfile }: { data: DashboardData; onProfile: () => void }) {
-  const [balanceHidden, setBalanceHidden] = useState(false);
+  const [balanceHidden, setBalanceHidden] = useState(data.balanceHidden ?? false);
   const balance = balanceHidden ? "****" : dashboardMoney(data.balance);
-  const visibility = (
-    <BalanceVisibility hidden={balanceHidden} onToggle={() => setBalanceHidden((hidden) => !hidden)} />
-  );
+  function toggle() {
+    const hidden = !balanceHidden;
+    setBalanceHidden(hidden);
+    // Remembered on this device for a year. The dashboard page reads it before it draws anything.
+    document.cookie = `${balanceHiddenCookie}=${hidden ? "1" : "0"}; path=/; max-age=31536000; samesite=lax; secure`;
+  }
+  const visibility = <BalanceVisibility hidden={balanceHidden} onToggle={toggle} />;
 
   const detail =
     data.salaryAccount.status === "pending"

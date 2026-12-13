@@ -57,6 +57,8 @@ export type DashboardData = {
   received: Money;
   distributed: Money;
   notifications: readonly NotificationView[];
+  /** The member hid their balance on this device. Read by the server, so it never shows for a moment on reload. */
+  balanceHidden?: boolean;
 };
 
 type DashboardProps = ScreenState & {

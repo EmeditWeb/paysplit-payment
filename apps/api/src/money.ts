@@ -341,7 +341,8 @@ export function createMoney(
         latest: m.latest && {
           salary: ngn(salaryKobo),
           allocated: ngn(total(m.latest.parts)),
-          remaining: ngn(salaryKobo - total(m.latest.parts)),
+          // Run Now can pay a rule that a small salary skipped out of money from before, so this can't go below zero.
+          remaining: ngn(salaryKobo > total(m.latest.parts) ? salaryKobo - total(m.latest.parts) : 0n),
           receivedAt: m.latest.receivedAt.toISOString(),
           parts: m.latest.parts.map((p) => part(p, salaryKobo)),
         },
