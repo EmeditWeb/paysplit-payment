@@ -479,6 +479,25 @@ export const twoFactor = pgTable("two_factor", {
 });
 export type TwoFactorRow = typeof twoFactor.$inferSelect;
 
+/**
+ * A member's payment PIN, asked before money leaves their account. Only a keyed hash is kept. After 5 wrong PINs in a
+ * row, `lockedUntil` stops all money moves for 30 minutes.
+ */
+export const paymentPins = pgTable(
+  "payment_pins",
+  {
+    memberId: text("member_id")
+      .primaryKey()
+      .references(() => members.id),
+    pinHash: text("pin_hash").notNull(),
+    failedTries: integer("failed_tries").notNull().default(0),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [check("payment_pins_failed_tries_range", sql`${t.failedTries} between 0 and 4`)],
+);
+
 /** One row per unused backup code. Using a code deletes its row. */
 export const twoFactorBackupCodes = pgTable(
   "two_factor_backup_codes",

@@ -85,6 +85,13 @@
       "when": 1797183833842,
       "tag": "0011_username_changed_at",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797185097217,
+      "tag": "0012_payment_pins",
+      "breakpoints": true
     }
   ]
 }

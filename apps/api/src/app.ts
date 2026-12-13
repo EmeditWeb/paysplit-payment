@@ -1,5 +1,5 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { AppError } from "@paysplit/contracts";
+import { AppError, paymentPinHeader } from "@paysplit/contracts";
 import { Scalar } from "@scalar/hono-api-reference";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
@@ -14,6 +14,7 @@ import { healthRoutes } from "./routes/health.js";
 import { kycRoutes, livenessPath } from "./routes/kyc.js";
 import { meRoutes } from "./routes/me.js";
 import { moneyRoutes, systemRoutes } from "./routes/money.js";
+import { paymentPinRoutes } from "./routes/payment-pin.js";
 import { splitRoutes } from "./routes/split.js";
 import { twoFactorRoutes } from "./routes/two-factor.js";
 import type { Services } from "./services.js";
@@ -68,7 +69,7 @@ export function createApp({ env, logger, checkDatabase, services }: AppDeps) {
     "*",
     cors({
       origin: [env.WEB_URL, env.ADMIN_URL],
-      allowHeaders: ["Content-Type", "Authorization", "Idempotency-Key", "X-Request-Id"],
+      allowHeaders: ["Content-Type", "Authorization", "Idempotency-Key", "X-Request-Id", paymentPinHeader],
       exposeHeaders: ["X-Request-Id", "Retry-After"],
       credentials: true,
     }),
@@ -88,6 +89,7 @@ export function createApp({ env, logger, checkDatabase, services }: AppDeps) {
   });
   app.route("/v1", healthRoutes({ version: env.APP_VERSION, checkDatabase, payoutProxy: env.PAYOUT_PROXY }));
   app.route("/v1", twoFactorRoutes(services));
+  app.route("/v1", paymentPinRoutes(services));
   app.route("/v1", meRoutes(services));
   const onAccountError = (err: unknown) =>
     logger.error({ err }, "kyc: a step after approval failed, it is tried again on the member's next visit");

@@ -19,6 +19,7 @@ import { Details, type FormValues } from "@/screens/shared";
 import { ApiError } from "./api";
 import { RunNow } from "./money-actions";
 import { useNotice } from "./notice";
+import { PinCancelled, usePaymentPin } from "./payment-pin";
 import { moneyApi, type PayeeDraft, type RuleDraft, splitApi, type WalletDraft } from "./split-api";
 import {
   asItArrives,
@@ -68,6 +69,7 @@ function useSave() {
       show(null);
       return result;
     } catch (err) {
+      if (err instanceof PinCancelled) return null;
       if (err instanceof ApiError)
         setErrors(
           Object.fromEntries(
@@ -372,6 +374,8 @@ export function LiveDestinationDetail({
   const { save, show, form, notice } = saving;
   const payee = useBeneficiary(saving, banks);
   const rule = linkedRule(data, (wallet ?? beneficiary).id);
+  const [pinDialog, withPin] = usePaymentPin();
+  const { getToken } = useAuth();
   // New for each time the form opens, so a double click or a retry can't move the money twice.
   const [moveKey, setMoveKey] = useState("");
   const finish = (title: string) => {
@@ -385,7 +389,9 @@ export function LiveDestinationDetail({
     if (dialog === "move" && wallet) {
       const amount = money(values, "money") ?? ngn(0);
       const input = { walletId: wallet.id, money: amount, key: moveKey };
-      if (await save((token) => moneyApi.move(token, input))) finish("Moved to your salary account");
+      // A wrong PIN is shown in the PIN window; other refusals in the usual notice.
+      const moved = await save(() => withPin(async (pin) => moneyApi.move(await getToken(), input, pin)));
+      if (moved) finish("Moved to your salary account");
       return;
     }
     if (beneficiary) return payee.submit(values, done, beneficiary.id);
@@ -394,6 +400,7 @@ export function LiveDestinationDetail({
 
   return (
     <>
+      {pinDialog}
       <DestinationDetail
         {...(wallet
           ? { wallet: toWallet(wallet), initial: walletInitial(wallet) }

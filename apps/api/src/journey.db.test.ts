@@ -10,6 +10,7 @@ import { createKycStore } from "./kyc-store.js";
 import { createRequestCounter } from "./limits.js";
 import { createLogger } from "./logger.js";
 import { createMoneyStore } from "./money-store.js";
+import { createPaymentPinStore } from "./payment-pin-store.js";
 import { createSplitStore } from "./split-store.js";
 import { fakeServices, liveReading, testIds } from "./test-fakes.js";
 import { codeAt, stepAt } from "./totp.js";
@@ -59,6 +60,7 @@ describe.skipIf(!url)("from sign-up to receipt", { timeout: 90_000 }, () => {
       countRequest: createRequestCounter(tx),
       accounts: createAccountStore(tx),
       twoFactor: createTwoFactorStore(tx),
+      paymentPins: createPaymentPinStore(tx),
       admin: createAdminStore(tx),
       kyc: createKycStore(tx),
       split: createSplitStore(tx),
@@ -202,10 +204,16 @@ describe.skipIf(!url)("from sign-up to receipt", { timeout: 90_000 }, () => {
       const send = (who: string, method: string, path: string, body?: unknown) =>
         app.request(`/v1${path}`, {
           method,
-          headers: { Authorization: `Bearer ${who}`, "Content-Type": "application/json" },
+          headers: {
+            Authorization: `Bearer ${who}`,
+            "Content-Type": "application/json",
+            "X-Payment-Pin": "2580",
+          },
           ...(body ? { body: JSON.stringify(body) } : {}),
         });
       for (const who of ["owner", "stranger"]) await send(who, "GET", "/me");
+      // The stranger has a payment PIN, so only ownership stands between them and the owner's wallet.
+      expect((await send("stranger", "PUT", "/payment-pin", { pin: "2580" })).status).toBe(204);
       // Both are verified, so only ownership stands between them.
       await tx.execute(
         sql`update members set kyc_status = 'approved' where id in (${ids.owner}, ${ids.stranger})`,

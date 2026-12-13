@@ -5,6 +5,7 @@ import { type Money, useLiveUpdates } from "@paysplit/ui";
 import { useRouter } from "next/navigation";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { useNotice } from "./notice";
+import { PinCancelled, usePaymentPin } from "./payment-pin";
 import { moneyApi } from "./split-api";
 
 /** Normal test payments land in seconds. After this we stop saying "ongoing" and let the bell tell them. */
@@ -65,6 +66,8 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     show({ tone: "info", title: "Payment ongoing…", lasting: true });
   }
 
+  const [pinDialog, withPin] = usePaymentPin();
+
   async function sendTestSalary(money: Money, received: Money) {
     start();
     before.current = received.amountMinor;
@@ -81,12 +84,16 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
   }
 
   async function runRules() {
-    start();
     try {
-      await moneyApi.runNow(await getToken());
+      await withPin(async (pin) => {
+        start();
+        await moneyApi.runNow(await getToken(), pin);
+      });
       finish("success", "Your rules ran. Bank transfers are on their way.");
       router.refresh();
     } catch (error) {
+      if (error instanceof PinCancelled) return;
+      // A wrong PIN is shown in the PIN window; anything else ends the "Payment ongoing" notice.
       failed(error);
     }
   }
@@ -101,6 +108,7 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     >
       {children}
       {notice}
+      {pinDialog}
     </PaymentsContext.Provider>
   );
 }

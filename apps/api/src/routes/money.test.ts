@@ -18,7 +18,7 @@ const logger = createLogger("silent");
 let fake: ReturnType<typeof fakeServices>;
 let app: ReturnType<typeof createApp>;
 
-const signedIn = { Authorization: "Bearer good" };
+const signedIn = { Authorization: "Bearer good", "X-Payment-Pin": "2580" };
 const call = (method: string, path: string, body?: unknown, headers: Record<string, string> = signedIn) =>
   app.request(`/v1${path}`, {
     method,
@@ -49,6 +49,54 @@ beforeEach(async () => {
   const m = fake.members.get("user_1");
   if (m) fake.members.set("user_1", { ...m, kycStatus: "approved" });
   fake.money.published.length = 0;
+  await fake.setPin("user_1", "2580");
+});
+
+describe("the payment PIN", () => {
+  const noPin = { Authorization: "Bearer good" };
+  const move = { walletId: crypto.randomUUID(), money: ngn(1), key: crypto.randomUUID() };
+
+  it("is asked before money leaves: sending, Run Now and wallet moves", async () => {
+    for (const [method, path] of [
+      ["POST", "/split-runs"],
+      ["POST", "/wallet-moves"],
+      ["POST", "/transfers"],
+    ] as const) {
+      const res = await call(method, path, path === "/split-runs" ? undefined : move, noPin);
+      expect(res.status).toBe(403);
+      expect((await res.json()).error.code).toBe("PAYMENT_PIN_REQUIRED");
+    }
+  });
+
+  it("asks a member without a PIN to set one up", async () => {
+    fake.pins.clear();
+    const res = await call("POST", "/split-runs");
+    expect((await res.json()).error.code).toBe("PAYMENT_PIN_NOT_SET");
+  });
+
+  it("counts wrong PINs, locks for 30 minutes after the fifth, and then refuses even the right one", async () => {
+    const wrong = { ...noPin, "X-Payment-Pin": "1357" };
+    for (const left of [4, 3, 2]) {
+      const res = await call("POST", "/split-runs", undefined, wrong);
+      expect(res.status).toBe(403);
+      expect((await res.json()).error.message).toContain(`${left} tries left`);
+    }
+    expect((await (await call("POST", "/split-runs", undefined, wrong)).json()).error.message).toContain(
+      "1 more wrong PIN",
+    );
+    const locked = await call("POST", "/split-runs", undefined, wrong);
+    expect(locked.status).toBe(423);
+    expect((await call("POST", "/split-runs")).status).toBe(423);
+    const state = await (await call("GET", "/payment-pin")).json();
+    expect(state.lockedUntil).not.toBeNull();
+  });
+
+  it("forgets earlier wrong tries once the right PIN is given", async () => {
+    const wrong = { ...noPin, "X-Payment-Pin": "1357" };
+    await call("POST", "/split-runs", undefined, wrong);
+    await call("POST", "/split-runs");
+    expect(fake.pins.get("user_1")?.failedTries).toBe(0);
+  });
 });
 
 describe("who gets in", () => {

@@ -5,6 +5,7 @@ export * from "./kyc.js";
 export * from "./me.js";
 export * from "./money.js";
 export * from "./onboarding.js";
+export * from "./payment-pin.js";
 export * from "./roles.js";
 export * from "./split.js";
 export * from "./two-factor.js";

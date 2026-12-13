@@ -8,6 +8,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "rea
 import type { Transaction } from "@/screens/fixtures";
 import { Details, decimalMinor, type FormValues, ScreenForm } from "@/screens/shared";
 import { useNotice } from "./notice";
+import { PinCancelled, usePaymentPin } from "./payment-pin";
 import { usePayments } from "./payments";
 import { moneyApi } from "./split-api";
 
@@ -93,6 +94,7 @@ export function SendMoney() {
   // One key per transfer: pressing Send again after an error reuses it, so the money never goes twice.
   const key = useRef(crypto.randomUUID());
   const asked = useRef(0);
+  const [pinDialog, withPin] = usePaymentPin();
 
   useEffect(() => {
     const clean = lookupable(to);
@@ -136,13 +138,15 @@ export function SendMoney() {
     setBusy(true);
     setError("");
     try {
-      await moneyApi.sendToMember(await getToken(), { to: lookupable(to) ?? to, money, key: key.current });
+      const input = { to: lookupable(to) ?? to, money, key: key.current };
+      await withPin(async (pin) => moneyApi.sendToMember(await getToken(), input, pin));
       show({ tone: "success", title: `${formatMoney(money)} sent to ${recipient.name}` });
       key.current = crypto.randomUUID();
       close();
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      if (!(err instanceof PinCancelled))
+        setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -150,6 +154,7 @@ export function SendMoney() {
 
   return (
     <div className="mt-2 grid gap-2">
+      {pinDialog}
       <Button variant="outline" onClick={() => setOpen(true)}>
         Send to a PaySplit member
       </Button>

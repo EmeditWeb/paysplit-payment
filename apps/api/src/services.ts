@@ -27,6 +27,17 @@ import type {
 } from "@paysplit/domain";
 import type { IdSecrets } from "./secrets.js";
 
+export type PaymentPinStore = {
+  state(memberId: string): Promise<{ set: boolean; lockedUntil: Date | null }>;
+  /** Saves a new PIN and clears any wrong tries or lock. */
+  save(memberId: string, pinHash: string): Promise<void>;
+  /** Checks a PIN and counts a wrong one, in one locked step, so two tries at once can't both slip through. */
+  check(
+    memberId: string,
+    pinHash: string,
+  ): Promise<"ok" | "not_set" | { lockedUntil: Date } | { triesLeft: number }>;
+};
+
 /** What the API needs from the outside world. Real implementations live in adapters.ts; tests pass fakes. */
 export type ClerkMember = {
   id: string;
@@ -63,6 +74,7 @@ export type Services = {
   setOnboarding(userId: string, stage: OnboardingStage): Promise<void>;
   accounts: AccountStore;
   twoFactor: TwoFactorStore;
+  paymentPins: PaymentPinStore;
   admin: AdminStore;
   kyc: KycStore;
   verification: VerificationProvider;

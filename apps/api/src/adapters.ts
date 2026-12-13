@@ -13,6 +13,7 @@ import { createAdminStore } from "./admin-store.js";
 import { createKycStore } from "./kyc-store.js";
 import { createRequestCounter } from "./limits.js";
 import { createMoneyStore } from "./money-store.js";
+import { createPaymentPinStore } from "./payment-pin-store.js";
 import type { Services } from "./services.js";
 import { createSplitStore } from "./split-store.js";
 import { createTwoFactorStore } from "./two-factor-store.js";
@@ -106,6 +107,7 @@ export function createServices(
     // A missed message only means admin pages show the new member on the next load.
     accounts: createAccountStore(opts.db, (id) => opts.realtime.publish(id).catch(() => {})),
     twoFactor: createTwoFactorStore(opts.db),
+    paymentPins: createPaymentPinStore(opts.db),
     admin: createAdminStore(opts.db),
     kyc: createKycStore(opts.db),
     async setOnboarding(userId, stage) {

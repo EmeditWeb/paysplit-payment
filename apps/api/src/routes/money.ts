@@ -6,6 +6,7 @@ import {
   listOf,
   MoneySummary,
   NotificationView,
+  paymentPinHeader,
   ReadNotificationsInput,
   RealtimeAccess,
   StatementQuery,
@@ -21,6 +22,7 @@ import type { Env } from "../env.js";
 import { validationHook } from "../errors.js";
 import type { Logger } from "../logger.js";
 import { createMoney } from "../money.js";
+import { createPaymentPin } from "../payment-pin.js";
 import type { Services } from "../services.js";
 import { loadMember, requireAccount, requireVerified, type SessionEnv } from "./session.js";
 
@@ -233,6 +235,13 @@ export function moneyRoutes(services: Services | undefined, logger: Logger) {
     app.use(path, verified);
     app.use(`${path}/*`, verified);
   }
+  // Money leaving the account needs the payment PIN. Checked after the member is known to be verified.
+  for (const path of ["/split-runs", "/wallet-moves", "/transfers"])
+    app.use(path, async (c, next) => {
+      if (c.req.method === "POST")
+        await createPaymentPin(services as Services).verify(c.get("userId"), c.req.header(paymentPinHeader));
+      await next();
+    });
   const money = () => createMoney(services as Services, logger);
   const profile = (userId: string) => loadMember(services as Services, userId);
 

@@ -57,6 +57,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
   const cards = new Map<string, PaymentCardRow>();
   const audit: NewAudit[] = [];
   const twoFactor = new Map<string, TwoFactorRow>();
+  const pins = new Map<string, { pinHash: string; failedTries: number; lockedUntil: Date | null }>();
   const backupCodes = new Map<string, Set<string>>();
   const passedSessions = new Set<string>();
   const counts = new Map<string, number>();
@@ -185,6 +186,31 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
         [...members.values()].flatMap((m) =>
           m.username && usernames.includes(m.username) ? m.username : [],
         ),
+    },
+    paymentPins: {
+      state: async (memberId) => ({
+        set: pins.has(memberId),
+        lockedUntil: pins.get(memberId)?.lockedUntil ?? null,
+      }),
+      save: async (memberId, pinHash) => {
+        pins.set(memberId, { pinHash, failedTries: 0, lockedUntil: null });
+      },
+      check: async (memberId, pinHash) => {
+        const row = pins.get(memberId);
+        if (!row) return "not_set";
+        if (row.lockedUntil && row.lockedUntil > new Date()) return { lockedUntil: row.lockedUntil };
+        if (row.pinHash === pinHash) {
+          pins.set(memberId, { ...row, failedTries: 0, lockedUntil: null });
+          return "ok";
+        }
+        if (row.failedTries >= 4) {
+          const lockedUntil = new Date(Date.now() + 30 * 60_000);
+          pins.set(memberId, { ...row, failedTries: 0, lockedUntil });
+          return { lockedUntil };
+        }
+        pins.set(memberId, { ...row, failedTries: row.failedTries + 1, lockedUntil: null });
+        return { triesLeft: 5 - (row.failedTries + 1) };
+      },
     },
     twoFactor: {
       state: async (memberId, sessionId) => {
@@ -608,6 +634,10 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
     money,
     usedRules,
     calls,
+    pins,
+    /** Sets a member's payment PIN the way the API would store it. */
+    setPin: (memberId: string, pin: string) =>
+      services.paymentPins.save(memberId, services.idSecrets.hash("payment-pin", `${memberId}:${pin}`)),
     /** Waits for work that went on after the answer. */
     settle: () => Promise.all(background.splice(0)),
     readings,
