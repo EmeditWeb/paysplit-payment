@@ -112,7 +112,8 @@ export type AccountStore = {
   /** The member's row, created with a new account ID the first time we see them. */
   ensure(member: ClerkMember): Promise<Member>;
   /** false when someone else has the name. */
-  setUsername(memberId: string, username: string): Promise<boolean>;
+  /** The first username is free to choose. After a change, the next one waits 6 months: `lockedUntil` says when. */
+  setUsername(memberId: string, username: string): Promise<"saved" | "taken" | { lockedUntil: Date }>;
   /** Changes only the switches given, and returns them all as stored. */
   setNotificationPreferences(memberId: string, patch: NotificationPreferencesPatch): Promise<unknown>;
   /** Which of these usernames someone already has. */

@@ -2,7 +2,8 @@
 
 Schema source: [`packages/db/src/schema.ts`](../packages/db/src/schema.ts). Migrations: `packages/db/migrations`.
 Money is always `bigint` kobo. Percentages are basis points (10% = 1000). Members are keyed by their Clerk user id.
-Each also has a random 9-digit `account_id`, which is what people see and quote, and an optional unique `username`. The
+Each also has a random 9-digit `account_id`, which is what people see and quote, and an optional unique `username`
+(`username_changed_at` holds when it last changed: the next change waits 6 months). The
 row is created on the member's first visit after signing up.
 `notification_preferences` holds only the switches a member changed; the defaults live in `packages/contracts/src/me.ts`.
 

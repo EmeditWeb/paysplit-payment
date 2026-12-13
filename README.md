@@ -94,6 +94,8 @@ requires a staff account. [Staff portal](https://paysplit-admin.vercel.app)
 - **Setup checklist:** employer, expected monthly salary and payday, then first wallet, first beneficiary, first rule.
 - **Wallets:** internal pots (Savings, Rent, Emergency…) with optional targets and progress.
 - **Beneficiaries:** external bank accounts, with the account name confirmed by bank lookup before saving.
+- **Usernames:** unique (a database index, so a check is one lookup). The first choice is free; after a change, the next
+  one waits 6 months, worked out on the server's clock so changing a phone's date doesn't help.
 - **Send to a member:** instant transfers between verified members by username or account ID. The sender sees the
   member's full name as they type, like a bank's account name check, and it is one balanced ledger entry, sent once per key.
 - **Split rules:** fixed amount or percentage, one rule per destination, priority 1 to 10, draft / active / paused.

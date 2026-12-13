@@ -27,6 +27,7 @@ import {
   type TransactionRow,
   type WalletWithBalance,
 } from "./services.js";
+import { usernameChangeableAt } from "./usernames.js";
 
 export const testIds = { bvn: "22222222222", nin: "70123456789" } as const;
 
@@ -158,6 +159,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
           phoneNumber: null,
           kycStatus: "not_started",
           kycUpdatedAt: null,
+          usernameChangedAt: null,
           createdAt: new Date(),
           updatedAt: new Date(),
         };
@@ -165,10 +167,13 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
         return row;
       },
       setUsername: async (memberId, username) => {
-        if ([...members.values()].some((m) => m.username === username && m.id !== memberId)) return false;
         const row = members.get(memberId);
-        if (row) members.set(memberId, { ...row, username });
-        return true;
+        if (!row || row.username === username) return "saved";
+        if ([...members.values()].some((m) => m.username === username && m.id !== memberId)) return "taken";
+        const lockedUntil = usernameChangeableAt(row.usernameChangedAt);
+        if (lockedUntil && lockedUntil > new Date()) return { lockedUntil };
+        members.set(memberId, { ...row, username, usernameChangedAt: row.username ? new Date() : null });
+        return "saved";
       },
       setNotificationPreferences: async (memberId, patch) => {
         const row = members.get(memberId);

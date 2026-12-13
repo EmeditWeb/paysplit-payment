@@ -8,12 +8,14 @@ export function ProfileSession({
   accountId,
   canSetMobileNumber,
   username,
+  usernameChangeableAt,
   suggestions,
   children,
 }: {
   accountId: string | undefined;
   canSetMobileNumber: boolean;
   username: string | undefined;
+  usernameChangeableAt: string | null;
   suggestions: string[];
   children: ReactNode;
 }) {
@@ -24,6 +26,7 @@ export function ProfileSession({
         accountId,
         canSetMobileNumber,
         username,
+        usernameChangeableAt,
         usernameSuggestions: suggestions,
         onSignOut: () => signOut({ redirectUrl: "/sign-in" }),
       }}

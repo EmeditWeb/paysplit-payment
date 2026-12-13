@@ -91,7 +91,7 @@ export function MobileSettingsMenu({
         </button>
         <button
           type="button"
-          aria-label={username ? "Edit username" : "Set your username"}
+          aria-label={username ? "Your username" : "Set your username"}
           onClick={onUsername}
           className={`flex min-h-12 items-center justify-between gap-2 rounded-sm border-t border-border text-left text-sm ${focus}`}
         >

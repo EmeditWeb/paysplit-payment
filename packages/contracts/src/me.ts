@@ -74,6 +74,8 @@ export const Me = z.object({
   id: z.string(),
   accountId: AccountId,
   username: z.string().nullable(),
+  /** Set while a changed username has to wait: usernames can be changed once every 6 months. */
+  usernameChangeableAt: z.string().datetime().nullable(),
   firstName: z.string(),
   lastName: z.string(),
   email: z.string(),

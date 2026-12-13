@@ -39,7 +39,7 @@ import {
 } from "./shared";
 import { ThemeToggle } from "./theme-toggle";
 import { TwoFactorScreen, type TwoFactorScreenProps } from "./two-factor-screen";
-import { UsernameField } from "./username-field";
+import { UsernameField, UsernameSummary } from "./username-field";
 
 const tabs = [
   { key: "profile", label: "Personal details" },
@@ -150,6 +150,8 @@ export function SettingsScreen({
     tab === "profile" ? null : "details",
   );
   const mobileUsernameId = useId();
+  // A member with a username sees it and the 6-month rule first; the box opens only from "Change username".
+  const [usernameEditing, setUsernameEditing] = useState(false);
   const { firstName, lastName, email, phoneNumber, employerName, payday, monthlySalary } = profile;
   const profileFields: Field[] = [
     { name: "firstName", label: "First name", initial: firstName, autoComplete: "given-name" },
@@ -203,9 +205,10 @@ export function SettingsScreen({
     flushSync(() => {
       onTabChange("profile");
       setMobileView("username");
+      setUsernameEditing(!identity.username);
     });
     // Keep focus within the tap event so phones can open their keyboard.
-    document.getElementById(mobileUsernameId)?.focus();
+    if (!identity.username) document.getElementById(mobileUsernameId)?.focus();
   };
   // Until we know which device this is, offer none, so it can never be signed out by mistake.
   const otherDevices = devices.data.some((device) => device.current)
@@ -644,7 +647,15 @@ export function SettingsScreen({
                 </Panel>
               </div>
               <div key={tab} className="paysplit-swap min-w-0 md:hidden">
-                {mobileView === "username" ? (
+                {mobileView === "username" && !usernameEditing ? (
+                  <UsernameSummary
+                    onChange={() => {
+                      flushSync(() => setUsernameEditing(true));
+                      document.getElementById(mobileUsernameId)?.focus();
+                    }}
+                  />
+                ) : null}
+                {mobileView === "username" && usernameEditing ? (
                   <div className="paysplit-mobile-profile-form">
                     <ScreenForm
                       {...form}

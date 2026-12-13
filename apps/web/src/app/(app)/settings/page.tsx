@@ -34,6 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
       accountId={me?.accountId}
       canSetMobileNumber={member.onboarding === "kyc" && kyc?.nextStep === "profile"}
       username={me?.username ?? undefined}
+      usernameChangeableAt={me?.usernameChangeableAt ?? null}
       suggestions={suggestions ?? []}
     >
       <LiveSettings

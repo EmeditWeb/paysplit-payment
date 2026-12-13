@@ -64,6 +64,8 @@ export const members = pgTable(
       .default(sql`(100000000 + floor(random() * 900000000))::bigint::text`),
     /** Chosen by the member, always lowercase. */
     username: text("username"),
+    /** When the username was last changed. The first choice leaves it empty; after a change, the next waits 6 months. */
+    usernameChangedAt: timestamp("username_changed_at", { withTimezone: true }),
     /** Only the choices the member changed; the rest use the defaults in contracts. */
     notificationPreferences: jsonb("notification_preferences").notNull().default({}),
     email: text("email").notNull(),

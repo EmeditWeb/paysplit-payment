@@ -19,7 +19,7 @@ import { bodyLimit } from "hono/body-limit";
 import { validationHook } from "../errors.js";
 import { compressAvatar } from "../images.js";
 import type { Services } from "../services.js";
-import { usernameIdeas } from "../usernames.js";
+import { usernameChangeableAt, usernameIdeas } from "../usernames.js";
 import { requireSession, type SessionEnv } from "./session.js";
 
 type MeEnv = SessionEnv;
@@ -50,7 +50,8 @@ const putUsername = createRoute({
   path: "/me/username",
   tags: ["Me"],
   summary: "Choose or change the username",
-  description: "3 to 20 letters, numbers or underscores, starting with a letter. Saved in lowercase.",
+  description:
+    "3 to 20 letters, numbers or underscores, starting with a letter. Saved in lowercase. The first choice is free; after a change, the next one has to wait 6 months, checked on the server's clock.",
   security,
   request: { body: { required: true, content: { "application/json": { schema: UsernameInput } } } },
   responses: {
@@ -58,7 +59,7 @@ const putUsername = createRoute({
     ...errors({
       400: "Not a usable username",
       401: "Missing or invalid session token",
-      409: "Someone else has that username",
+      409: "Someone else has that username, or it was changed less than 6 months ago",
     }),
   },
 });
@@ -168,12 +169,15 @@ export function meRoutes(services: Services | undefined) {
       const userId = c.get("userId");
       const [member, avatar] = await Promise.all([s.getMember(userId), s.avatars.find(userId)]);
       if (!member) throw new AppError("UNAUTHENTICATED");
-      const { accountId, username, notificationPreferences } = await s.accounts.ensure(member);
+      const { accountId, username, usernameChangedAt, notificationPreferences } =
+        await s.accounts.ensure(member);
+      const changeableAt = usernameChangeableAt(usernameChangedAt);
       return c.json(
         {
           id: member.id,
           accountId,
           username,
+          usernameChangeableAt: changeableAt && changeableAt > new Date() ? changeableAt.toISOString() : null,
           firstName: member.firstName,
           lastName: member.lastName,
           email: member.email,
@@ -191,8 +195,12 @@ export function meRoutes(services: Services | undefined) {
       const member = await s.getMember(c.get("userId"));
       if (!member) throw new AppError("UNAUTHENTICATED");
       await s.accounts.ensure(member);
-      if (!(await s.accounts.setUsername(member.id, username))) {
-        const message = "That username is taken. Try another.";
+      const result = await s.accounts.setUsername(member.id, username);
+      if (result !== "saved") {
+        const message =
+          result === "taken"
+            ? "That username is taken. Try another."
+            : `You can change your username once every 6 months. You can change it again on ${result.lockedUntil.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" })}.`;
         throw new AppError("CONFLICT", { message, details: [{ field: "username", message }] });
       }
       return c.json({ username }, 200);

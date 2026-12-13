@@ -7,6 +7,8 @@ type ProfileIdentity = {
   canSetMobileNumber?: boolean;
   username?: string | undefined;
   usernameSuggestions?: string[];
+  /** From the server: while set, the username can't be changed. */
+  usernameChangeableAt?: string | null;
   onSignOut?: () => void | Promise<void>;
 };
 

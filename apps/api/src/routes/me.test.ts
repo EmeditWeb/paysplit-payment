@@ -40,6 +40,7 @@ describe("GET /v1/me", () => {
       id: "user_1",
       accountId: "100000001",
       username: null,
+      usernameChangeableAt: null,
       firstName: "Ada",
       lastName: "Okafor",
       email: "user_1@example.com",
@@ -81,6 +82,25 @@ describe("account IDs and usernames", () => {
     expect(taken.status).toBe(409);
     expect((await taken.json()).error.details[0].field).toBe("username");
     expect((await choose("ada_o")).status).toBe(200);
+  });
+
+  it("lets the first username be changed once, then waits 6 months by the server's clock", async () => {
+    expect((await choose("ada_o")).status).toBe(200);
+    expect(await me()).toMatchObject({ username: "ada_o", usernameChangeableAt: null });
+    expect((await choose("ada_new")).status).toBe(200);
+    const locked = await choose("ada_again");
+    expect(locked.status).toBe(409);
+    expect((await locked.json()).error.message).toMatch(/once every 6 months/);
+    const { usernameChangeableAt } = await me();
+    expect(new Date(usernameChangeableAt).getTime()).toBeGreaterThan(Date.now() + 170 * 86_400_000);
+    // Saving the same name again isn't a change.
+    expect((await choose("ada_new")).status).toBe(200);
+    // 6 months later it opens again.
+    const row = fake.members.get("user_1");
+    if (row)
+      fake.members.set("user_1", { ...row, usernameChangedAt: new Date(Date.now() - 184 * 86_400_000) });
+    expect((await choose("ada_again")).status).toBe(200);
+    expect(await me()).toMatchObject({ username: "ada_again" });
   });
 
   it.each(["ab", "1ada", "ada okafor", "ada-o", "a".repeat(21), "PaySplit", "support", "", null])(
