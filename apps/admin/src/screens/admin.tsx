@@ -45,6 +45,7 @@ const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 const links = [
   { href: "/", label: "Overview" },
   { href: "/users", label: "Manage Users" },
+  { href: "/audit", label: "Activity log" },
   { href: "/settings", label: "Settings" },
 ];
 
@@ -80,16 +81,14 @@ function Frame({
           </Link>
           <nav
             aria-label="Admin navigation"
-            className="col-span-2 row-start-2 grid grid-cols-3 md:col-span-1 md:col-start-2 md:row-start-1 md:flex"
+            className="col-span-2 row-start-2 grid grid-cols-4 md:col-span-1 md:col-start-2 md:row-start-1 md:flex"
           >
             {links.map(({ href, label }) => (
               <Link
                 key={href}
                 href={href}
-                aria-current={
-                  href === (active === "/salaries" || active === "/audit" ? "/" : active) ? "page" : undefined
-                }
-                className={`flex min-h-12 items-center justify-center border-b-2 px-1 text-center text-xs md:h-[63px] md:px-3 md:text-sm ${focus} ${href === (active === "/salaries" || active === "/audit" ? "/" : active) ? "border-primary-500 font-semibold" : "border-transparent hover:bg-gray-50"}`}
+                aria-current={href === (active === "/salaries" ? "/" : active) ? "page" : undefined}
+                className={`flex min-h-12 items-center justify-center border-b-2 px-1 text-center text-xs md:h-[63px] md:px-3 md:text-sm ${focus} ${href === (active === "/salaries" ? "/" : active) ? "border-primary-500 font-semibold" : "border-transparent hover:bg-gray-50"}`}
               >
                 {label}
               </Link>
@@ -97,7 +96,6 @@ function Frame({
           </nav>
           <div className="col-start-2 row-start-1 flex min-w-0 items-center justify-self-end gap-2 md:col-start-3">
             <IconLink href="/users#employee-search" label="Search employees" icon="search" />
-            <IconLink href="/audit" label="Admin activity log" icon="bell" />
             <Link
               href="/settings"
               className={`flex min-h-11 min-w-0 items-center gap-2 rounded-xl border border-border px-2 text-sm sm:px-3 ${focus}`}
@@ -509,7 +507,7 @@ export function AdminSalaries(props: Paged<AdminSalary>) {
 }
 export function AdminAuditLog(props: Paged<AuditEntry>) {
   return (
-    <Frame active="/audit" title="Audit Log">
+    <Frame active="/audit" title="Activity log">
       <Panel title="What staff did">
         <AdminTable
           label="Audit log"
