@@ -23,6 +23,7 @@ export function DayField({
     <>
       <Input
         name={name}
+        data-guide-anchor={name === "payday" ? "salary-payday" : undefined}
         label={label}
         value={day}
         placeholder="Choose a day"

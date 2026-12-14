@@ -176,7 +176,13 @@ export function WebFrame({
             ) : null}
             <ThemeToggle />
             {onProfile ? (
-              <button onClick={onProfile} type="button" className={profileControl} aria-label="Profile">
+              <button
+                data-guide-anchor="desktop-profile"
+                onClick={onProfile}
+                type="button"
+                className={profileControl}
+                aria-label="Profile"
+              >
                 <Avatar src={member.avatarUrl} name={member.name} size={23} />
                 {firstName ? <span className="hidden max-w-24 truncate lg:block">{firstName}</span> : null}
               </button>
@@ -313,20 +319,24 @@ export function Tabs<T extends string>({
   value,
   onChange,
   label,
+  guideAnchor,
 }: {
-  items: readonly { key: T; label: string }[];
+  items: readonly { key: T; label: string; guideAnchor?: string }[];
   value: T;
   onChange: (value: T) => void;
   label: string;
+  guideAnchor?: string;
 }) {
   return (
     <fieldset
       aria-label={label}
+      data-guide-anchor={guideAnchor}
       className="inline-flex max-w-full flex-wrap gap-1 rounded-sm border border-border bg-gray-50 p-1"
     >
       {items.map((item) => (
         <button
           key={item.key}
+          data-guide-anchor={item.guideAnchor}
           type="button"
           aria-pressed={item.key === value}
           onClick={() => onChange(item.key)}

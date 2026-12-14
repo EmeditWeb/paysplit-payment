@@ -1,0 +1,43 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+.overlay::backdrop { background: transparent; }
+
+.highlight {
+  position: absolute;
+  border: 2px solid var(--color-primary-500);
+  border-radius: 12px;
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 48%);
+}
+
+.card {
+  position: absolute;
+  width: min(23rem, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+}
+
+@media (max-width: 47.999rem) {
+  .card { width: min(26rem, calc(100% - 16px)); }
+}
+
+.arrow {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  rotate: 45deg;
+}
+.arrow[data-side="above"] { bottom: -6px; translate: -50% 0; }
+.arrow[data-side="below"] { top: -6px; translate: -50% 0; }
+.arrow[data-side="left"] { right: -6px; translate: 0 -50%; }
+.arrow[data-side="right"] { left: -6px; translate: 0 -50%; }

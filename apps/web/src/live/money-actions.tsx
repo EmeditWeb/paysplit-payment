@@ -235,7 +235,7 @@ export function RunNow({ plan }: { plan: MoneySummary["runNow"] }) {
           title="Money left to split"
           text={`Your rules can still split ${formatMoney(plan.total)} of your last salary.`}
           action={
-            <Button disabled={ongoing} onClick={() => setOpen(true)}>
+            <Button data-guide-anchor="run-now" disabled={ongoing} onClick={() => setOpen(true)}>
               Run now
             </Button>
           }

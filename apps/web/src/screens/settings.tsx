@@ -23,6 +23,7 @@ import {
   MobileProfileDetails,
 } from "./mobile-profile-panels";
 import { MobileSettingsMenu, ProfileMenuIcon } from "./mobile-settings-menu";
+import { ProductGuide, ReplayGuides } from "./product-guide";
 import { useProfileIdentity } from "./profile-identity";
 import { securityOutline } from "./security-ui";
 import {
@@ -249,7 +250,14 @@ export function SettingsScreen({
         title="Profile & Settings"
         mobile={{
           title: mobileView === "username" ? "Username" : mobileView ? mobileTitles[tab] : "Profile",
-          ...(mobileView ? { back: () => setMobileView(null) } : {}),
+          ...(mobileView
+            ? {
+                back: () => {
+                  onTabChange("profile");
+                  setMobileView(null);
+                },
+              }
+            : {}),
           hideNavigation: true,
           actions: mobileView ? null : <ThemeToggle />,
           leadingAction: mobileView ? null : (
@@ -264,6 +272,7 @@ export function SettingsScreen({
         }}
       >
         <ScreenContent {...state}>
+          <ProductGuide name={tab} />
           <input
             ref={photoInput}
             type="file"
@@ -308,7 +317,7 @@ export function SettingsScreen({
                   </div>
                 </div>
                 <dl className="grid gap-2 border-t border-primary-100 pt-3 text-sm">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2" data-guide-anchor="account-id">
                     <dt className="text-field-hint">Account ID</dt>
                     <dd className="flex min-w-0 items-center gap-1 font-medium">
                       <span className="[overflow-wrap:anywhere]">{identity.accountId ?? "Unavailable"}</span>
@@ -338,6 +347,19 @@ export function SettingsScreen({
                   {copyMessage}
                 </span>
               </section>
+              <div className="grid justify-items-start gap-1">
+                {identity.onSignOut ? (
+                  <Button
+                    size="sm"
+                    variant="text"
+                    data-guide-anchor="sign-out"
+                    onClick={() => openAction("logout")}
+                  >
+                    Sign out
+                  </Button>
+                ) : null}
+                <ReplayGuides />
+              </div>
               <div className="grid gap-3 rounded-[24px] border border-border bg-gray-50 p-2">
                 <Panel title="Account Details" className={deskPanel}>
                   <div className={`grid gap-3 ${deskBox}`}>
@@ -435,7 +457,9 @@ export function SettingsScreen({
                         label="Save changes"
                         renderField={(field) =>
                           field.name === "username" ? (
-                            <UsernameField error={errors?.username} />
+                            <div data-guide-anchor="username">
+                              <UsernameField error={errors?.username} />
+                            </div>
                           ) : field.name === "email" || field.name === "phoneNumber" ? (
                             // Saving this form doesn't change these, so they are shown and not editable.
                             <Input
@@ -475,7 +499,7 @@ export function SettingsScreen({
                     )
                   }
                 >
-                  <div className={deskBox}>
+                  <div className={deskBox} data-guide-anchor="salary-settings">
                     {tab === "salary" ? (
                       <ScreenForm {...form} twoColumns fields={salaryFields} label="Save salary details" />
                     ) : (
@@ -505,11 +529,22 @@ export function SettingsScreen({
                     )}
                   </div>
                 </Panel>
-                <Panel title="Notifications" className={deskPanel}>
+                <Panel
+                  title="Notifications"
+                  className={deskPanel}
+                  actions={
+                    tab === "notifications" ? null : (
+                      <Button size="sm" variant="outline" onClick={() => onTabChange("notifications")}>
+                        Notification preferences
+                      </Button>
+                    )
+                  }
+                >
                   <div className={deskBox}>
                     <fieldset
                       className="flex w-fit max-w-full flex-wrap gap-1 rounded-xl bg-gray-50 p-1"
                       aria-label="Notification channels"
+                      data-guide-anchor="notification-channels"
                     >
                       {(
                         [
@@ -551,6 +586,7 @@ export function SettingsScreen({
                       ].map(({ key, label }) => (
                         <label
                           key={key}
+                          data-guide-anchor="notification-alerts"
                           className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm"
                         >
                           {label}
@@ -584,7 +620,9 @@ export function SettingsScreen({
                 >
                   <div className={deskBox}>
                     {tab === "security" ? (
-                      <ScreenForm {...form} fields={security} label="Update password" />
+                      <div data-guide-anchor="password-settings">
+                        <ScreenForm {...form} fields={security} label="Update password" />
+                      </div>
                     ) : (
                       <p className="text-sm text-field-hint">Password</p>
                     )}
@@ -595,6 +633,7 @@ export function SettingsScreen({
                           variant="outline"
                           size="sm"
                           className={securityOutline}
+                          data-guide-anchor={section}
                           onClick={() => setSecuritySection(section)}
                         >
                           <ProfileMenuIcon name={securitySections[section].icon} />
@@ -609,7 +648,12 @@ export function SettingsScreen({
                   className={deskPanel}
                   actions={
                     tab !== "devices" ? (
-                      <Button size="sm" variant="outline" onClick={() => onTabChange("devices")}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        data-guide-anchor="manage-devices"
+                        onClick={() => onTabChange("devices")}
+                      >
                         View devices
                       </Button>
                     ) : otherDevices.length ? (
@@ -620,7 +664,10 @@ export function SettingsScreen({
                   }
                 >
                   {tab === "devices" ? (
-                    <ul className="divide-y divide-border">
+                    <ul
+                      data-guide-anchor={devices.data.length ? "device-list" : undefined}
+                      className="divide-y divide-border"
+                    >
                       {devices.data.map((device) => (
                         <li
                           key={device.id}
@@ -681,7 +728,10 @@ export function SettingsScreen({
                   />
                 )}
                 {tab === "security" && (
-                  <div className="paysplit-mobile-profile-form md:hidden">
+                  <div
+                    className="paysplit-mobile-profile-form md:hidden"
+                    data-guide-anchor="password-settings"
+                  >
                     <ScreenForm
                       {...form}
                       fields={security.slice(0, 2)}
@@ -703,7 +753,9 @@ export function SettingsScreen({
                   />
                 )}
                 {tab === "salary" ? (
-                  <ScreenForm {...form} fields={salaryFields} label="Save salary details" />
+                  <div data-guide-anchor="salary-settings">
+                    <ScreenForm {...form} fields={salaryFields} label="Save salary details" />
+                  </div>
                 ) : null}
               </div>
             </div>

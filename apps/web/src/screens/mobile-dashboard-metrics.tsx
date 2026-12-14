@@ -11,6 +11,7 @@ function BalanceVisibility({ hidden, onToggle }: { hidden: boolean; onToggle: ()
   return (
     <button
       type="button"
+      data-guide-anchor="salary-balance"
       aria-label="Hide salary balance"
       aria-pressed={hidden}
       onClick={onToggle}
@@ -141,6 +142,7 @@ export function DashboardMetrics({ data, onProfile }: { data: DashboardData; onP
           <span className="min-w-0 [overflow-wrap:anywhere]">{detail}</span>
           <button
             type="button"
+            data-guide-anchor="account-details"
             onClick={onProfile}
             className={`min-h-11 font-medium text-primary-700 no-underline hover:text-primary-600 ${focus}`}
           >
@@ -189,6 +191,7 @@ export function DashboardMetrics({ data, onProfile }: { data: DashboardData; onP
           <span>{detail}</span>
           <button
             type="button"
+            data-guide-anchor="account-details"
             onClick={onProfile}
             className={`-my-2 inline-flex min-h-11 items-center font-medium text-primary-700 no-underline hover:text-primary-600 ${focus}`}
           >

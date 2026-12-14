@@ -123,7 +123,7 @@ export function MobileNotificationPreferences({
   onChange: (key: string, checked: boolean) => void;
 }) {
   return (
-    <div className="grid gap-3 md:hidden">
+    <div className="grid gap-3 md:hidden" data-guide-anchor="notification-alerts">
       {[
         { key: "push", label: "Push Notification" },
         { key: "sms", label: "SMS Notification" },
@@ -168,7 +168,7 @@ export function MobileDevices({
 }) {
   const ordered = [...devices].sort((a, b) => Number(b.current) - Number(a.current));
   return (
-    <div className="grid gap-4 md:hidden">
+    <div className="grid gap-4 md:hidden" data-guide-anchor="device-list">
       {ordered.length ? (
         <ol className="grid list-none gap-3">
           {ordered.map((device, index) => (

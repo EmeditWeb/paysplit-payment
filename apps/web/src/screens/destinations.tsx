@@ -22,6 +22,7 @@ import { Ledger } from "./ledger";
 import { MobileActionSuccess } from "./mobile-action-success";
 import { MobilePager } from "./mobile-app-frame";
 import { MobileDestinationActivity } from "./mobile-destination-activity";
+import { ProductGuide } from "./product-guide";
 import {
   ActionLink,
   Details,
@@ -38,8 +39,8 @@ import {
 } from "./shared";
 
 const tabs = [
-  { key: "wallets", label: "Wallets" },
-  { key: "beneficiaries", label: "Beneficiaries" },
+  { key: "wallets", label: "Wallets", guideAnchor: "wallet-tab" },
+  { key: "beneficiaries", label: "Beneficiaries", guideAnchor: "beneficiary-tab" },
 ] as const;
 export type DestinationTab = (typeof tabs)[number]["key"];
 export type DestinationDialog = "wallet" | "beneficiary" | "edit" | "move" | null;
@@ -242,11 +243,12 @@ export function DestinationsScreen({
         className="mx-auto mb-5 grid w-full max-w-[252px] grid-cols-[1fr_1.22fr] gap-1 rounded-full border border-border bg-surface p-1 md:hidden"
         aria-label="Destinations"
       >
-        {tabs.map(({ key }) => (
+        {tabs.map(({ key, guideAnchor }) => (
           <button
             key={key}
             type="button"
             onClick={() => onTabChange(key)}
+            data-guide-anchor={guideAnchor}
             aria-pressed={tab === key}
             className={`min-h-12 rounded-full px-2 text-sm font-medium aria-pressed:bg-primary-500 aria-pressed:text-on-primary ${focus}`}
           >
@@ -268,15 +270,17 @@ export function DestinationsScreen({
         }
       >
         <div className="min-w-0 md:-mx-4 md:rounded-[32px] md:border md:border-border md:bg-surface md:p-[15px]">
+          <ProductGuide name="destinations" />
           <div className="mb-4 hidden items-center justify-between gap-3 px-4 md:flex [&_fieldset]:rounded-xl [&_fieldset]:border-0 [&_fieldset_button]:min-h-9">
             <Tabs
-              items={[tabs[0], { key: "beneficiaries", label: "Beneficiary" }]}
+              items={[tabs[0], { ...tabs[1], label: "Beneficiary" }]}
               value={tab}
               onChange={onTabChange}
               label="Destinations"
             />
             <Button
               size="sm"
+              data-guide-anchor="add-destination"
               className="h-[38px]! text-sm font-normal"
               onClick={() => onOpen(tab === "wallets" ? "wallet" : "beneficiary")}
             >

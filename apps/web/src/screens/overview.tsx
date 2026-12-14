@@ -23,6 +23,7 @@ import { Ledger, type LedgerFilter } from "./ledger";
 import { DashboardMetrics } from "./mobile-dashboard-metrics";
 import { DesktopSetupFlow, MobileSetupFlow } from "./mobile-setup-flow";
 import { PaySplitCardArtwork } from "./paysplit-card-art";
+import { ProductGuide } from "./product-guide";
 import {
   ActionLink,
   formatDate,
@@ -65,6 +66,7 @@ type DashboardProps = ScreenState & {
   data: DashboardData;
   onExport: () => void;
   onSignOut: () => void;
+  runRules?: ReactNode;
   /** Both throw when it could not be saved, and the screen puts the unread mark back. */
   onReadNotification?: (id: string) => Promise<void>;
   /** Given the newest notification on the screen. */
@@ -77,6 +79,7 @@ export function DashboardScreen({
   data,
   onExport,
   onSignOut,
+  runRules,
   onReadNotification,
   onReadAllNotifications,
   accountAction,
@@ -130,6 +133,7 @@ export function DashboardScreen({
           <Button
             variant="outline"
             className="h-[60px] rounded-xl border border-white/40 bg-black/20 text-white hover:bg-white/10"
+            data-guide-anchor="export-statement"
             onClick={onExport}
             {...gate}
           >
@@ -158,6 +162,7 @@ export function DashboardScreen({
       unread={unread.length}
     >
       <ScreenContent {...state} emptyTitle="No dashboard activity yet">
+        {data.onboarding === "verified" ? <ProductGuide name="dashboard" /> : null}
         <div className="grid gap-4 md:gap-5">
           {data.onboarding !== "verified" ? (
             <>
@@ -193,6 +198,18 @@ export function DashboardScreen({
             </>
           ) : null}
           <DashboardMetrics data={data} onProfile={() => setModal("profile")} />
+          {runRules ? <div className="max-md:order-3">{runRules}</div> : null}
+          <div className="order-5 flex justify-end md:hidden">
+            <Button
+              size="sm"
+              variant="outline"
+              data-guide-anchor="export-statement"
+              onClick={onExport}
+              {...gate}
+            >
+              Export statement
+            </Button>
+          </div>
           <div className="grid gap-4 max-md:order-3 md:rounded-[30px] md:border md:border-border md:bg-surface md:p-4 lg:grid-cols-[minmax(0,2.22fr)_minmax(0,1fr)]">
             <div className="max-md:order-2 md:grid">
               <CashFlow
@@ -441,13 +458,14 @@ export function AnalyticsScreen({
       title="Analytics"
       mobile={{ back: "/dashboard" }}
       actions={
-        <Button onClick={onExport} {...gate}>
+        <Button data-guide-anchor="export-statement" onClick={onExport} {...gate}>
           Export
         </Button>
       }
     >
       <ScreenContent {...state}>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <ProductGuide name="analytics" />
+        <div data-guide-anchor="analytics-totals" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard label="Total Confirmed Inflow" money={data.received} detail="100% settled" />
           <MetricCard
             label="Total Funds Distributed"

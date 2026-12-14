@@ -17,6 +17,7 @@ import { type ReactNode, useState } from "react";
 import type { SplitRule } from "./fixtures";
 import { RuleForm, type RuleOptions } from "./forms";
 import { MobileActionSuccess } from "./mobile-action-success";
+import { ProductGuide } from "./product-guide";
 import {
   ActionLink,
   Details,
@@ -243,7 +244,7 @@ export function RulesScreen({
       }
       mobile={{ actions: null }}
       actions={
-        <Button onClick={() => onOpen("create")}>
+        <Button data-guide-anchor="add-rule" onClick={() => onOpen("create")}>
           <span aria-hidden="true">+</span> Add New Rule
         </Button>
       }
@@ -257,9 +258,11 @@ export function RulesScreen({
           />
         }
       >
+        <ProductGuide name="split-rules" />
         {banner}
         <div className="grid gap-4 md:rounded-[30px] md:border md:border-border md:bg-surface md:p-4">
           <section
+            data-guide-anchor="rule-allocation"
             aria-label="Salary allocation overview"
             className="hidden min-w-0 rounded-[20px] bg-linear-to-b from-primary-50 to-surface px-6 py-6 md:block lg:px-8"
           >
@@ -327,6 +330,7 @@ export function RulesScreen({
             </div>
             <progress
               className="mt-2 h-4 w-full accent-primary-600"
+              data-guide-anchor="rule-allocation"
               aria-label="Allocation progress"
               max={10000}
               value={Math.max(0, Math.min(10000, basisPoints))}
@@ -377,8 +381,19 @@ export function RulesScreen({
                     className={`min-h-11 max-w-40 rounded-lg border border-border bg-surface px-3 text-sm ${focus}`}
                   />
                 </label>
-                <Tabs items={filters} value={filter} onChange={onFilterChange} label="Rule status" />
-                <Button size="sm" className="md:hidden" onClick={() => onOpen("create")}>
+                <Tabs
+                  items={filters}
+                  value={filter}
+                  onChange={onFilterChange}
+                  label="Rule status"
+                  guideAnchor="rule-status"
+                />
+                <Button
+                  size="sm"
+                  className="md:hidden"
+                  data-guide-anchor="add-rule"
+                  onClick={() => onOpen("create")}
+                >
                   Add New Rule
                 </Button>
               </>
@@ -391,6 +406,7 @@ export function RulesScreen({
                     <li key={rule.id}>
                       <button
                         type="button"
+                        data-guide-anchor="rule-priority"
                         onClick={() => onOpen("detail", rule)}
                         className="flex min-h-[64px] w-full items-center justify-between gap-2 rounded-sm px-1 py-2 text-left focus-visible:outline-2 focus-visible:outline-primary-600"
                       >
