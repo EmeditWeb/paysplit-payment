@@ -51,6 +51,7 @@ export type RuleDialog = "create" | "detail" | "edit" | "delete";
 const wholeMoney = (money: Money) => formatMoney(money).replace(/\.00$/, "");
 const paths = {
   toggle: "M5 4h5v16H5zM14 4h5v16h-5z",
+  play: "M7 4v16l13-8Z",
   edit: "m11 17 8-8-4-4-8 8-1 5 5-1Zm7-14 3 3M4 8v12h16v-5",
   delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5",
 };
@@ -226,7 +227,8 @@ export function RulesScreen({
                 strokeWidth="1.6"
                 strokeLinejoin="round"
               >
-                <path d={paths[icon]} />
+                {/* A paused rule shows play, to turn it back on; an active one shows pause. */}
+                <path d={icon === "toggle" && rule.status !== "active" ? paths.play : paths[icon]} />
               </svg>
             </button>
           ))}
