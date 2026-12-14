@@ -123,33 +123,61 @@ export function createAdminStore(db: Db): AdminStore {
       }));
     },
 
-    async auditLog({ limit, after }) {
+    async auditLog({ limit, after }, filter) {
       const { rows } = await db.execute<
         At & {
           actor_id: string;
           actor_name: string;
+          category: AuditRow["category"];
+          level: AuditRow["level"];
           action: AuditRow["action"];
-          member_id: string;
-          name: string;
+          member_id: string | null;
+          name: string | null;
           detail: string | null;
+          device: string | null;
+          city: string | null;
           created_at: string | Date;
         }
       >(sql`
-        select l.id, l.actor_id, l.actor_name, l.action, l.member_id, ${fullName} as name, l.detail, l.created_at,
+        select l.id, l.actor_id, l.actor_name, l.category, l.level, l.action, l.member_id,
+          case when m.id is null then null else ${fullName} end as name, l.detail, l.device, l.city, l.created_at,
           l.created_at::text as at
-        from audit_log l join members m on m.id = l.member_id
+        from audit_log l left join members m on m.id = l.member_id
         where ${before(after, sql`l.created_at`, sql`l.id`)}
+          ${filter.category ? sql`and l.category = ${filter.category}` : sql``}
+          ${filter.memberId ? sql`and l.member_id = ${filter.memberId}` : sql``}
         order by l.created_at desc, l.id::text desc limit ${limit + 1}`);
       return page(rows, limit, (r) => ({
         id: r.id,
         actorId: r.actor_id,
         actorName: r.actor_name,
+        category: r.category,
+        level: r.level,
         action: r.action,
         memberId: r.member_id,
         memberName: r.name,
         detail: r.detail,
+        device: r.device,
+        city: r.city,
         createdAt: new Date(r.created_at),
       }));
+    },
+
+    async logCounts(memberId) {
+      const { rows } = await db.execute<{ category: AuditRow["category"]; n: number }>(sql`
+        select category, count(*)::int as n from audit_log
+        where created_at > now() - interval '90 days' ${memberId ? sql`and member_id = ${memberId}` : sql``}
+        group by category`);
+      const counts = { auth: 0, activity: 0, staff: 0, navigation: 0, system: 0 };
+      for (const r of rows) counts[r.category] = r.n;
+      return counts;
+    },
+
+    async purgeOldLogs() {
+      // The database itself refuses anything else: a newer row, or any staff action.
+      const done = await db.execute(sql`
+        delete from audit_log where category <> 'staff' and created_at < now() - interval '90 days'`);
+      return done.rowCount ?? 0;
     },
 
     async recordAudit(entry) {

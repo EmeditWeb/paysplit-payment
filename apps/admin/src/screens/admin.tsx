@@ -472,7 +472,32 @@ const auditLabels = {
   kyc_rejected: "Rejected verification",
   kyc_retry_asked: "Asked for another try",
   test_salary_started: "Started a test salary",
+  sign_up: "Signed up",
+  sign_in: "Signed in",
+  sign_out: "Signed out",
+  security_change: "Security change",
+  salary_received: "Salary received",
+  run_now: "Ran the rules",
+  transfer_sent: "Sent to a member",
+  wallet_move: "Moved from a wallet",
+  setup_change: "Setup change",
+  page_visit: "Page visit",
+  server_error: "Server error",
+  provider_down: "Provider not answering",
+  daily_check: "Daily check",
+  webhook_refused: "Webhook refused",
 } as const satisfies Record<AuditEntry["action"], string>;
+
+/** The log's sections, in order, as in the filter chips. */
+const sections = [
+  { key: "auth", label: "Auth", tag: "bg-primary-50 text-primary-700" },
+  { key: "activity", label: "Activity", tag: "bg-gray-100 text-success" },
+  { key: "staff", label: "Staff", tag: "bg-gray-100 text-gray-800" },
+  { key: "navigation", label: "Navigation", tag: "bg-gray-50 text-gray-700" },
+  { key: "system", label: "System", tag: "bg-gray-100 text-orange" },
+] as const satisfies readonly { key: AuditEntry["category"]; label: string; tag: string }[];
+const sectionOf = (key: AuditEntry["category"]) => sections.find((s) => s.key === key) ?? sections[0];
+const levelTag = { info: null, warning: "text-orange", error: "text-danger" } as const;
 const timeOf = new Intl.DateTimeFormat("en-NG", {
   timeZone: "Africa/Lagos",
   dateStyle: "medium",
@@ -480,21 +505,55 @@ const timeOf = new Intl.DateTimeFormat("en-NG", {
 });
 const auditColumns: TableColumn<AuditEntry>[] = [
   { key: "date", label: "When", render: ({ createdAt }) => timeOf.format(new Date(createdAt)) },
+  {
+    key: "section",
+    label: "Section",
+    render: ({ category }) => (
+      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${sectionOf(category).tag}`}>
+        {sectionOf(category).label}
+      </span>
+    ),
+  },
+  {
+    key: "action",
+    label: "What",
+    primary: true,
+    render: ({ action, level, detail }) => (
+      <span className="grid gap-0.5">
+        <span className={`font-medium ${levelTag[level] ?? ""}`}>
+          {level === "info" ? "" : `${level === "error" ? "Error" : "Warning"}: `}
+          {auditLabels[action]}
+        </span>
+        {detail ? <span className="text-xs text-gray-700">{detail}</span> : null}
+      </span>
+    ),
+  },
   { key: "actor", label: "Who", render: ({ actor }) => actor },
-  { key: "action", label: "What", primary: true, render: ({ action }) => auditLabels[action] },
   {
     key: "member",
     label: "Member",
-    render: ({ member }) => (
-      <Link
-        className={`inline-flex min-h-11 items-center text-primary-700 ${focus}`}
-        href={`/users/${member.id}`}
-      >
-        {member.name}
-      </Link>
-    ),
+    render: ({ member }) =>
+      member ? (
+        <span className="grid">
+          <Link className={`text-primary-700 hover:underline ${focus}`} href={`/users/${member.id}`}>
+            {member.name}
+          </Link>
+          <Link
+            className={`text-xs text-gray-700 hover:underline ${focus}`}
+            href={`/audit?member=${member.id}`}
+          >
+            Only their entries
+          </Link>
+        </span>
+      ) : (
+        "None"
+      ),
   },
-  { key: "detail", label: "Detail", render: ({ detail }) => detail ?? "None" },
+  {
+    key: "where",
+    label: "Where",
+    render: ({ device, city }) => [device, city].filter(Boolean).join(", ") || "None",
+  },
 ];
 
 type Paged<T> = { rows: CursorPage<T>; onLoadMore: () => void; loadingMore: boolean };
@@ -512,12 +571,62 @@ export function AdminSalaries(props: Paged<AdminSalary>) {
     </Frame>
   );
 }
-export function AdminAuditLog(props: Paged<AuditEntry>) {
+export function AdminAuditLog({
+  counts,
+  section,
+  member,
+  ...props
+}: Paged<AuditEntry> & {
+  counts: Record<AuditEntry["category"], number>;
+  section: string | undefined;
+  member: string | undefined;
+}) {
+  const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  const href = (key?: string) => {
+    const query = new URLSearchParams();
+    if (key) query.set("section", key);
+    if (member) query.set("member", member);
+    return `/audit${query.size ? `?${query.toString()}` : ""}`;
+  };
+  const chip = (active: boolean) =>
+    `inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm ${focus} ${active ? "border-primary-500 bg-primary-50 font-semibold text-primary-700" : "border-border hover:bg-gray-50"}`;
   return (
     <Frame active="/audit" title="Activity log">
-      <Panel title="What staff did">
+      <Panel title={member ? "One member's activity" : "Everything that happened"}>
+        <div className="mb-4 grid gap-3">
+          <nav aria-label="Log sections" className="flex flex-wrap gap-2">
+            <Link href={href()} aria-current={section ? undefined : "page"} className={chip(!section)}>
+              All <span className="text-xs text-gray-700">{total}</span>
+            </Link>
+            {sections.map((s) => (
+              <Link
+                key={s.key}
+                href={href(s.key)}
+                aria-current={section === s.key ? "page" : undefined}
+                className={chip(section === s.key)}
+              >
+                {s.label} <span className="text-xs text-gray-700">{counts[s.key]}</span>
+              </Link>
+            ))}
+          </nav>
+          <p className="text-xs text-gray-700">
+            Counts are for the last 90 days. Entries are kept 90 days; staff actions are kept for good.
+            Sign-ins show the device and approximate city, never an IP address.
+            {member ? (
+              <>
+                {" "}
+                <Link
+                  className="text-primary-700 hover:underline"
+                  href={section ? `/audit?section=${section}` : "/audit"}
+                >
+                  Show everyone
+                </Link>
+              </>
+            ) : null}
+          </p>
+        </div>
         <AdminTable
-          label="Audit log"
+          label="Activity log"
           columns={auditColumns}
           {...props}
           emptyState={<EmptyState title="Nothing has been recorded yet" />}

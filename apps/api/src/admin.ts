@@ -117,19 +117,30 @@ export function createAdmin(s: Services, log: Logger) {
       return { data, nextCursor: encode(next) };
     },
 
-    async auditLog(q: PageQuery) {
-      const { rows, next } = await s.admin.auditLog({ limit: q.limit, after: decode(q.cursor) });
+    async auditLog(
+      q: PageQuery & { category?: AuditEntry["category"] | undefined; member?: string | undefined },
+    ) {
+      const filter = { category: q.category ?? null, memberId: q.member ?? null };
+      const [{ rows, next }, counts] = await Promise.all([
+        s.admin.auditLog({ limit: q.limit, after: decode(q.cursor) }, filter),
+        s.admin.logCounts(filter.memberId),
+      ]);
       const data = rows.map(
         (r): AuditEntry => ({
           id: r.id,
-          actor: r.actorName,
+          // A member acting for themself is shown by name; staff by the name they had then.
+          actor: r.actorId === r.memberId && r.memberName ? r.memberName : r.actorName,
+          category: r.category,
+          level: r.level,
           action: r.action,
-          member: { id: r.memberId, name: r.memberName },
+          member: r.memberId ? { id: r.memberId, name: r.memberName ?? "Deleted member" } : null,
           detail: r.detail,
+          device: r.device,
+          city: r.city,
           createdAt: r.createdAt.toISOString(),
         }),
       );
-      return { data, nextCursor: encode(next) };
+      return { data, nextCursor: encode(next), counts };
     },
 
     /** Pays a verified member a test salary and returns how their rules split it. */

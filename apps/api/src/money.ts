@@ -6,6 +6,7 @@ import {
 } from "@paysplit/contracts";
 import type { Notification } from "@paysplit/db";
 import { isPayday, lagosMonthStart, type PayIn } from "@paysplit/domain";
+import { logActivity } from "./activity.js";
 import type { Logger } from "./logger.js";
 import {
   type ClerkMember,
@@ -132,7 +133,15 @@ export function createMoney(
     log.info({ memberId, outcome }, "pay-in: processed");
     if (outcome === "unknown_member") return;
     // The member sees the money arrive before the bank transfers are done.
-    if (outcome === "received") await changed(memberId);
+    if (outcome === "received") {
+      logActivity(s, {
+        category: "activity",
+        action: "salary_received",
+        memberId,
+        detail: `${nairaText(payIn.amountKobo)} from ${payIn.reference.startsWith("ps-test-") ? "a test salary" : (payIn.senderName ?? "the employer")}. The rules ran on it.`,
+      });
+      await changed(memberId);
+    }
     // Also after "already_received", in case the first attempt stopped before its payouts were sent.
     await sendPayouts(memberId);
   }
@@ -246,6 +255,12 @@ export function createMoney(
       if (!(await s.money.runNow(memberId)))
         throw new AppError("CONFLICT", { message: "There's nothing left for your rules to split." });
       // The ledger is settled. The bank transfers it queued go out after the answer.
+      logActivity(s, {
+        category: "activity",
+        action: "run_now",
+        memberId,
+        detail: "Ran the rules on unallocated money",
+      });
       later("run now", Promise.all([changed(memberId), sendPayouts(memberId)]));
     },
 
@@ -286,6 +301,12 @@ export function createMoney(
             });
           throw err;
         });
+      logActivity(s, {
+        category: "activity",
+        action: "transfer_sent",
+        memberId,
+        detail: `${nairaText(input.amountKobo)} to ${`${found.firstName} ${found.lastName}`.trim()} (${found.accountId})`,
+      });
       later("member transfer", Promise.all([changed(memberId), changed(found.id)]));
     },
 
@@ -296,6 +317,12 @@ export function createMoney(
         throw err;
       });
       if (!found) throw new AppError("NOT_FOUND");
+      logActivity(s, {
+        category: "activity",
+        action: "wallet_move",
+        memberId,
+        detail: `${nairaText(input.amountKobo)} from a wallet to the salary account`,
+      });
       later("wallet move", changed(memberId));
     },
 
@@ -333,6 +360,14 @@ export function createMoney(
       const brokenAccounts = await s.money.brokenAccounts();
       if (brokenAccounts.length) log.error({ brokenAccounts }, "daily check: ledger does not add up");
       const paydaySalaries = await payTestSalaries();
+      const purged = await s.admin.purgeOldLogs().catch(() => 0);
+      logActivity(s, {
+        category: "system",
+        level: failed || brokenAccounts.length ? "error" : "info",
+        action: "daily_check",
+        memberId: null,
+        detail: `Checked ${payIns.length} salaries (${failed} failed) and ${payouts} transfers. ${brokenAccounts.length ? `${brokenAccounts.length} ledger accounts don't add up.` : "The ledger adds up."} ${paydaySalaries} payday test salaries sent. ${purged} log entries older than 90 days removed.`,
+      });
       return {
         payIns: payIns.length,
         failed,

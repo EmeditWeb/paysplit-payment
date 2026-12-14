@@ -11,12 +11,14 @@ import {
   NotificationPreferencesPatch,
   notificationPreferencesFrom,
   onboardingFrom,
+  PageVisitInput,
   roleFrom,
   UsernameInput,
   UsernameSuggestions,
 } from "@paysplit/contracts";
 import type { FileRecord } from "@paysplit/db";
 import { bodyLimit } from "hono/body-limit";
+import { logActivity } from "../activity.js";
 import { validationHook } from "../errors.js";
 import { compressAvatar } from "../images.js";
 import type { Services } from "../services.js";
@@ -76,6 +78,21 @@ const putGuide = createRoute({
   responses: {
     204: { description: "Saved" },
     ...errors({ 400: "Not a guide", 401: "Missing or invalid session token" }),
+  },
+});
+
+const postVisit = createRoute({
+  method: "post",
+  path: "/me/page-visits",
+  tags: ["Me"],
+  summary: "Note a page visit in the activity log",
+  description:
+    "Only a page from the fixed list, only for the signed-in member, and at most 120 an hour. Written by the server; the browser can't write to the log.",
+  security,
+  request: { body: { required: true, content: { "application/json": { schema: PageVisitInput } } } },
+  responses: {
+    204: { description: "Noted" },
+    ...errors({ 400: "Not a page", 401: "Missing or invalid session token", 429: "Too many" }),
   },
 });
 
@@ -236,6 +253,19 @@ export function meRoutes(services: Services | undefined) {
       if (!member) throw new AppError("UNAUTHENTICATED");
       await s.accounts.ensure(member);
       await s.accounts.markGuide(member.id, c.req.valid("param").guide);
+      return c.body(null, 204);
+    })
+    .openapi(postVisit, async (c) => {
+      const s = services as Services;
+      const userId = c.get("userId");
+      // Members only: a staff member looking around the member app isn't a member's visit.
+      if (await s.accounts.exists(userId))
+        logActivity(s, {
+          category: "navigation",
+          action: "page_visit",
+          memberId: userId,
+          detail: `Opened ${c.req.valid("json").page.replace("-", " ")}`,
+        });
       return c.body(null, 204);
     })
     .openapi(deleteGuides, async (c) => {

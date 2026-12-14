@@ -252,3 +252,29 @@ describe("first-visit guides", () => {
     expect(await seen()).toEqual([]);
   });
 });
+
+describe("page visits", () => {
+  const visit = (page: unknown) =>
+    app.request("/v1/me/page-visits", {
+      method: "POST",
+      headers: { Authorization: "Bearer good", "Content-Type": "application/json" },
+      body: JSON.stringify({ page }),
+    });
+
+  it("logs a member's visit to a known page, written by the server", async () => {
+    await app.request("/v1/me", { headers: { Authorization: "Bearer good" } });
+    expect((await visit("split-rules")).status).toBe(204);
+    await fake.settle();
+    expect(fake.audit.at(-1)).toMatchObject({
+      category: "navigation",
+      action: "page_visit",
+      memberId: "user_1",
+    });
+    expect((await visit("anything")).status).toBe(400);
+  });
+
+  it("refuses a sign-in webhook it can't check", async () => {
+    const res = await app.request("/v1/webhooks/clerk", { method: "POST", body: "{}" });
+    expect([401, 503]).toContain(res.status);
+  });
+});

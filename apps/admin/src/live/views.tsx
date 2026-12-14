@@ -8,6 +8,7 @@ import type {
   AdminSalary,
   AdminSummary,
   AuditEntry,
+  AuditLog,
 } from "@paysplit/contracts";
 import { Button, type CursorPage, Toast } from "@paysplit/ui";
 import { useRouter } from "next/navigation";
@@ -24,6 +25,7 @@ import {
   type UserFilter,
 } from "@/screens/admin";
 import { call } from "./api";
+import { auditLogPath } from "./audit-path";
 import { KycReview } from "./kyc-review";
 import { TestPayIn } from "./test-pay-in";
 
@@ -145,11 +147,19 @@ export function LiveSalaries({ first }: { first: CursorPage<AdminSalary> }) {
   );
 }
 
-export function LiveAuditLog({ first }: { first: CursorPage<AuditEntry> }) {
-  const { notice, ...list } = useMore(first, "audit-log?limit=50");
+export function LiveAuditLog({
+  first,
+  section,
+  member,
+}: {
+  first: AuditLog;
+  section: string | undefined;
+  member: string | undefined;
+}) {
+  const { notice, ...list } = useMore<AuditEntry>(first, auditLogPath({ section, member }));
   return (
     <>
-      <AdminAuditLog {...list} />
+      <AdminAuditLog {...list} counts={first.counts} section={section} member={member} />
       {notice}
     </>
   );

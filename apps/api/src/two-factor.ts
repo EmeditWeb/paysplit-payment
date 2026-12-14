@@ -1,4 +1,5 @@
 import { AppError, type BackupCodes, type TwoFactorCode, type TwoFactorSetup } from "@paysplit/contracts";
+import { logActivity } from "./activity.js";
 import type { ClerkMember, Services, Session } from "./services.js";
 import { matchStep, newBackupCodes, newSecret, setupUri, tidyBackupCode } from "./totp.js";
 
@@ -21,13 +22,15 @@ export function createTwoFactor(s: Services, opts: { now?: () => Date } = {}) {
   };
 
   /** The change is already saved, so nobody waits for this and failing to announce it doesn't fail the request. */
-  const tell = (memberId: string, title: string, body: string) =>
+  const tell = (memberId: string, title: string, body: string) => {
+    logActivity(s, { category: "auth", action: "security_change", memberId, detail: title });
     s.background(
       s.money
         .notify(memberId, { kind: "account", title, body })
         .then(() => s.realtime.publish(memberId))
         .catch(() => {}),
     );
+  };
 
   /** Accepts a current code or an unused backup code, and uses it up. Throws when it is neither. */
   async function check(memberId: string, { method, code }: TwoFactorCode) {

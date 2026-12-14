@@ -89,6 +89,8 @@ export type Services = {
     save(avatar: NewAvatar): Promise<FileRecord>;
     remove(ownerId: string): Promise<void>;
   };
+  /** Where a sign-in came from: browser and device type, and approximate city. Never an IP address. */
+  signInPlace(sessionId: string): Promise<{ device: string | null; city: string | null }>;
   /** Mirrors the onboarding stage into Clerk, which the web app reads to lock and unlock features. */
   setOnboarding(userId: string, stage: OnboardingStage): Promise<void>;
   accounts: AccountStore;
@@ -112,6 +114,8 @@ export type Services = {
   /** Tells a member's open pages, and every open admin page, that something changed. */
   realtime: {
     publish(memberId: string): Promise<void>;
+    /** Tells only staff pages, for changes members' own pages don't show, such as a new log entry. */
+    publishStaff(): Promise<void>;
     /** Where this person's browser listens; null when realtime is not set up. "staff" hears about every member. */
     access(id: string, to?: "member" | "staff"): Promise<{ url: string } | null>;
   };
@@ -204,7 +208,9 @@ export type KycStore = {
   ): Promise<SalaryAccountRow>;
 };
 
-export type NewAudit = Pick<AuditRow, "actorId" | "actorName" | "action" | "memberId" | "detail">;
+export type NewAudit = Pick<AuditRow, "actorId" | "actorName" | "action" | "memberId" | "detail"> &
+  Partial<Pick<AuditRow, "category" | "level" | "device" | "city">>;
+export type LogFilter = { category: AuditRow["category"] | null; memberId: string | null };
 /** Where the next page starts: the last row's time, exactly as the database has it, and its id. */
 export type PageAfter = { at: string; id: string };
 type Page = { limit: number; after: PageAfter | null };
@@ -240,7 +246,11 @@ export type AdminStore = {
       } | null;
     }>
   >;
-  auditLog(page: Page): Promise<PageOf<AuditRow & { memberName: string }>>;
+  auditLog(page: Page, filter: LogFilter): Promise<PageOf<AuditRow & { memberName: string | null }>>;
+  /** Entries in each section over the last 90 days, for the filter chips. */
+  logCounts(memberId: string | null): Promise<Record<AuditRow["category"], number>>;
+  /** Deletes entries older than 90 days, except staff actions. Returns how many went. */
+  purgeOldLogs(): Promise<number>;
   recordAudit(entry: NewAudit): Promise<void>;
 };
 

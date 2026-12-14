@@ -303,10 +303,17 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
       }),
       salaries: async () => ({ rows: [], next: null }),
       auditLog: async () => ({ rows: [], next: null }),
+      logCounts: async () => {
+        const counts = { auth: 0, activity: 0, staff: 0, navigation: 0, system: 0 };
+        for (const e of audit) counts[e.category ?? "staff"]++;
+        return counts;
+      },
+      purgeOldLogs: async () => 0,
       recordAudit: async (entry) => {
         audit.push(entry);
       },
     },
+    signInPlace: async () => ({ device: "Chrome on desktop", city: "Lagos, NG" }),
     setAvatarUrl: async (id, url) => {
       avatarUrls.set(id, url);
     },
@@ -373,6 +380,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
       publish: async (memberId) => {
         money.published.push(memberId);
       },
+      publishStaff: async () => {},
       access: async (id, to) => ({ url: `https://realtime.test/${to === "staff" ? "staff" : id}` }),
     },
     money: {

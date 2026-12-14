@@ -4,12 +4,15 @@ import { Scalar } from "@scalar/hono-api-reference";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { type RequestIdVariables, requestId } from "hono/request-id";
+import { routePath } from "hono/route";
 import { secureHeaders } from "hono/secure-headers";
+import { logActivity } from "./activity.js";
 import type { Env } from "./env.js";
 import { errorCatalogueMarkdown, errorResponse, toAppError, validationHook } from "./errors.js";
 import { checkLimit } from "./limits.js";
 import type { Logger } from "./logger.js";
 import { adminRoutes } from "./routes/admin.js";
+import { clerkWebhookRoutes } from "./routes/clerk-webhook.js";
 import { healthRoutes } from "./routes/health.js";
 import { kycRoutes, livenessPath } from "./routes/kyc.js";
 import { meRoutes } from "./routes/me.js";
@@ -32,6 +35,31 @@ export type AppDeps = {
 
 /** Uploads that set their own, larger body limit. */
 const uploadPaths = new Set(["/v1/me/avatar", livenessPath]);
+
+/** One entry per kind of failure per route per minute on each server, so an outage doesn't flood the log. */
+const lastLogged = new Map<string, number>();
+function recordFailure(services: Services, failure: AppError, route: string) {
+  const action =
+    failure.code === "INTERNAL_ERROR"
+      ? "server_error"
+      : failure.code === "SERVICE_UNAVAILABLE"
+        ? "provider_down"
+        : null;
+  if (!action) return;
+  const key = `${action} ${route}`;
+  if (Date.now() - (lastLogged.get(key) ?? 0) < 60_000) return;
+  lastLogged.set(key, Date.now());
+  logActivity(services, {
+    category: "system",
+    level: action === "server_error" ? "error" : "warning",
+    action,
+    memberId: null,
+    detail:
+      action === "server_error"
+        ? `Something broke while answering ${route}. The details are in the server logs.`
+        : `A provider didn't answer during ${route}.`,
+  });
+}
 
 export function createApp({ env, logger, checkDatabase, services }: AppDeps) {
   const app = new OpenAPIHono<AppEnv>({ defaultHook: validationHook });
@@ -90,6 +118,7 @@ export function createApp({ env, logger, checkDatabase, services }: AppDeps) {
   app.route("/v1", healthRoutes({ version: env.APP_VERSION, checkDatabase, payoutProxy: env.PAYOUT_PROXY }));
   app.route("/v1", twoFactorRoutes(services));
   app.route("/v1", paymentPinRoutes(services));
+  app.route("/v1", clerkWebhookRoutes(services, env));
   app.route("/v1", meRoutes(services));
   const onAccountError = (err: unknown) =>
     logger.error({ err }, "kyc: a step after approval failed, it is tried again on the member's next visit");
@@ -128,7 +157,11 @@ export function createApp({ env, logger, checkDatabase, services }: AppDeps) {
   );
 
   app.notFound((c) => errorResponse(c, new AppError("NOT_FOUND")));
-  app.onError((err, c) => errorResponse(c, toAppError(err, logger, c.get("requestId") ?? "unknown")));
+  app.onError((err, c) => {
+    const failure = toAppError(err, logger, c.get("requestId") ?? "unknown");
+    if (services) recordFailure(services, failure, `${c.req.method} ${routePath(c)}`);
+    return errorResponse(c, failure);
+  });
 
   return app;
 }

@@ -18,6 +18,7 @@ import {
   TransferRecipientQuery,
   WalletMoveInput,
 } from "@paysplit/contracts";
+import { logActivity } from "../activity.js";
 import type { Env } from "../env.js";
 import { validationHook } from "../errors.js";
 import type { Logger } from "../logger.js";
@@ -345,8 +346,17 @@ export function systemRoutes(services: Services | undefined, env: Env, logger: L
   };
 
   app.post("/webhooks/flutterwave", async (c) => {
-    if (!matches(c.req.header("verif-hash"), env.FLUTTERWAVE_WEBHOOK_HASH))
+    if (!matches(c.req.header("verif-hash"), env.FLUTTERWAVE_WEBHOOK_HASH)) {
+      if (services)
+        logActivity(services, {
+          category: "system",
+          level: "warning",
+          action: "webhook_refused",
+          memberId: null,
+          detail: "A payment webhook without the right secret hash was refused",
+        });
       throw new AppError("UNAUTHENTICATED");
+    }
     const payload: unknown = await c.req.json().catch(() => null);
     const parsed = FlutterwaveEvent.safeParse(payload);
     // Signed, but not a message we know: accept it so Flutterwave stops repeating it.

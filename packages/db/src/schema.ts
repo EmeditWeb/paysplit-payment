@@ -354,14 +354,40 @@ export const splitItems = pgTable(
   ],
 );
 
+/** The activity log's sections, as in the admin screen. */
+export const logCategories = ["auth", "activity", "staff", "navigation", "system"] as const;
+export const logLevels = ["info", "warning", "error"] as const;
+
 export const auditActions = [
+  // Staff
   "kyc_approved",
   "kyc_rejected",
   "kyc_retry_asked",
   "test_salary_started",
+  // Auth
+  "sign_up",
+  "sign_in",
+  "sign_out",
+  "security_change",
+  // Activity
+  "salary_received",
+  "run_now",
+  "transfer_sent",
+  "wallet_move",
+  "setup_change",
+  // Navigation
+  "page_visit",
+  // System
+  "server_error",
+  "provider_down",
+  "daily_check",
+  "webhook_refused",
 ] as const;
 
-/** What staff did, to whom and when. The database refuses to change or delete a row. */
+/**
+ * The activity log: what staff, members and the system did. Only the server writes it. Rows can never be changed.
+ * Staff actions are kept for good; everything else can be deleted once it is 90 days old, and only then.
+ */
 export const auditLog = pgTable(
   "audit_log",
   {
@@ -370,14 +396,22 @@ export const auditLog = pgTable(
     actorId: text("actor_id").notNull(),
     /** Their name at the time. */
     actorName: text("actor_name").notNull(),
+    category: text("category", { enum: logCategories }).notNull().default("staff"),
+    level: text("level", { enum: logLevels }).notNull().default("info"),
     action: text("action", { enum: auditActions }).notNull(),
-    memberId: text("member_id")
-      .notNull()
-      .references(() => members.id),
+    /** Empty for system events. */
+    memberId: text("member_id").references(() => members.id),
     detail: text("detail"),
+    /** For sign-ins: the browser and device type, and the approximate city, from Clerk. Never an IP address. */
+    device: text("device"),
+    city: text("city"),
     createdAt: createdAt(),
   },
-  (t) => [index("audit_log_created").on(t.createdAt, t.id), index("audit_log_member").on(t.memberId)],
+  (t) => [
+    index("audit_log_created").on(t.createdAt, t.id),
+    index("audit_log_member").on(t.memberId),
+    index("audit_log_category").on(t.category, t.createdAt),
+  ],
 );
 export type AuditRow = typeof auditLog.$inferSelect;
 

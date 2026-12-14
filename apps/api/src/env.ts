@@ -32,6 +32,8 @@ const EnvSchema = z.object({
     .optional(),
   /** Without it, open pages don't hear about changes until they are reloaded. */
   ABLY_API_KEY: z.string().includes(":").optional(),
+  /** The signing secret from Clerk's webhook page. Without it, sign-ins and sign-outs don't reach the activity log. */
+  CLERK_WEBHOOK_SIGNING_SECRET: z.string().startsWith("whsec_").optional(),
   /** Vercel sends this with the daily job. Without it the job is refused. */
   CRON_SECRET: z.string().min(16).optional(),
   APP_VERSION: z.string().default(process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || "dev"),

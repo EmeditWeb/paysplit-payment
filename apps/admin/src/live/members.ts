@@ -4,7 +4,7 @@ import type {
   AdminMemberDetail,
   AdminSalary,
   AdminSummary,
-  AuditEntry,
+  AuditLog,
 } from "@paysplit/contracts";
 import type { CursorPage } from "@paysplit/ui";
 import { apiUrl } from "./api";
@@ -31,4 +31,8 @@ export const loadMembers = (query: URLSearchParams) =>
   must<CursorPage<AdminMember>>(`members?${query.toString()}`);
 export const loadMember = (id: string) => load<AdminMemberDetail>(`members/${encodeURIComponent(id)}`);
 export const loadSalaries = (limit: number) => must<CursorPage<AdminSalary>>(`salaries?limit=${limit}`);
-export const loadAuditLog = () => must<CursorPage<AuditEntry>>("audit-log?limit=50");
+
+import { auditLogPath } from "./audit-path";
+
+export const loadAuditLog = (filter: { section?: string | undefined; member?: string | undefined }) =>
+  must<AuditLog>(auditLogPath(filter));

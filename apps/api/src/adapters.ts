@@ -77,6 +77,16 @@ export function createServices(
         throw unavailable(err);
       }
     },
+    async signInPlace(sessionId) {
+      try {
+        const { latestActivity: a } = await clerk.sessions.getSession(sessionId);
+        const device = [a?.browserName, a?.deviceType].filter(Boolean).join(" on ");
+        const city = [a?.city, a?.country].filter(Boolean).join(", ");
+        return { device: device || null, city: city || null };
+      } catch {
+        return { device: null, city: null };
+      }
+    },
     async getMember(userId) {
       try {
         const user = await clerk.users.getUser(userId);

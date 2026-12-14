@@ -118,7 +118,10 @@ requires a staff account. [Staff portal](https://paysplit-admin.vercel.app)
 - KYC review queue: members whose face check needs a person, with approve, reject or ask for another try (audited).
 - **Test pay-ins:** send a sandbox salary to an eligible user and see how their rules split it.
 - Every confirmed salary and what its split did. Open pages update by themselves when something happens.
-- Audit log of what staff did. Entries can't be changed or deleted.
+- Activity log in sections (Auth, Activity, Staff, Navigation, System) with filter chips and counts, live through Ably:
+  sign-ups, sign-ins with device and approximate city (never an IP address), sign-outs, security changes, salaries,
+  transfers, setup changes, staff actions, page visits, server errors, providers not answering and the daily check.
+  Only the server writes it. Entries can't be changed; they are deleted after 90 days, except staff actions.
 
 ---
 
@@ -485,7 +488,8 @@ with a separate branch for previews (arrives with the database key).
   hashes, and each code works once. Changing a password and signing out devices happen at Clerk, which asks for the password.
 - Secrets live only in environment variables, never in client code or the repo.
 - BVN, NIN and account numbers are masked in the UI and never written to logs.
-- What staff do (KYC decisions and test salaries) goes to an audit log the database refuses to change or delete. Only
+- What staff do (KYC decisions and test salaries) goes to the activity log. The database refuses to change any entry,
+  and to delete one unless it is over 90 days old and not a staff action. Only
   admins can decide a verification, and never their own. Support staff can only look.
 - Input is validated with Zod at the API edge. Repeated requests are [limited per member](#rate-limits).
 - Webhooks are signature-checked before they are processed.

@@ -41,6 +41,20 @@ export function createAbly(opts: {
       await Promise.all([tell(channel(memberId)), tell(staffChannel)]);
     },
 
+    async publishStaff() {
+      const res = await http(`https://rest.ably.io/channels/${encodeURIComponent(staffChannel)}/messages`, {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${Buffer.from(opts.key).toString("base64")}`,
+          "Content-Type": "application/json",
+          "X-Ably-ClientId": Buffer.from("paysplit-api").toString("base64"),
+        },
+        body: JSON.stringify({ name: "changed" }),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) throw new Error(`Ably answered ${res.status}`);
+    },
+
     async access(id, to = "member") {
       const name = to === "staff" ? staffChannel : channel(id);
       const iat = Math.floor(now() / 1000);
@@ -58,4 +72,8 @@ export function createAbly(opts: {
 }
 
 /** Without a key, pages still update after the member's own actions; they just don't hear about anything else. */
-export const noRealtime: Services["realtime"] = { publish: async () => {}, access: async () => null };
+export const noRealtime: Services["realtime"] = {
+  publish: async () => {},
+  publishStaff: async () => {},
+  access: async () => null,
+};

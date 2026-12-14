@@ -113,12 +113,55 @@ export const AdminSalary = z.object({
 });
 export type AdminSalary = z.infer<typeof AdminSalary>;
 
+/** The activity log's sections. */
+export const logCategories = ["auth", "activity", "staff", "navigation", "system"] as const;
+export const logActions = [
+  "kyc_approved",
+  "kyc_rejected",
+  "kyc_retry_asked",
+  "test_salary_started",
+  "sign_up",
+  "sign_in",
+  "sign_out",
+  "security_change",
+  "salary_received",
+  "run_now",
+  "transfer_sent",
+  "wallet_move",
+  "setup_change",
+  "page_visit",
+  "server_error",
+  "provider_down",
+  "daily_check",
+  "webhook_refused",
+] as const;
+
 export const AuditEntry = z.object({
   id: z.uuid(),
+  /** Who did it: a staff member, the member themself, or PaySplit for system events. */
   actor: z.string(),
-  action: z.enum(["kyc_approved", "kyc_rejected", "kyc_retry_asked", "test_salary_started"]),
-  member: z.object({ id: z.string(), name: z.string() }),
+  category: z.enum(logCategories),
+  level: z.enum(["info", "warning", "error"]),
+  action: z.enum(logActions),
+  /** Empty for system events. */
+  member: z.object({ id: z.string(), name: z.string() }).nullable(),
   detail: z.string().nullable(),
+  /** Sign-ins only: browser and device type, and approximate city. Never an IP address. */
+  device: z.string().nullable(),
+  city: z.string().nullable(),
   createdAt: z.iso.datetime(),
 });
+
+export const AuditLogQuery = ListQuery.extend({
+  category: z.enum(logCategories).optional(),
+  member: z.string().min(1).max(64).optional(),
+});
+
+export const AuditLog = z.object({
+  data: z.array(AuditEntry),
+  nextCursor: z.string().nullable(),
+  /** Entries in each section over the last 90 days. */
+  counts: z.record(z.enum(logCategories), z.number().int()),
+});
+export type AuditLog = z.infer<typeof AuditLog>;
 export type AuditEntry = z.infer<typeof AuditEntry>;

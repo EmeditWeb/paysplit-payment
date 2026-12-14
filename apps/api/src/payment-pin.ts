@@ -1,4 +1,5 @@
 import { AppError, type PaymentPinState } from "@paysplit/contracts";
+import { logActivity } from "./activity.js";
 import type { ClerkMember, Services, Session } from "./services.js";
 
 /** Setting or changing the PIN needs the password given in the last ten minutes, like turning on two-factor. */
@@ -28,6 +29,12 @@ export function createPaymentPin(s: Services) {
         throw new AppError("CONFIRM_IDENTITY");
       await s.accounts.ensure(member);
       await s.paymentPins.save(member.id, hash(member.id, pin));
+      logActivity(s, {
+        category: "auth",
+        action: "security_change",
+        memberId: member.id,
+        detail: set ? "Payment PIN changed" : "Payment PIN set",
+      });
     },
 
     /** Throws unless `pin` is the member's PIN. A wrong one counts towards the 30-minute lock. */
@@ -39,10 +46,18 @@ export function createPaymentPin(s: Services) {
       const result = await s.paymentPins.check(memberId, hash(memberId, pin));
       if (result === "ok") return;
       if (result === "not_set") throw new AppError("PAYMENT_PIN_NOT_SET");
-      if ("lockedUntil" in result)
+      if ("lockedUntil" in result) {
+        logActivity(s, {
+          category: "auth",
+          level: "warning",
+          action: "security_change",
+          memberId,
+          detail: "Payment PIN locked for 30 minutes after 5 wrong tries",
+        });
         throw new AppError("PAYMENT_PIN_LOCKED", {
           message: `Too many wrong PINs. Money can't move until ${lagosTime(result.lockedUntil)}.`,
         });
+      }
       throw new AppError("PAYMENT_PIN_WRONG", {
         message:
           result.triesLeft === 1

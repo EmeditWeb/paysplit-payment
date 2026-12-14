@@ -17,6 +17,7 @@ import {
 import type { Beneficiary, PaymentCardRow } from "@paysplit/db";
 import { nextPayday } from "@paysplit/domain";
 import type { z } from "zod";
+import { logActivity } from "./activity.js";
 import {
   DestinationHasRule,
   type NamedRule,
@@ -90,13 +91,15 @@ export function createSplit(s: Services, opts: { now?: () => Date } = {}) {
   const now = opts.now ?? (() => new Date());
 
   /** A bell message. The change is already saved, so nobody waits for it and failing doesn't fail the request. */
-  const tell = (memberId: string, title: string, body: string) =>
+  const tell = (memberId: string, title: string, body: string) => {
+    logActivity(s, { category: "activity", action: "setup_change", memberId, detail: `${title}: ${body}` });
     s.background(
       s.money
         .notify(memberId, { kind: "account", title, body })
         .then(() => s.realtime.publish(memberId))
         .catch(() => {}),
     );
+  };
 
   /** Where setup stands. When the last part is in place and the member is verified, unlocks their money features. */
   async function setup(memberId: string): Promise<SetupState> {

@@ -111,3 +111,16 @@ export const guideNames = [
   "salary",
 ] as const;
 export const GuideParam = z.object({ guide: z.enum(guideNames) });
+
+/** The member pages whose visits go in the activity log. */
+export const visitPages = [
+  "dashboard",
+  "split-rules",
+  "destinations",
+  "transactions",
+  "analytics",
+  "settings",
+  "kyc",
+  "setup",
+] as const;
+export const PageVisitInput = z.object({ page: z.enum(visitPages) });

@@ -173,8 +173,9 @@ describe("a test salary from staff", () => {
     const res = await pay();
     expect(await res.json()).toMatchObject({ status: "arrived", split: { salary: money } });
     expect(fake.money.salaries).toMatchObject([{ memberId: "user_2", amountKobo: 500_000n }]);
-    expect(fake.audit.at(-1)).toMatchObject({ action: "test_salary_started", actorId: "user_1" });
-    expect(fake.audit.at(-1)?.detail).toContain("5,000.00");
+    const staffEntries = fake.audit.filter((e) => (e.category ?? "staff") === "staff");
+    expect(staffEntries.at(-1)).toMatchObject({ action: "test_salary_started", actorId: "user_1" });
+    expect(staffEntries.at(-1)?.detail).toContain("5,000.00");
   }, 15_000);
 
   it("does not exist with live keys", async () => {

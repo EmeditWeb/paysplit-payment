@@ -97,13 +97,37 @@ describe.skipIf(!url)("staff data in Postgres", { timeout: 60_000 }, () => {
       expect([state.member?.kycStatus, state.check?.status]).toEqual(["approved", "approved"]);
       expect(state.check?.decidedAt).not.toBeNull();
 
-      const log = await createAdminStore(tx).auditLog({ limit: 1, after: null });
+      const log = await createAdminStore(tx).auditLog(
+        { limit: 1, after: null },
+        { category: null, memberId: id },
+      );
       expect(log.rows[0]).toMatchObject({ action: "kyc_approved", memberName: "T Est", actorName: "Staff" });
       for (const change of [
         (inner: Db) => inner.update(auditLog).set({ actorName: "Someone" }).where(eq(auditLog.memberId, id)),
         (inner: Db) => inner.delete(auditLog).where(eq(auditLog.memberId, id)),
       ])
         await expect(tx.transaction(async (inner) => change(inner as unknown as Db))).rejects.toThrow();
+
+      // After 90 days, everything but staff actions can go; nothing newer, and no staff action ever.
+      const old = new Date(Date.now() - 100 * 86_400_000);
+      const base = { actorId: "system", actorName: "PaySplit", memberId: id, detail: "test" };
+      await tx.insert(auditLog).values([
+        { ...base, category: "system", action: "daily_check", createdAt: old },
+        { ...base, category: "auth", action: "sign_in", createdAt: new Date() },
+        { ...base, category: "staff", action: "kyc_rejected", createdAt: old },
+      ]);
+      expect(await createAdminStore(tx).purgeOldLogs()).toBeGreaterThanOrEqual(1);
+      const left = await createAdminStore(tx).auditLog(
+        { limit: 10, after: null },
+        { category: null, memberId: id },
+      );
+      expect(left.rows.map((r) => r.action).sort()).toEqual(["kyc_approved", "kyc_rejected", "sign_in"]);
+      expect(await createAdminStore(tx).logCounts(id)).toMatchObject({ staff: 1, auth: 1, system: 0 });
+      await expect(
+        tx.transaction(async (inner) =>
+          (inner as unknown as Db).delete(auditLog).where(eq(auditLog.action, "sign_in")),
+        ),
+      ).rejects.toThrow();
     });
   });
 });

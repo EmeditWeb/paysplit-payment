@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { loadCard, loadMember } from "@/live/account";
 import { LiveCard } from "@/live/card";
 import { MemberGuides } from "@/live/guides";
+import { PageVisits } from "@/live/page-visits";
 import { PaymentsProvider } from "@/live/payments";
 import { MemberProvider } from "@/screens/shared";
 
@@ -21,6 +22,7 @@ export default async function MemberLayout({ children }: { children: ReactNode }
         locked: !canTransact(member.onboarding),
       }}
     >
+      <PageVisits />
       <PaymentsProvider>
         <MemberGuides enabled={canTransact(member.onboarding)}>
           <LiveCard card={card}>{children}</LiveCard>
