@@ -206,6 +206,10 @@ export function RulesScreen({
             <button
               key={icon}
               type="button"
+              // The first rule's Edit is where the guide shows how to change priority.
+              data-guide-anchor={
+                icon === "edit" && rule.id === splitRules.data[0]?.id ? "rule-priority" : undefined
+              }
               title={`${label} rule`}
               aria-label={`${label} ${rule.name}`}
               disabled={submitting}
@@ -536,9 +540,16 @@ export function RulesScreen({
             selected?.status === "draft" ? (
               <ActionLink href="/kyc">Verify identity</ActionLink>
             ) : selected ? (
-              <Button onClick={() => onToggle(selected.id, selected.status === "paused")}>
-                {selected.status === "active" ? "Pause rule" : "Activate rule"}
-              </Button>
+              <>
+                {onEdit ? (
+                  <Button variant="outline" onClick={() => onOpen("edit", selected)}>
+                    Edit rule
+                  </Button>
+                ) : null}
+                <Button onClick={() => onToggle(selected.id, selected.status === "paused")}>
+                  {selected.status === "active" ? "Pause rule" : "Activate rule"}
+                </Button>
+              </>
             ) : null
           }
         >

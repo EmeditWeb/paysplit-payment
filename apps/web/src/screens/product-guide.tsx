@@ -374,7 +374,9 @@ function GuideDialog({
             }
           />
         ) : null}
-        <div className="relative max-h-[inherit] overflow-y-auto rounded-[20px] border border-border bg-surface p-4 text-charcoal shadow-xl">
+        <div
+          className={`${styles.panel} relative overflow-y-auto rounded-[20px] border border-border bg-surface p-4 text-charcoal shadow-xl`}
+        >
           <div aria-live="polite" aria-atomic="true">
             <p className="text-xs font-medium text-field-hint">
               {index + 1} of {count}

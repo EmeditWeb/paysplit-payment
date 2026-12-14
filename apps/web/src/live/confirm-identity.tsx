@@ -4,7 +4,7 @@ import { useReverification, useSession } from "@clerk/nextjs";
 import { isReverificationCancelledError } from "@clerk/nextjs/errors";
 import type { SessionVerificationLevel, SessionVerificationResource } from "@clerk/nextjs/types";
 import { Button, Input, Modal } from "@paysplit/ui";
-import { type FormEvent, type ReactNode, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import { describe } from "@/auth/auth-flow";
 import { ApiError } from "./api";
 
@@ -40,6 +40,8 @@ export function useConfirmIdentity(): [
   guard: <T>(action: () => Promise<T>) => Promise<T>,
 ] {
   const { session } = useSession();
+  // Its own id, so two of these windows on one page each submit their own form.
+  const formId = useId();
   const check = useRef<Check | null>(null);
   const [open, setOpen] = useState(false);
   const [way, setWay] = useState<Way | null>(null);
@@ -135,12 +137,12 @@ export function useConfirmIdentity(): [
       width={440}
       className="max-md:top-auto"
       actions={
-        <Button type="submit" form="confirm-identity" disabled={busy || !way || !value}>
+        <Button type="submit" form={formId} disabled={busy || !way || !value}>
           {busy ? "Please wait…" : "Continue"}
         </Button>
       }
     >
-      <form id="confirm-identity" onSubmit={submit}>
+      <form id={formId} onSubmit={submit}>
         {way ? (
           <Input
             key={way}

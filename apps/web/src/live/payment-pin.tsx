@@ -195,7 +195,10 @@ export function usePaymentPin(
     <>
       <Modal
         open={step !== null}
-        onClose={() => close("cancel")}
+        // Stays open while a PIN is being checked or saved, so a late answer can't land in a reopened window.
+        onClose={() => {
+          if (!busy) close("cancel");
+        }}
         title={step ? titles[step] : ""}
         description={
           step === "enter"

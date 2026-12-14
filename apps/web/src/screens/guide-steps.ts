@@ -99,7 +99,7 @@ const allocationType = step(
 const priority = step(
   "rule-priority",
   "Rule priority",
-  "Smaller priority numbers run first. Open a rule to change its priority.",
+  "Smaller priority numbers run first. Choose Edit on a rule to change its priority.",
   "add-rule",
 );
 const status = step(

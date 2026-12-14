@@ -21,9 +21,14 @@
 
 .card {
   position: absolute;
+  display: flex;
+  flex-direction: column;
   width: min(23rem, calc(100% - 16px));
   max-height: calc(100% - 16px);
 }
+
+/* The card's height limit reaches the panel, so on short screens the panel scrolls and Skip, Back and Next stay reachable. */
+.panel { min-height: 0; }
 
 @media (max-width: 47.999rem) {
   .card { width: min(26rem, calc(100% - 16px)); }
