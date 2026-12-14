@@ -11,6 +11,7 @@ import { createDojahProvider } from "./providers/dojah.js";
 import { createFaceppReader } from "./providers/facepp.js";
 import { fixedAddressFetch } from "./providers/fixed-address.js";
 import { createFlutterwave, flutterwaveTestAccount } from "./providers/flutterwave.js";
+import { withPaystackLookup } from "./providers/paystack.js";
 import { createSimulatedProvider } from "./providers/simulated.js";
 import { createTestCards } from "./providers/test-card.js";
 import { createIdSecrets } from "./secrets.js";
@@ -51,7 +52,13 @@ const services =
           onMeasure: (measure) => logger.info({ measure }, "kyc: face check frame read"),
         }),
         salaryAccounts: provider,
-        banks: provider,
+        // Paystack only looks up account names; the bank list and payouts stay with the main provider.
+        banks: env.PAYSTACK_SECRET_KEY
+          ? withPaystackLookup(provider, {
+              secretKey: env.PAYSTACK_SECRET_KEY,
+              onFallback: (why) => logger.warn({ why }, "bank lookup: Paystack skipped"),
+            })
+          : provider,
         payments: provider,
         realtime: env.ABLY_API_KEY ? createAbly({ key: env.ABLY_API_KEY }) : noRealtime,
         // Only a provider in test mode can make test payments.

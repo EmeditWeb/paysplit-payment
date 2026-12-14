@@ -2,7 +2,7 @@
 
 import { destinationCategories as categories } from "@paysplit/contracts";
 import { Button, Select } from "@paysplit/ui";
-import { useRef, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import { RuleDestination } from "./mobile-rule-destination";
 import { type Field, type FormContract, FormFields, type FormValues, ScreenForm } from "./shared";
 
@@ -74,6 +74,20 @@ export type BankOptions = {
   testAccount?: { bankName: string; accountNumber: string } | undefined;
 };
 
+/**
+ * Checks whose account a number is while the member types, like a bank app does. The live layer provides it; without
+ * it the form works as before and the name is shown only before saving.
+ */
+export type AccountCheck = {
+  onChange: (bankName: string, accountNumber: string) => void;
+  /** The name found, shown in green under the account number. */
+  name?: string | undefined;
+  /** "Checking…" while looking. */
+  hint?: string | undefined;
+  error?: string | undefined;
+};
+export const AccountCheckContext = createContext<AccountCheck | null>(null);
+
 export function DestinationForm({
   kind,
   onAlternate,
@@ -94,65 +108,92 @@ export function DestinationForm({
   const [target, setTarget] = useState(!initial || Boolean(initial.target));
   const [filled, setFilled] = useState<Record<string, string>>();
   const alternate = useRef(false);
+  const check = useContext(AccountCheckContext);
+  const accountCheck = kind === "beneficiary" ? check : null;
   const fields = withInitial(
     kind === "wallet"
       ? walletFields.filter((field) => field.name !== "target" || target)
-      : recipientFields.map((field) => (field.name === "bankName" ? { ...field, options: banks } : field)),
+      : recipientFields.map((field) =>
+          field.name === "bankName"
+            ? { ...field, options: banks }
+            : field.name === "accountNumber" && accountCheck?.name
+              ? { ...field, hint: accountCheck.name, hintTone: "success" as const }
+              : field.name === "accountNumber" && accountCheck?.hint
+                ? { ...field, hint: accountCheck.hint }
+                : field,
+        ),
     { ...initial, ...filled },
   );
+  const errors =
+    accountCheck?.error && !form.errors?.accountNumber
+      ? { ...form.errors, accountNumber: accountCheck.error }
+      : form.errors;
   return (
-    <ScreenForm
-      key={filled ? "filled" : "empty"}
-      twoColumns
-      fields={fields}
-      {...form}
-      onSubmit={(values) => {
-        const submit = alternate.current && onAlternate ? onAlternate : form.onSubmit;
-        alternate.current = false;
-        submit(values);
+    // Tells the check what was typed; the form itself still owns the values.
+    // biome-ignore lint/a11y/noStaticElementInteractions: it only listens to the fields inside.
+    <div
+      className="contents"
+      onChange={(event) => {
+        const element = (event.target as HTMLInputElement).form;
+        if (!accountCheck || !element) return;
+        const data = new FormData(element);
+        accountCheck.onChange(String(data.get("bankName") ?? ""), String(data.get("accountNumber") ?? ""));
       }}
-      label={label}
-      secondary={
-        onAlternate ? (
-          <Button
-            variant="outline"
-            className="paysplit-create-rule-link"
-            disabled={form.submitting}
-            onClick={(event) => {
-              const element = event.currentTarget.form;
-              if (!element?.reportValidity()) return;
-              alternate.current = true;
-              element.requestSubmit();
-            }}
-          >
-            Create Rule
-          </Button>
-        ) : null
-      }
     >
-      {kind === "wallet" ? (
-        <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2">
-          <input
-            className="size-4 accent-primary-600"
-            type="checkbox"
-            checked={!target}
-            onChange={(event) => setTarget(!event.currentTarget.checked)}
-          />
-          No Targeted Amount
-        </label>
-      ) : testAccount ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-700 sm:col-span-2">
-          <p>PaySplit is in test mode, so real accounts won’t be found.</p>
-          <Button
-            variant="outline"
-            disabled={form.submitting || Boolean(filled)}
-            onClick={() => setFilled({ ...testAccount })}
-          >
-            Use test account
-          </Button>
-        </div>
-      ) : null}
-    </ScreenForm>
+      <ScreenForm
+        key={filled ? "filled" : "empty"}
+        twoColumns
+        fields={fields}
+        {...form}
+        errors={errors}
+        onSubmit={(values) => {
+          const submit = alternate.current && onAlternate ? onAlternate : form.onSubmit;
+          alternate.current = false;
+          submit(values);
+        }}
+        label={label}
+        secondary={
+          onAlternate ? (
+            <Button
+              variant="outline"
+              className="paysplit-create-rule-link"
+              disabled={form.submitting}
+              onClick={(event) => {
+                const element = event.currentTarget.form;
+                if (!element?.reportValidity()) return;
+                alternate.current = true;
+                element.requestSubmit();
+              }}
+            >
+              Create Rule
+            </Button>
+          ) : null
+        }
+      >
+        {kind === "wallet" ? (
+          <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2">
+            <input
+              className="size-4 accent-primary-600"
+              type="checkbox"
+              checked={!target}
+              onChange={(event) => setTarget(!event.currentTarget.checked)}
+            />
+            No Targeted Amount
+          </label>
+        ) : testAccount ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-700 sm:col-span-2">
+            <p>PaySplit is in test mode, so real accounts won’t be found.</p>
+            <Button
+              variant="outline"
+              disabled={form.submitting || Boolean(filled)}
+              onClick={() => setFilled({ ...testAccount })}
+            >
+              Use test account
+            </Button>
+          </div>
+        ) : null}
+      </ScreenForm>
+    </div>
   );
 }
 

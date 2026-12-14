@@ -23,6 +23,8 @@ export type PayeeDraft = {
   accountNumber: string;
   category: string;
   narration: string | null;
+  /** From the lookup the member confirmed, so saving doesn't look the account up again. */
+  lookupToken?: string;
 };
 export type RuleDraft = {
   name: string;

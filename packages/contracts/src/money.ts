@@ -15,7 +15,7 @@ export const TransactionView = z.object({
   /** Positive came into the salary account, negative left it. */
   money: Money,
   status: z.enum(["successful", "pending", "failed"]),
-  /** Why a payout failed, in words a member can act on. */
+  /** What happened: why a payout failed, or where a split's money came from. */
   reason: z.string().nullable(),
   createdAt: z.iso.datetime(),
 });

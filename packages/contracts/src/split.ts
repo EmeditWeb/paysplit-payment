@@ -64,14 +64,21 @@ export const BankAccountInput = z.object({
   bankCode: z.string().min(1).max(20),
   accountNumber: z.string().regex(/^\d{10}$/, "Enter the 10 digits of the account number."),
 });
-export const ResolvedAccount = z.object({ accountName: z.string(), bankName: z.string() });
+export const ResolvedAccount = z.object({
+  accountName: z.string(),
+  bankName: z.string(),
+  /** Send it back when saving within 15 minutes, and the account isn't looked up a second time. */
+  lookupToken: z.string(),
+});
 export type ResolvedAccount = z.infer<typeof ResolvedAccount>;
 
 export const BeneficiaryInput = BankAccountInput.extend({
   category: z.enum(destinationCategories),
   narration: z.string().trim().max(100, "Use 100 characters or fewer.").nullable().default(null),
+  /** From the lookup the member just confirmed. Saves one lookup; without it, the account is looked up again. */
+  lookupToken: z.string().max(400).optional(),
 });
-export const BeneficiaryView = BeneficiaryInput.extend({
+export const BeneficiaryView = BeneficiaryInput.omit({ lookupToken: true }).extend({
   id: z.uuid(),
   /** The account name the bank returned. */
   name: z.string(),

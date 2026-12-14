@@ -21,6 +21,8 @@ const EnvSchema = z.object({
   FACEPP_API_SECRET: z.string().min(1).optional(),
   /** Without it, salary accounts come from the simulated provider (labelled as simulated). */
   FLUTTERWAVE_SECRET_KEY: z.string().min(1).optional(),
+  /** Only for looking up the name on a bank account, which Paystack does for real accounts even in test mode. */
+  PAYSTACK_SECRET_KEY: z.string().startsWith("sk_").optional(),
   /** The secret hash set on the webhook page in Flutterwave. Without it every webhook is refused. */
   FLUTTERWAVE_WEBHOOK_HASH: z.string().min(16).optional(),
   /** A proxy with a fixed address, for payouts only. Without it they leave from wherever the API runs. Checked when a payout is sent, so a mistake here stops payouts and nothing else. */

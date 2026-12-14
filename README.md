@@ -93,7 +93,13 @@ requires a staff account. [Staff portal](https://paysplit-admin.vercel.app)
 - **Dedicated salary account:** a virtual bank account number issued on KYC approval, ready to hand to an employer.
 - **Setup checklist:** employer, expected monthly salary and payday, then first wallet, first beneficiary, first rule.
 - **Wallets:** internal pots (Savings, Rent, Emergency…) with optional targets and progress.
-- **Beneficiaries:** external bank accounts, with the account name confirmed by bank lookup before saving.
+- **Beneficiaries:** external bank accounts. The account holder's name appears in green under the number as it is
+  typed, and the member confirms it before saving. Paystack's free lookup finds real accounts even in test mode;
+  Flutterwave still sends the money. Banks are matched by name because the two give some banks different codes
+  (OPay, Kuda, Moniepoint, PalmPay). Paystack's test mode allows only 3 real-account lookups a day, so a name is looked
+  up once and a signed copy is reused when saving; after the limit, Flutterwave's test accounts still work.
+- **Where split money came from:** a split's details say how much came from its salary and how much from the
+  account balance, for example when Run Now pays a fixed amount larger than what the salary had left.
 - **Usernames:** unique (a database index, so a check is one lookup). The first choice is free; after a change, the next
   one waits 6 months, worked out on the server's clock so changing a phone's date doesn't help.
 - **Staff bell:** verifications waiting for review, new verifications, payday test salaries and failed transfers.

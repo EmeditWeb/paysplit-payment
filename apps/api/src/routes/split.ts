@@ -257,7 +257,9 @@ export function splitRoutes(services: Services | undefined) {
       c.json(await split().updateWallet(c.get("userId"), c.req.valid("param").id, c.req.valid("json")), 200),
     )
     .openapi(routes.banks, async (c) => c.json(all(await split().banks()), 200))
-    .openapi(routes.resolve, async (c) => c.json(await split().resolveAccount(c.req.valid("json")), 200))
+    .openapi(routes.resolve, async (c) =>
+      c.json(await split().resolveAccount(c.get("userId"), c.req.valid("json")), 200),
+    )
     .openapi(routes.beneficiaries, async (c) =>
       c.json(all(await split().beneficiaries(c.get("userId"))), 200),
     )

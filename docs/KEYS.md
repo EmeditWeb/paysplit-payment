@@ -63,6 +63,13 @@ Production keys for the live site go into Vercel separately (covered in the depl
 One provider for every money feature: salary accounts (permanent virtual accounts), pay-ins, bank lookup and
 payouts. Paystack was dropped in M0 because its test mode would not issue dedicated virtual accounts.
 
+### 3a. Paystack (account name lookup only, optional) → `PAYSTACK_SECRET_KEY`
+
+Paystack's Resolve Account Number is free and finds real Nigerian accounts even in test mode, which Flutterwave's
+sandbox can't. Test mode allows 3 real-account lookups a day. Use the **test** secret key (`sk_test_...`) from
+**Settings > API Keys & Webhooks**, run `pnpm secrets:set PAYSTACK_SECRET_KEY`, and add it to the API project on Vercel.
+Without it, Flutterwave's lookup is used.
+
 1. Go to <https://app.flutterwave.com/register> and create an account. Choose **Nigeria** as the country.
    You don't need to submit business documents: test mode works straight away.
 2. Make sure the switch at the top of the dashboard is on **Test mode** (not Live).

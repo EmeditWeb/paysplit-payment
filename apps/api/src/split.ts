@@ -173,13 +173,48 @@ export function createSplit(s: Services, opts: { now?: () => Date } = {}) {
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  async function resolveAccount(input: { bankCode: string; accountNumber: string }) {
+  /**
+   * The name the bank gave, signed for this member, account and 15 minutes. Saving with it skips a second lookup, which
+   * matters because Paystack's test mode allows only 3 real-account lookups a day. The name can't be changed without
+   * breaking the signature, so it is still never the browser's word.
+   */
+  const lookupProof = (
+    memberId: string,
+    a: { bankCode: string; accountNumber: string },
+    name: string,
+    exp: number,
+  ) => s.idSecrets.hash("bank-lookup", `${memberId}|${a.bankCode}|${a.accountNumber}|${name}|${exp}`);
+  function signLookup(memberId: string, a: { bankCode: string; accountNumber: string }, name: string) {
+    const exp = now().getTime() + 15 * 60_000;
+    const head = Buffer.from(JSON.stringify({ n: name, e: exp })).toString("base64url");
+    return `${head}.${lookupProof(memberId, a, name, exp)}`;
+  }
+  function checkedName(memberId: string, a: { bankCode: string; accountNumber: string }, token?: string) {
+    if (!token) return null;
+    try {
+      const [head, proof] = token.split(".");
+      const { n, e } = JSON.parse(Buffer.from(head ?? "", "base64url").toString()) as {
+        n: string;
+        e: number;
+      };
+      if (typeof n !== "string" || typeof e !== "number" || e < now().getTime()) return null;
+      return proof === lookupProof(memberId, a, n, e) ? n : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function resolveAccount(memberId: string, input: { bankCode: string; accountNumber: string }) {
     const bank = (await banks()).find((b) => b.code === input.bankCode);
     if (!bank) throw invalid("bankCode", "Choose a bank from the list.");
     const found = await s.banks.resolveAccount(input);
     if (!found)
       throw invalid("accountNumber", "We couldn't find that account. Check the bank and account number.");
-    return { accountName: found.accountName, bankName: bank.name };
+    return {
+      accountName: found.accountName,
+      bankName: bank.name,
+      lookupToken: signLookup(memberId, input, found.accountName),
+    };
   }
 
   /** The name is always looked up here, never taken from the browser, so it can't be made up. */
@@ -199,7 +234,10 @@ export function createSplit(s: Services, opts: { now?: () => Date } = {}) {
       )
     )
       throw conflict("You've already saved this account.");
-    const { accountName, bankName } = await resolveAccount(input);
+    const known = checkedName(memberId, input, input.lookupToken);
+    const bank = (await banks()).find((b) => b.code === input.bankCode);
+    const { accountName, bankName } =
+      known && bank ? { accountName: known, bankName: bank.name } : await resolveAccount(memberId, input);
     return {
       name: accountName,
       resolvedAccountName: accountName,

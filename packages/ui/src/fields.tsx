@@ -6,6 +6,8 @@ import { type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, us
 type FieldDetails = {
   label: string;
   hint?: string;
+  /** "success" shows the hint in green, as for a confirmed account name. */
+  hintTone?: "success";
   error?: string;
 };
 
@@ -21,10 +23,19 @@ function FieldLabel({ id, label, required }: { id: string; label: string; requir
   );
 }
 
-function FieldMessage({ id, error, hint }: Pick<FieldDetails, "error" | "hint"> & { id: string }) {
+function FieldMessage({
+  id,
+  error,
+  hint,
+  hintTone,
+}: Pick<FieldDetails, "error" | "hint" | "hintTone"> & { id: string }) {
   if (!error && !hint) return null;
   return (
-    <span id={id} className={`block text-sm leading-5 ${error ? "text-danger" : "text-field-hint"}`}>
+    <span
+      id={id}
+      aria-live="polite"
+      className={`block text-sm leading-5 ${error ? "text-danger" : hintTone === "success" ? "font-semibold text-success" : "text-field-hint"}`}
+    >
       {error || hint}
     </span>
   );
@@ -38,6 +49,7 @@ export type InputProps = InputHTMLAttributes<HTMLInputElement> &
 export function Input({
   label,
   hint,
+  hintTone,
   error,
   startAdornment,
   className,
@@ -83,7 +95,7 @@ export function Input({
           </button>
         ) : null}
       </div>
-      <FieldMessage id={descriptionId} {...(error ? { error } : hint ? { hint } : {})} />
+      <FieldMessage id={descriptionId} {...(error ? { error } : hint ? { hint, hintTone } : {})} />
     </div>
   );
 }
@@ -95,7 +107,17 @@ export type SelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, "childre
     placeholder?: string;
   };
 
-export function Select({ label, hint, error, options, placeholder, className, id, ...props }: SelectProps) {
+export function Select({
+  label,
+  hint,
+  hintTone: _tone,
+  error,
+  options,
+  placeholder,
+  className,
+  id,
+  ...props
+}: SelectProps) {
   const autoId = useId();
   const fieldId = id ?? autoId;
   const descriptionId = `${fieldId}-message`;

@@ -40,12 +40,23 @@ const part = (p: SplitPartRow, ofKobo: bigint) => ({
 });
 const total = (parts: SplitPartRow[]) => parts.reduce((sum, p) => sum + p.amountKobo, 0n);
 
+/** Where a split's money came from, so a Run Now that took more than the salary had left adds up. */
+function fundingNote(t: TransactionRow) {
+  if (!t.funding) return null;
+  const amount = -t.amountKobo;
+  const { fromSalaryKobo, salaryKobo } = t.funding;
+  const earlier = amount - fromSalaryKobo;
+  if (earlier <= 0n) return `All of it came from your ${nairaText(salaryKobo)} salary.`;
+  if (fromSalaryKobo <= 0n)
+    return `Your ${nairaText(salaryKobo)} salary was already fully split, so all of it came from your account balance.`;
+  return `${nairaText(fromSalaryKobo)} came from what was left of your ${nairaText(salaryKobo)} salary, and ${nairaText(earlier)} from your account balance.`;
+}
 const describe = (t: TransactionRow) => ({
   reference: `PS-${t.id.slice(0, 8).toUpperCase()}`,
   reason:
     t.status === "failed"
       ? "The bank transfer didn't go through. The money is back in your salary account."
-      : null,
+      : fundingNote(t),
 });
 const transactionView = (t: TransactionRow): TransactionView => ({
   id: t.id,

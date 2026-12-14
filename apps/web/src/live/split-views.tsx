@@ -4,7 +4,7 @@ import { useAuth } from "@clerk/nextjs";
 import type { BankView, BeneficiaryView, MoneySummary, WalletView } from "@paysplit/contracts";
 import { Button, type CursorPage, Modal } from "@paysplit/ui";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   DestinationDetail,
   type DestinationDialog,
@@ -12,6 +12,7 @@ import {
   type DestinationTab,
 } from "@/screens/destinations";
 import type { SplitRule, Transaction } from "@/screens/fixtures";
+import { type AccountCheck, AccountCheckContext } from "@/screens/forms";
 import { SetupScreen, type SetupStage } from "@/screens/onboarding";
 import type { DashboardData } from "@/screens/overview";
 import { type RuleDialog, type RuleFilter, RulesScreen } from "@/screens/rules";
@@ -100,13 +101,66 @@ const walletDraft = (values: FormValues): WalletDraft => ({
  * then is it saved. Money sent to a wrong account is hard to get back.
  */
 function useBeneficiary({ save, show, form }: Save, banks: BankView[]) {
+  const { getToken } = useAuth();
   const [found, setFound] = useState<{
     draft: PayeeDraft;
     id: string | undefined;
     accountName: string;
     bankName: string;
+    lookupToken: string;
     done: (saved: BeneficiaryView) => void;
   } | null>(null);
+  // The name shown under the account number while typing. One lookup per bank and number: picking it again, or
+  // saving, reuses the answer, because Paystack's test mode allows only 3 real-account lookups a day.
+  const [looked, setLooked] = useState<{
+    key: string;
+    name?: string;
+    bankName?: string;
+    lookupToken?: string;
+    error?: string;
+  } | null>(null);
+  const answers = useRef(new Map<string, { accountName: string; bankName: string; lookupToken: string }>());
+  const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latest = useRef("");
+
+  function onAccountChange(bankName: string, accountNumber: string) {
+    clearTimeout(typing.current);
+    const bank = banks.find((b) => b.name === bankName);
+    const key = bank && /^\d{10}$/.test(accountNumber) ? `${bank.code}:${accountNumber}` : "";
+    latest.current = key;
+    if (!bank || !key) return setLooked(null);
+    const known = answers.current.get(key);
+    if (known) return setLooked({ key, name: known.accountName, ...known });
+    setLooked({ key });
+    typing.current = setTimeout(async () => {
+      try {
+        const account = await splitApi.resolve(await getToken(), {
+          bankCode: bank.code,
+          accountNumber,
+          category: "",
+          narration: null,
+        });
+        answers.current.set(key, account);
+        if (latest.current === key) setLooked({ key, name: account.accountName, ...account });
+      } catch (err) {
+        if (latest.current === key)
+          setLooked({
+            key,
+            error:
+              err instanceof ApiError
+                ? (err.fields.accountNumber ?? err.message)
+                : "We couldn't check that account. Please try again.",
+          });
+      }
+    }, 500);
+  }
+
+  const check: AccountCheck = {
+    onChange: onAccountChange,
+    name: looked?.name,
+    hint: looked && !looked.name && !looked.error ? "Checking the account name…" : undefined,
+    error: looked?.error,
+  };
 
   async function submit(values: FormValues, done: (saved: BeneficiaryView) => void, id?: string) {
     const bank = banks.find((b) => b.name === text(values, "bankName"));
@@ -117,13 +171,21 @@ function useBeneficiary({ save, show, form }: Save, banks: BankView[]) {
       category: text(values, "category"),
       narration: text(values, "narrative") || null,
     };
-    const account = await save((token) => splitApi.resolve(token, draft));
+    const key = `${draft.bankCode}:${draft.accountNumber}`;
+    const account =
+      answers.current.get(key) ??
+      (await save((token) => splitApi.resolve(token, draft)).then((a) => {
+        if (a) answers.current.set(key, a);
+        return a;
+      }));
     if (account) setFound({ draft, id, done, ...account });
   }
 
   async function confirmed() {
     if (!found) return;
-    const saved = await save((token) => splitApi.beneficiary(token, found.draft, found.id));
+    const saved = await save((token) =>
+      splitApi.beneficiary(token, { ...found.draft, lookupToken: found.lookupToken }, found.id),
+    );
     setFound(null);
     if (saved) found.done(saved);
   }
@@ -156,7 +218,7 @@ function useBeneficiary({ save, show, form }: Save, banks: BankView[]) {
       ) : null}
     </Modal>
   );
-  return { submit, confirm };
+  return { submit, confirm, check };
 }
 
 /** Reads the rule form. null, with a notice, for the options the split engine doesn't support. */
@@ -245,7 +307,7 @@ export function LiveSetup({
   }
 
   return (
-    <>
+    <AccountCheckContext.Provider value={payee.check}>
       <SetupScreen
         stage={stage}
         verified={verified}
@@ -267,7 +329,7 @@ export function LiveSetup({
       />
       {payee.confirm}
       {notice}
-    </>
+    </AccountCheckContext.Provider>
   );
 }
 
@@ -335,7 +397,7 @@ export function LiveDestinations({
   }
 
   return (
-    <>
+    <AccountCheckContext.Provider value={payee.check}>
       <DestinationsScreen
         dialog={dialog}
         onOpen={setDialog}
@@ -353,7 +415,7 @@ export function LiveDestinations({
       />
       {payee.confirm}
       {notice}
-    </>
+    </AccountCheckContext.Provider>
   );
 }
 
@@ -399,7 +461,7 @@ export function LiveDestinationDetail({
   }
 
   return (
-    <>
+    <AccountCheckContext.Provider value={payee.check}>
       {pinDialog}
       <DestinationDetail
         {...(wallet
@@ -418,7 +480,7 @@ export function LiveDestinationDetail({
       />
       {payee.confirm}
       {notice}
-    </>
+    </AccountCheckContext.Provider>
   );
 }
 

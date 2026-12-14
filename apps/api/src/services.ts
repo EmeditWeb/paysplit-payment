@@ -320,6 +320,8 @@ export type TransactionRow = {
   amountKobo: bigint;
   status: "successful" | "pending" | "failed";
   createdAt: Date;
+  /** Splits only: how much of it came out of the salary it split; the rest was already in the salary account. */
+  funding?: { fromSalaryKobo: bigint; salaryKobo: bigint } | null;
 };
 export type OpenPayout = {
   reference: string;

@@ -43,6 +43,7 @@ export type Field = {
   optional?: boolean;
   fullWidth?: boolean;
   hint?: string;
+  hintTone?: "success";
   autoComplete?: string;
   pattern?: string;
   maxLength?: number;
@@ -389,6 +390,7 @@ export function FormFields({
           ...(field.fullWidth ? { className: "sm:col-span-2" } : {}),
           ...(error ? { error } : {}),
           ...(field.hint ? { hint: field.hint } : {}),
+          ...(field.hintTone ? { hintTone: field.hintTone } : {}),
         };
         if (field.type === "checkbox")
           return (

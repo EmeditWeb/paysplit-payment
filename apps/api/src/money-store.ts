@@ -210,24 +210,37 @@ const splitMessage = (p: SplitPlan) => {
 const movements = (memberId: string) => sql`
   select p.id, 'salary' as type, coalesce(p.sender_name, 'Salary') as title, 'Salary' as category,
     p.amount_kobo as amount, 'successful' as status, p.created_at, 0 as seq,
-    null::uuid as destination_id
+    null::uuid as destination_id, null::bigint as from_salary, null::bigint as salary_amount
   from salary_payments p where p.member_id = ${memberId}
   union all
+  -- A split takes from its salary first. Run Now can need more than that salary has left (a fixed amount, say), and
+  -- the rest then comes from money already in the salary account. from_salary says how much was the salary's.
   select i.id, case when i.wallet_id is null then 'beneficiary' else 'wallet' end,
     coalesce(w.name, b.name), coalesce(w.category, b.category), -i.amount_kobo, i.status,
-    i.created_at, 1, coalesce(i.wallet_id, i.beneficiary_id)
+    i.created_at, 1, coalesce(i.wallet_id, i.beneficiary_id),
+    case when i.status in ('failed', 'reversed') then null
+      else greatest(0, least(i.amount_kobo, sp.amount_kobo - prior.taken)) end,
+    sp.amount_kobo
   from split_items i join split_runs r on r.id = i.run_id
+    join salary_payments sp on sp.id = r.salary_payment_id
     left join wallets w on w.id = i.wallet_id left join beneficiaries b on b.id = i.beneficiary_id
+    cross join lateral (
+      select coalesce(sum(j.amount_kobo), 0) as taken
+      from split_items j join split_runs rj on rj.id = j.run_id
+      where rj.salary_payment_id = r.salary_payment_id and j.status not in ('skipped', 'failed', 'reversed')
+        and (j.created_at, j.id) < (i.created_at, i.id)
+    ) prior
   where r.member_id = ${memberId} and i.status <> 'skipped'
   union all
-  select e.id, 'wallet', 'From ' || w.name, w.category, l.amount_kobo, 'successful', e.created_at, 2, w.id
+  select e.id, 'wallet', 'From ' || w.name, w.category, l.amount_kobo, 'successful', e.created_at, 2, w.id,
+    null, null
   from journal_entries e join postings l on l.entry_id = e.id and l.amount_kobo > 0
     join wallets w on l.account_key = 'wallet:' || w.id
   where e.member_id = ${memberId} and e.kind = 'wallet_to_salary'
   union all
   select e.id, 'transfer',
     case when mine.amount_kobo > 0 then 'To ' else 'From ' end || trim(m.first_name || ' ' || m.last_name),
-    'Transfer', -mine.amount_kobo, 'successful', e.created_at, 3, null::uuid
+    'Transfer', -mine.amount_kobo, 'successful', e.created_at, 3, null::uuid, null, null
   from postings mine join journal_entries e on e.id = mine.entry_id and e.kind = 'member_transfer'
     join postings other on other.entry_id = e.id and other.id <> mine.id
     join members m on other.account_key = 'salary:' || m.id
@@ -241,6 +254,8 @@ type MovementRow = {
   status: string;
   at: string;
   seq: number;
+  from_salary?: string | null;
+  salary_amount?: string | null;
 };
 const toTransactionRow = (r: MovementRow): TransactionRow => ({
   id: r.id,
@@ -254,6 +269,10 @@ const toTransactionRow = (r: MovementRow): TransactionRow => ({
       ? "failed"
       : "successful",
   createdAt: new Date(r.at),
+  funding:
+    r.from_salary != null && r.salary_amount != null
+      ? { fromSalaryKobo: BigInt(r.from_salary), salaryKobo: BigInt(r.salary_amount) }
+      : null,
 });
 
 /** The salary ledger. Each method is one transaction: either all of a movement is written, or none of it. */
@@ -609,7 +628,8 @@ export function createMoneyStore(db: Db): MoneyStore {
     async transactions(memberId, q) {
       const [at, seq, id] = q.cursor ?? [];
       const { rows } = await db.execute<MovementRow>(sql`
-        select id, type, title, category, amount::text, status, created_at::text as at, seq from (
+        select id, type, title, category, amount::text, status, created_at::text as at, seq,
+          from_salary::text, salary_amount::text from (
           ${movements(memberId)}
         ) t
         where ${q.id ? sql`id = ${q.id}` : sql`true`}

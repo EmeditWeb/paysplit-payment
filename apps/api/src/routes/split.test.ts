@@ -219,11 +219,32 @@ describe("beneficiaries", () => {
   });
 
   it("shows the account name before anything is saved", async () => {
-    expect(await json(call("POST", "/beneficiaries/resolve", payee))).toEqual({
-      accountName: "SIMULATED PAYEE 0031",
-      bankName: "Access Bank",
-    });
+    const found = await json<{ accountName: string; lookupToken: string }>(
+      call("POST", "/beneficiaries/resolve", payee),
+    );
+    expect(found).toMatchObject({ accountName: "SIMULATED PAYEE 0031", bankName: "Access Bank" });
     expect(await json(call("GET", "/beneficiaries"))).toMatchObject({ data: [] });
+
+    // Saving with the token doesn't look the account up again; a token that was changed is ignored.
+    let lookups = 0;
+    const resolve = fake.services.banks.resolveAccount;
+    fake.services.banks = {
+      ...fake.services.banks,
+      resolveAccount: async (input) => {
+        lookups++;
+        return resolve(input);
+      },
+    };
+    const forged = `${Buffer.from(JSON.stringify({ n: "SOMEONE ELSE", e: Date.now() + 60_000 })).toString("base64url")}.${found.lookupToken.split(".")[1]}`;
+    expect(await json(call("POST", "/beneficiaries", { ...payee, lookupToken: forged }), 201)).toMatchObject({
+      name: "SIMULATED PAYEE 0031",
+    });
+    expect(lookups).toBe(1);
+    const [saved] = (await json<{ data: { id: string }[] }>(call("GET", "/beneficiaries"))).data;
+    expect(
+      await json(call("PUT", `/beneficiaries/${saved?.id}`, { ...payee, lookupToken: found.lookupToken })),
+    ).toMatchObject({ name: "SIMULATED PAYEE 0031" });
+    expect(lookups).toBe(1);
   });
 
   it("refuses unknown banks, unknown accounts and bad numbers", async () => {

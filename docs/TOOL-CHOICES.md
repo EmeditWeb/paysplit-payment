@@ -116,6 +116,10 @@ to this business ("Dedicated NUBAN is not available"), and the salary account is
 both permanent and temporary virtual accounts in test mode. One provider for pay-ins and payouts also means one set of
 webhooks and one reconciliation.
 
+**Paystack came back for one job:** looking up the name on a bank account. Its Resolve Account Number is free and finds
+real accounts in test mode (3 a day), while Flutterwave's sandbox only knows its own test accounts. Money still moves
+through Flutterwave only.
+
 **Cards:** Flutterwave's virtual card API answers "You cannot create cards at this time" for this test account, in both
 NGN and USD. Members get a labelled test card from our own `CardProvider` adapter until an issuer is available.
 
