@@ -78,14 +78,19 @@ export function createServices(
       }
     },
     async signInPlace(sessionId) {
-      try {
-        const { latestActivity: a } = await clerk.sessions.getSession(sessionId);
-        const device = [a?.browserName, a?.deviceType].filter(Boolean).join(" on ");
-        const city = [a?.city, a?.country].filter(Boolean).join(", ");
-        return { device: device || null, city: city || null };
-      } catch {
-        return { device: null, city: null };
+      // Clerk fills in a new session's device and city a moment after the sign-in, so ask a few times.
+      for (const wait of [0, 1000, 2000, 4000]) {
+        if (wait) await new Promise((r) => setTimeout(r, wait));
+        try {
+          const { latestActivity: a } = await clerk.sessions.getSession(sessionId);
+          const device = [a?.browserName, a?.deviceType].filter(Boolean).join(" on ");
+          const city = [a?.city, a?.country].filter(Boolean).join(", ");
+          if (device || city) return { device: device || null, city: city || null };
+        } catch {
+          // Try again; give up quietly after the last wait.
+        }
       }
+      return { device: null, city: null };
     },
     async getMember(userId) {
       try {

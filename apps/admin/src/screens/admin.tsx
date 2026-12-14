@@ -532,7 +532,7 @@ const auditColumns: TableColumn<AuditEntry>[] = [
   {
     key: "member",
     label: "Member",
-    render: ({ member }) =>
+    render: ({ member, category, actor }) =>
       member ? (
         <span className="grid">
           <Link className={`text-primary-700 hover:underline ${focus}`} href={`/users/${member.id}`}>
@@ -545,14 +545,18 @@ const auditColumns: TableColumn<AuditEntry>[] = [
             Only their entries
           </Link>
         </span>
+      ) : category === "system" ? (
+        "System"
+      ) : actor.endsWith("(staff)") ? (
+        "Staff"
       ) : (
-        "None"
+        "-"
       ),
   },
   {
     key: "where",
     label: "Where",
-    render: ({ device, city }) => [device, city].filter(Boolean).join(", ") || "None",
+    render: ({ device, city }) => [device, city].filter(Boolean).join(", ") || "-",
   },
 ];
 

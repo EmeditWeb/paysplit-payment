@@ -31,8 +31,10 @@ export function clerkWebhookRoutes(services: Services | undefined, env: Env) {
       const person = await services.getMember(userId);
       const name = person ? `${person.firstName} ${person.lastName}`.trim() || person.email : "Unknown user";
       const isStaff = person ? roleFrom(person.publicMetadata) !== "customer" : false;
-      // Staff aren't members, so their entries name them without linking a member page.
-      const memberId = !isStaff && (await services.accounts.exists(userId)) ? userId : null;
+      // Staff aren't members, so their entries name them without linking a member page. Signing up also signs the
+      // member in, often before the sign-up message arrives, so their record is made here if it isn't there yet.
+      if (person && !isStaff) await services.accounts.ensure(person);
+      const memberId = person && !isStaff ? userId : null;
       return { name: isStaff ? `${name} (staff)` : name, memberId };
     };
 
@@ -51,16 +53,21 @@ export function clerkWebhookRoutes(services: Services | undefined, env: Env) {
       });
     } else if (event.type === "session.created") {
       const { name, memberId } = await who(event.data.user_id);
-      const place = await services.signInPlace(event.data.id);
-      logActivity(services, {
-        category: "auth",
-        action: "sign_in",
-        actorId: event.data.user_id,
-        actorName: name,
-        memberId,
-        detail: "Signed in",
-        ...place,
-      });
+      const sessionId = event.data.id;
+      // The device and city can take a few seconds to appear, so the entry is written after Clerk has its answer.
+      services.background(
+        services.signInPlace(sessionId).then((place) =>
+          logActivity(services, {
+            category: "auth",
+            action: "sign_in",
+            actorId: event.data.user_id,
+            actorName: name,
+            memberId,
+            detail: "Signed in",
+            ...place,
+          }),
+        ),
+      );
     } else if (
       event.type === "session.ended" ||
       event.type === "session.removed" ||
