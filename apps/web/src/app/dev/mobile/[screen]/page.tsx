@@ -20,9 +20,16 @@ export default async function MobileReviewPage({
   searchParams,
 }: {
   params: Promise<{ screen: string }>;
-  searchParams: Promise<{ variant?: string; state?: string }>;
+  searchParams: Promise<{ variant?: string; state?: string; guide?: string }>;
 }) {
-  const [{ screen }, { variant, state }] = await Promise.all([params, searchParams]);
+  const [{ screen }, { variant, state, guide }] = await Promise.all([params, searchParams]);
   if (!reviewScreens.includes(screen)) notFound();
-  return <MobileReview screen={screen} variant={variant ?? ""} initialState={state ?? "default"} />;
+  return (
+    <MobileReview
+      screen={screen}
+      variant={variant ?? ""}
+      initialState={state ?? "default"}
+      showGuide={guide === "1"}
+    />
+  );
 }

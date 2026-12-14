@@ -27,6 +27,7 @@ export default async function Page() {
         ...dashboardData(member, kyc, split, money),
         balanceHidden: jar.get(balanceHiddenCookie)?.value === "1",
       }}
+      runNow={money.summary.runNow}
       // Only offered in test mode, to verified members, and only once there are rules to run.
       testSalary={!!setup.testAccount && setup.nextStep === "complete" && kyc?.status === "approved"}
     />

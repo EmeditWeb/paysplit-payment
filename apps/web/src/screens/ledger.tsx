@@ -16,13 +16,14 @@ import { useState } from "react";
 import { dashboardMoney } from "./dashboard-financials";
 import { type Transaction, transactionTones } from "./fixtures";
 import { MobileActivityList } from "./mobile-activity-list";
+import { ProductGuide } from "./product-guide";
 import { focus, formatDate, Panel, ScreenContent, type ScreenState, Tabs, useGate, WebFrame } from "./shared";
 
 const types = [
   { key: "all", label: "All" },
   { key: "wallet", label: "Wallet" },
   { key: "beneficiary", label: "Beneficiary" },
-  { key: "transfer", label: "Transfers" },
+  { key: "transfer", label: "Transfers", guideAnchor: "ledger-transfers" },
 ] as const;
 export type LedgerFilter = (typeof types)[number]["key"];
 const transactionTime = new Intl.DateTimeFormat("en-NG", {
@@ -106,6 +107,7 @@ const transactionAction: TableColumn<Transaction> = {
   render: ({ id, reference }) => (
     <Link
       href={`/transactions/${id}`}
+      data-guide-anchor="ledger-receipt"
       aria-label={`View transaction ${reference}`}
       className={`ml-auto grid size-9 place-items-center rounded-lg hover:bg-gray-50 ${focus}`}
     >
@@ -300,6 +302,7 @@ export function Ledger({
                 onFilterChange(value);
               }}
               label="Transaction type"
+              guideAnchor="ledger-filters"
             />
           ) : null}
         </div>
@@ -423,6 +426,7 @@ export function TransactionsScreen({
                   value={props.filter ?? "all"}
                   onChange={props.onFilterChange}
                   label="Transaction type"
+                  guideAnchor="ledger-filters"
                 />
               ) : null}
               <Button size="sm" onClick={onExport} {...gate}>
@@ -444,6 +448,7 @@ export function TransactionsScreen({
         {...(onRetry ? { onRetry } : {})}
         emptyTitle="No transactions yet"
       >
+        <ProductGuide name="transactions" />
         <div className="md:-mx-4 md:rounded-[32px] md:border md:border-border md:bg-surface md:p-[15px]">
           <Ledger {...props} mobileToolbar />
         </div>

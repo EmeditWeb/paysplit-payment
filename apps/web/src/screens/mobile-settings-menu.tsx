@@ -1,6 +1,7 @@
 import { Avatar } from "@paysplit/ui";
 import Link from "next/link";
 import { useState } from "react";
+import { ReplayGuides } from "./product-guide";
 import { useProfileIdentity } from "./profile-identity";
 import type { Profile, SecuritySection, SettingsTab } from "./settings";
 import { focus } from "./shared";
@@ -19,16 +20,17 @@ function ProfileMenuRows({
   rows,
   danger = false,
 }: {
-  rows: readonly { label: string; icon: string; action: () => void }[];
+  rows: readonly { label: string; icon: string; action: () => void; guideAnchor?: string }[];
   danger?: boolean;
 }) {
   return (
     <ul className="divide-y divide-border overflow-hidden rounded-[20px] border border-border bg-surface">
-      {rows.map(({ label, icon, action }) => (
+      {rows.map(({ label, icon, action, guideAnchor }) => (
         <li key={label}>
           <button
             type="button"
             onClick={action}
+            data-guide-anchor={guideAnchor}
             className={`flex min-h-[clamp(3rem,5.8dvh,4.25rem)] w-full items-center gap-3 px-3 py-2 text-left text-[15px] font-medium hover:bg-gray-50 ${danger ? "text-danger" : "text-charcoal"} ${focus}`}
           >
             <ProfileMenuIcon name={icon} danger={danger} />
@@ -59,6 +61,7 @@ export function MobileSettingsMenu({
   onLogout,
   onDelete,
   onSecurity,
+  onPaymentPin,
 }: {
   profile: Profile;
   avatarUrl: string | null;
@@ -68,6 +71,7 @@ export function MobileSettingsMenu({
   onLogout: () => void;
   onDelete: () => void;
   onSecurity: (feature: SecuritySection) => void;
+  onPaymentPin?: (() => void) | undefined;
 }) {
   const name = [profile.firstName, profile.lastName].filter(Boolean).join(" ");
   const { accountId, username } = useProfileIdentity();
@@ -93,6 +97,7 @@ export function MobileSettingsMenu({
           type="button"
           aria-label={username ? "Your username" : "Set your username"}
           onClick={onUsername}
+          data-guide-anchor="username"
           className={`flex min-h-12 items-center justify-between gap-2 rounded-sm border-t border-border text-left text-sm ${focus}`}
         >
           <span>Username</span>
@@ -100,7 +105,10 @@ export function MobileSettingsMenu({
             {username ? `@${username}` : "Set your username"}
           </span>
         </button>
-        <div className="flex min-h-12 items-center gap-2 border-t border-border text-xs">
+        <div
+          data-guide-anchor="account-id"
+          className="flex min-h-12 items-center gap-2 border-t border-border text-xs"
+        >
           <span className="shrink-0 text-field-hint">Account ID</span>
           <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">
             {accountId || "Unavailable"}
@@ -146,10 +154,24 @@ export function MobileSettingsMenu({
             {
               label: "Two-factor authentication",
               icon: "mfa",
+              guideAnchor: "two-factor",
               action: () => onSecurity("two-factor"),
             },
-            { label: "Device Management", icon: "devices", action: () => onSelect("devices") },
-            { label: "Biometrics", icon: "biometrics", action: () => onSecurity("biometrics") },
+            {
+              label: "Device Management",
+              icon: "devices",
+              guideAnchor: "manage-devices",
+              action: () => onSelect("devices"),
+            },
+            {
+              label: "Biometrics",
+              icon: "biometrics",
+              guideAnchor: "biometrics",
+              action: () => onSecurity("biometrics"),
+            },
+            ...(onPaymentPin
+              ? [{ label: "Payment PIN", icon: "security", guideAnchor: "payment-pin", action: onPaymentPin }]
+              : []),
           ]}
         />
       </section>
@@ -158,11 +180,12 @@ export function MobileSettingsMenu({
         <ProfileMenuRows
           danger
           rows={[
-            { label: "Logout", icon: "logout", action: onLogout },
+            { label: "Logout", icon: "logout", guideAnchor: "sign-out", action: onLogout },
             { label: "Delete Account", icon: "delete", action: onDelete },
           ]}
         />
       </section>
+      <ReplayGuides />
       <nav
         aria-label="Legal"
         className="mt-auto -mb-5 flex items-center justify-center gap-[9px] text-xs text-field-hint"

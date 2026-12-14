@@ -3,6 +3,7 @@ import { canTransact } from "@paysplit/contracts";
 import type { ReactNode } from "react";
 import { loadCard, loadMember } from "@/live/account";
 import { LiveCard } from "@/live/card";
+import { MemberGuides } from "@/live/guides";
 import { PaymentsProvider } from "@/live/payments";
 import { MemberProvider } from "@/screens/shared";
 
@@ -21,7 +22,9 @@ export default async function MemberLayout({ children }: { children: ReactNode }
       }}
     >
       <PaymentsProvider>
-        <LiveCard card={card}>{children}</LiveCard>
+        <MemberGuides enabled={canTransact(member.onboarding)}>
+          <LiveCard card={card}>{children}</LiveCard>
+        </MemberGuides>
       </PaymentsProvider>
     </MemberProvider>
   );

@@ -62,6 +62,7 @@ export function SalaryPartition({
         <h2 className="text-base font-medium">Salary Partition</h2>
         <Link
           href="/split-rules"
+          data-guide-anchor="run-now-link"
           className={`flex min-h-11 items-center gap-2 text-sm text-primary-700 ${focus}`}
         >
           <span>See Rules</span>
@@ -69,7 +70,10 @@ export function SalaryPartition({
         </Link>
       </div>
       <div className="rounded-[20px] border border-border bg-surface px-4 py-4 sm:px-5 sm:py-5">
-        <div className="relative mx-auto grid size-[min(12.5rem,100%)] aspect-square place-items-center md:my-6 md:size-[min(14rem,100%)]">
+        <div
+          data-guide-anchor="salary-partition"
+          className="relative mx-auto grid size-[min(12.5rem,100%)] aspect-square place-items-center md:my-6 md:size-[min(14rem,100%)]"
+        >
           <svg viewBox="0 0 200 200" className="absolute inset-0 size-full" aria-hidden="true">
             <circle
               cx="100"
@@ -420,6 +424,7 @@ export function CashFlow({
   return (
     <section
       id="salary-cash-flow"
+      data-guide-anchor="cash-flow"
       aria-label="Salary Allocation & Split Cash Flow"
       className={`${panel} grid content-start gap-3 py-5 lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:gap-x-4 lg:gap-y-2`}
     >

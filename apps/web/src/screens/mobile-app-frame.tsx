@@ -85,6 +85,7 @@ export function MobileAppHeader({
           {onProfile ? (
             <button
               type="button"
+              data-guide-anchor="mobile-profile"
               onClick={onProfile}
               className={profileStyle}
               aria-label={`Profile for ${home.name}`}

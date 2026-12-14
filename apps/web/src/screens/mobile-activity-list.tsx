@@ -30,6 +30,7 @@ export function MobileActivityList({
               ) : null}
               <Link
                 href={`/transactions/${row.id}`}
+                data-guide-anchor={!index ? "ledger-receipt" : undefined}
                 className={`grid min-h-[64px] grid-cols-[minmax(0,1fr)_minmax(0,42%)] items-center gap-3 rounded-xl bg-surface px-3 py-2.5 ${focus}`}
               >
                 <div className="min-w-0">

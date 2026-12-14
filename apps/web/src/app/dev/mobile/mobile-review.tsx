@@ -25,6 +25,8 @@ import {
 import { type LedgerFilter, ReceiptScreen, TransactionsScreen } from "@/screens/ledger";
 import { KycScreen, type KycStage, SetupScreen, type SetupStage } from "@/screens/onboarding";
 import { AnalyticsScreen, type DashboardData, DashboardScreen } from "@/screens/overview";
+import { GuideProvider, type GuideStore } from "@/screens/product-guide";
+import { ProfileIdentityProvider } from "@/screens/profile-identity";
 import { type RuleDialog, type RuleFilter, RulesScreen } from "@/screens/rules";
 import { SettingsScreen, type SettingsTab } from "@/screens/settings";
 import { type FormValues, MemberProvider, type ScreenStatus } from "@/screens/shared";
@@ -87,12 +89,42 @@ function fixtureList<T>(items: T[], empty: boolean): CursorPage<T> {
   return page(empty ? [] : items);
 }
 
-export function MobileReview(props: { screen: string; variant: string; initialState: string }) {
+export function MobileReview({
+  showGuide,
+  ...props
+}: {
+  screen: string;
+  variant: string;
+  initialState: string;
+  showGuide: boolean;
+}) {
+  const [store] = useState<GuideStore>(() => {
+    const seen = new Set<string>();
+    return {
+      read: async () => [...seen],
+      mark: async (name) => {
+        seen.add(name);
+      },
+      clear: async () => {
+        seen.clear();
+      },
+    };
+  });
   return (
     <MemberProvider
       value={{ name: "Paul Clarke", avatarUrl: "/foundations/mobile-avatar.png", locked: false }}
     >
-      <ReviewScreen {...props} />
+      {showGuide ? (
+        <GuideProvider store={store}>
+          <ProfileIdentityProvider
+            value={{ username: "paulclarke", accountId: "100234567", onSignOut: noAction }}
+          >
+            <ReviewScreen {...props} />
+          </ProfileIdentityProvider>
+        </GuideProvider>
+      ) : (
+        <ReviewScreen {...props} />
+      )}
     </MemberProvider>
   );
 }
@@ -370,6 +402,7 @@ function ReviewScreen({
           tier="Tier 2"
           onPhotoChange={noAction}
           photoUploading={false}
+          onPaymentPin={succeeded}
         />
         {status === "success" ? (
           <Toast tone="success" title="Changes saved" onDismiss={() => setStatus("default")} />

@@ -3,8 +3,8 @@
 import { useAuth, useClerk, useSession, useUser } from "@clerk/nextjs";
 import { isClerkAPIResponseError } from "@clerk/nextjs/errors";
 import type { SessionWithActivitiesResource } from "@clerk/nextjs/types";
-import type { KycState, NotificationPreferences, SetupState } from "@paysplit/contracts";
-import type { CursorPage, Money } from "@paysplit/ui";
+import type { KycState, MoneySummary, NotificationPreferences, SetupState } from "@paysplit/contracts";
+import type { CursorPage } from "@paysplit/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { describe } from "@/auth/auth-flow";
@@ -20,8 +20,9 @@ import { ApiError } from "./api";
 import { type CameraHandle, LiveCamera } from "./camera";
 import { useConfirmIdentity } from "./confirm-identity";
 import { kycApi, type LivenessChallenge } from "./kyc-api";
-import { SendMoney, TestSalary } from "./money-actions";
+import { RunNow, SendMoney, TestSalary } from "./money-actions";
 import { useNotice } from "./notice";
+import { usePaymentPin } from "./payment-pin";
 import { uploadPhoto } from "./photo";
 import { moneyApi, savePreferences, saveUsername, splitApi } from "./split-api";
 import { toTransaction } from "./split-data";
@@ -33,10 +34,12 @@ const zero = { amountMinor: 0, currency: "NGN" } as const;
 export function LiveDashboard({
   data,
   testSalary,
+  runNow,
 }: {
   data: DashboardData;
   /** Test mode only. */
   testSalary?: boolean;
+  runNow?: MoneySummary["runNow"];
 }) {
   const { signOut } = useClerk();
   const { getToken } = useAuth();
@@ -57,6 +60,7 @@ export function LiveDashboard({
     <>
       <DashboardScreen
         data={data}
+        runRules={runNow?.parts.length ? <RunNow plan={runNow} /> : null}
         {...(data.salaryAccount.status === "active"
           ? {
               accountAction: (close) => (
@@ -387,6 +391,9 @@ export function LiveSettings({
   const [notice, show] = useNotice();
   const [confirmIdentity, guard] = useConfirmIdentity();
   const [twoFactor, twoFactorCode] = useTwoFactor(twoFactorOn, guard);
+  const [paymentPinDialog, , openPaymentPin] = usePaymentPin(() => {
+    show({ tone: "success", title: "Payment PIN saved" });
+  });
 
   const loadSessions = useCallback(async () => {
     // Clerk keeps the first list it loads, so devices signed out since then are still in it.
@@ -510,9 +517,11 @@ export function LiveSettings({
         onSubmit={save}
         submitting={submitting}
         securitySettings={{ twoFactor }}
+        {...(member.onboarding === "verified" ? { onPaymentPin: openPaymentPin } : {})}
         {...(errors ? { errors } : {})}
       />
       {twoFactorCode}
+      {paymentPinDialog}
       {confirmIdentity}
       {notice}
     </>
