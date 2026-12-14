@@ -74,6 +74,8 @@ export const Me = z.object({
   id: z.string(),
   accountId: AccountId,
   username: z.string().nullable(),
+  /** First-visit guides already finished or skipped. */
+  guidesSeen: z.array(z.string()),
   /** Set while a changed username has to wait: usernames can be changed once every 6 months. */
   usernameChangeableAt: z.string().datetime().nullable(),
   firstName: z.string(),
@@ -94,3 +96,18 @@ export function avatarUrlFrom(metadata: unknown): string | null {
   const url = (metadata as { avatarUrl?: unknown } | null | undefined)?.avatarUrl;
   return typeof url === "string" && blobUrl.test(url) ? url : null;
 }
+
+/** The pages with a first-visit guide. */
+export const guideNames = [
+  "dashboard",
+  "profile",
+  "split-rules",
+  "destinations",
+  "transactions",
+  "analytics",
+  "security",
+  "notifications",
+  "devices",
+  "salary",
+] as const;
+export const GuideParam = z.object({ guide: z.enum(guideNames) });

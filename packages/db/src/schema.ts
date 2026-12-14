@@ -66,6 +66,8 @@ export const members = pgTable(
     username: text("username"),
     /** When the username was last changed. The first choice leaves it empty; after a change, the next waits 6 months. */
     usernameChangedAt: timestamp("username_changed_at", { withTimezone: true }),
+    /** First-visit guides the member finished or skipped, so they never show again on any device. */
+    guidesSeen: text("guides_seen").array().notNull().default(sql`'{}'::text[]`),
     /** Only the choices the member changed; the rest use the defaults in contracts. */
     notificationPreferences: jsonb("notification_preferences").notNull().default({}),
     email: text("email").notNull(),
@@ -534,3 +536,30 @@ export type Notification = typeof notifications.$inferSelect;
 export type KycCheck = typeof kycChecks.$inferSelect;
 export type SalaryAccountRow = typeof salaryAccounts.$inferSelect;
 export type PaymentCardRow = typeof paymentCards.$inferSelect;
+
+/** The admin bell: things staff should look at, such as a verification waiting for review. Not the activity log. */
+export const staffNotifications = pgTable(
+  "staff_notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind", { enum: ["kyc_review", "kyc_approved", "payday_salary", "payout_failed"] }).notNull(),
+    memberId: text("member_id").references(() => members.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("staff_notifications_created").on(t.createdAt)],
+);
+
+/** Which staff member has read which notification, so each has their own unread dot. */
+export const staffNotificationReads = pgTable(
+  "staff_notification_reads",
+  {
+    staffId: text("staff_id").notNull(),
+    notificationId: uuid("notification_id")
+      .notNull()
+      .references(() => staffNotifications.id, { onDelete: "cascade" }),
+    readAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.staffId, t.notificationId] })],
+);

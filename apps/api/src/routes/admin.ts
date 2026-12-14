@@ -16,6 +16,7 @@ import {
   type Permission,
   RealtimeAccess,
   roleFrom,
+  StaffNotifications,
   TestSalaryInput,
 } from "@paysplit/contracts";
 import { createAdmin } from "../admin.js";
@@ -119,6 +120,33 @@ const routes = {
     request: { query: ListQuery },
     responses: { 200: ok("Entries", listOf(AuditEntry)), 400: problem("Invalid query"), ...guarded },
   }),
+  notifications: createRoute({
+    method: "get",
+    path: "/admin/notifications",
+    tags,
+    summary: "The admin bell: newest 30, with this staff member's unread count",
+    description:
+      "Verifications waiting for review, members newly verified, payday test salaries and failed transfers. Separate from the activity log. Each staff member has their own read marks.",
+    security,
+    responses: { 200: ok("Notifications", StaffNotifications), ...guarded },
+  }),
+  readNotification: createRoute({
+    method: "post",
+    path: "/admin/notifications/{id}/read",
+    tags,
+    summary: "Mark one bell notification read",
+    security,
+    request: { params: z.object({ id: z.string().uuid() }) },
+    responses: { 204: { description: "Read" }, 400: problem("Not a notification ID"), ...guarded },
+  }),
+  readAllNotifications: createRoute({
+    method: "post",
+    path: "/admin/notifications/read-all",
+    tags,
+    summary: "Mark every bell notification read",
+    security,
+    responses: { 204: { description: "Read" }, ...guarded },
+  }),
   realtime: createRoute({
     method: "get",
     path: "/admin/realtime",
@@ -166,6 +194,17 @@ export function adminRoutes(
     .openapi(routes.realtime, async (c) =>
       c.json(await (services as Services).realtime.access(c.get("userId"), "staff"), 200),
     )
+    .openapi(routes.notifications, async (c) =>
+      c.json(await (services as Services).staffNotifications.list(c.get("userId")), 200),
+    )
+    .openapi(routes.readAllNotifications, async (c) => {
+      await (services as Services).staffNotifications.readAll(c.get("userId"));
+      return c.body(null, 204);
+    })
+    .openapi(routes.readNotification, async (c) => {
+      await (services as Services).staffNotifications.read(c.get("userId"), c.req.valid("param").id);
+      return c.body(null, 204);
+    })
     .openapi(routes.auditLog, async (c) => {
       allow(c.get("member"), "audit-log:read");
       return c.json(await admin().auditLog(c.req.valid("query")), 200);

@@ -40,6 +40,7 @@ describe("GET /v1/me", () => {
       id: "user_1",
       accountId: "100000001",
       username: null,
+      guidesSeen: [],
       usernameChangeableAt: null,
       firstName: "Ada",
       lastName: "Okafor",
@@ -232,5 +233,22 @@ describe("DELETE /v1/me/avatar", () => {
     expect(fake.rows.has("user_1")).toBe(false);
     expect(fake.blobs.has(url)).toBe(false);
     expect(fake.avatarUrls.get("user_1")).toBeNull();
+  });
+});
+
+describe("first-visit guides", () => {
+  const send = (method: string, path: string) =>
+    app.request(`/v1${path}`, { method, headers: { Authorization: "Bearer good" } });
+  const seen = async () => (await (await send("GET", "/me")).json()).guidesSeen;
+
+  it("remembers each guide once, clears them all, and refuses names that aren't guides", async () => {
+    expect(await seen()).toEqual([]);
+    expect((await send("PUT", "/me/guides/dashboard")).status).toBe(204);
+    await send("PUT", "/me/guides/dashboard");
+    await send("PUT", "/me/guides/profile");
+    expect(await seen()).toEqual(["dashboard", "profile"]);
+    expect((await send("PUT", "/me/guides/anything")).status).toBe(400);
+    expect((await send("DELETE", "/me/guides")).status).toBe(204);
+    expect(await seen()).toEqual([]);
   });
 });

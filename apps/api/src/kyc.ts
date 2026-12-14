@@ -17,7 +17,12 @@ import {
   normalizeNigerianPhone,
   promptText,
 } from "@paysplit/domain";
-import { type ClerkMember, IdAlreadyApproved, type Services } from "./services.js";
+import {
+  type ClerkMember,
+  IdAlreadyApproved,
+  type Services,
+  type StaffNotificationInput,
+} from "./services.js";
 import { createSplit } from "./split.js";
 
 /** Lookups cost money and can be used to fish for valid numbers, so each member gets a few a day. */
@@ -53,6 +58,10 @@ export function createKyc(
   /** Tells open admin pages. A missed message only means they show it on the next load. */
   const announce = (memberId: string) =>
     s.realtime.publish(memberId).catch((err: unknown) => opts.onAccountError?.(err));
+
+  /** The admin bell. A failure here never stops the member's own check. */
+  const tellStaff = (n: StaffNotificationInput) =>
+    s.staffNotifications.add(n).catch((err: unknown) => opts.onAccountError?.(err));
 
   async function state(member: ClerkMember): Promise<KycState> {
     const { member: row, check, account } = await s.kyc.state(member.id);
@@ -218,6 +227,23 @@ export function createKyc(
       throw err;
     }
     const after = await (decision.status === "approved" ? welcome(member) : state(member));
+    const name = `${member.firstName} ${member.lastName}`.trim();
+    if (decision.status === "pending_review")
+      await tellStaff({
+        kind: "kyc_review",
+        memberId: member.id,
+        title: `${name} is waiting for review`,
+        body: (decision.reason ?? "We couldn't complete their face check after 3 tries.")
+          .replace("your face check", "their face check")
+          .replace(", so a person will review it.", ". Open their verification to decide."),
+      });
+    else if (decision.status === "approved")
+      await tellStaff({
+        kind: "kyc_approved",
+        memberId: member.id,
+        title: `${name} is verified`,
+        body: "Their ID and face check passed, and their salary account is being opened.",
+      });
     await announce(member.id);
     return after;
   }

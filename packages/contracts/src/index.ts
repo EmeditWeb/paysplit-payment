@@ -8,4 +8,5 @@ export * from "./onboarding.js";
 export * from "./payment-pin.js";
 export * from "./roles.js";
 export * from "./split.js";
+export * from "./staff-notifications.js";
 export * from "./two-factor.js";

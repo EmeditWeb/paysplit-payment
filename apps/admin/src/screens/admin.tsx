@@ -50,7 +50,13 @@ const links = [
 ];
 
 /** The signed-in staff member, shown in the header and on the settings page. */
-export type Staff = { name: string; avatarUrl: string | null; roleLabel: string };
+export type Staff = {
+  name: string;
+  avatarUrl: string | null;
+  roleLabel: string;
+  /** The notifications bell, filled in by the live console. */
+  bell?: ReactNode;
+};
 const StaffContext = createContext<Staff>({ name: "", avatarUrl: null, roleLabel: "" });
 export function StaffProvider({ value, children }: { value: Staff; children: ReactNode }) {
   return <StaffContext value={value}>{children}</StaffContext>;
@@ -96,6 +102,7 @@ function Frame({
           </nav>
           <div className="col-start-2 row-start-1 flex min-w-0 items-center justify-self-end gap-2 md:col-start-3">
             <IconLink href="/users#employee-search" label="Search employees" icon="search" />
+            {staff.bell}
             <Link
               href="/settings"
               className={`flex min-h-11 min-w-0 items-center gap-2 rounded-xl border border-border px-2 text-sm sm:px-3 ${focus}`}
@@ -229,7 +236,7 @@ const iconPaths = {
   payment: "M12 15V3m-4 4 4-4 4 4m4 5a8 8 0 1 1-16 0",
 };
 
-function Icon({ name }: { name: keyof typeof iconPaths }) {
+export function Icon({ name }: { name: keyof typeof iconPaths }) {
   return (
     <svg
       aria-hidden="true"

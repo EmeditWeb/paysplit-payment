@@ -19,6 +19,7 @@ import {
   splitRules,
   splitRuns,
   sql,
+  staffNotifications,
   wallets,
 } from "@paysplit/db";
 import {
@@ -433,6 +434,13 @@ export function createMoneyStore(db: Db): MoneyStore {
             kind: "failed",
             title: `Transfer to ${name} failed`,
             body: `${show(item.amountKobo)} is back in your salary account. You can run the split again.`,
+          });
+          // Saved with the refund, so staff hear about every failure that happened, and only those.
+          await tx.insert(staffNotifications).values({
+            kind: "payout_failed",
+            memberId,
+            title: `A transfer to ${name} failed`,
+            body: `${show(item.amountKobo)} went back to the member's salary account.`,
           });
         }
         await tx

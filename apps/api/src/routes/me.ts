@@ -5,6 +5,7 @@ import {
   Avatar,
   avatarLimits,
   ErrorBody,
+  GuideParam,
   Me,
   NotificationPreferences,
   NotificationPreferencesPatch,
@@ -62,6 +63,29 @@ const putUsername = createRoute({
       409: "Someone else has that username, or it was changed less than 6 months ago",
     }),
   },
+});
+
+const putGuide = createRoute({
+  method: "put",
+  path: "/me/guides/{guide}",
+  tags: ["Me"],
+  summary: "Mark a first-visit guide as seen",
+  description: "Saved on the account, so it doesn't show again after a reload or on another device.",
+  security,
+  request: { params: GuideParam },
+  responses: {
+    204: { description: "Saved" },
+    ...errors({ 400: "Not a guide", 401: "Missing or invalid session token" }),
+  },
+});
+
+const deleteGuides = createRoute({
+  method: "delete",
+  path: "/me/guides",
+  tags: ["Me"],
+  summary: "Show every first-visit guide again",
+  security,
+  responses: { 204: { description: "Cleared" }, ...errors({ 401: "Missing or invalid session token" }) },
 });
 
 const patchPreferences = createRoute({
@@ -169,7 +193,7 @@ export function meRoutes(services: Services | undefined) {
       const userId = c.get("userId");
       const [member, avatar] = await Promise.all([s.getMember(userId), s.avatars.find(userId)]);
       if (!member) throw new AppError("UNAUTHENTICATED");
-      const { accountId, username, usernameChangedAt, notificationPreferences } =
+      const { accountId, username, usernameChangedAt, notificationPreferences, guidesSeen } =
         await s.accounts.ensure(member);
       const changeableAt = usernameChangeableAt(usernameChangedAt);
       return c.json(
@@ -177,6 +201,7 @@ export function meRoutes(services: Services | undefined) {
           id: member.id,
           accountId,
           username,
+          guidesSeen,
           usernameChangeableAt: changeableAt && changeableAt > new Date() ? changeableAt.toISOString() : null,
           firstName: member.firstName,
           lastName: member.lastName,
@@ -204,6 +229,18 @@ export function meRoutes(services: Services | undefined) {
         throw new AppError("CONFLICT", { message, details: [{ field: "username", message }] });
       }
       return c.json({ username }, 200);
+    })
+    .openapi(putGuide, async (c) => {
+      const s = services as Services;
+      const member = await s.getMember(c.get("userId"));
+      if (!member) throw new AppError("UNAUTHENTICATED");
+      await s.accounts.ensure(member);
+      await s.accounts.markGuide(member.id, c.req.valid("param").guide);
+      return c.body(null, 204);
+    })
+    .openapi(deleteGuides, async (c) => {
+      await (services as Services).accounts.markGuide(c.get("userId"), null);
+      return c.body(null, 204);
     })
     .openapi(patchPreferences, async (c) => {
       const s = services as Services;

@@ -16,6 +16,7 @@ import { createMoneyStore } from "./money-store.js";
 import { createPaymentPinStore } from "./payment-pin-store.js";
 import type { Services } from "./services.js";
 import { createSplitStore } from "./split-store.js";
+import { createStaffNotificationStore } from "./staff-notification-store.js";
 import { createTwoFactorStore } from "./two-factor-store.js";
 
 const yearInSeconds = 60 * 60 * 24 * 365;
@@ -108,6 +109,7 @@ export function createServices(
     accounts: createAccountStore(opts.db, (id) => opts.realtime.publish(id).catch(() => {})),
     twoFactor: createTwoFactorStore(opts.db),
     paymentPins: createPaymentPinStore(opts.db),
+    staffNotifications: createStaffNotificationStore(opts.db),
     admin: createAdminStore(opts.db),
     kyc: createKycStore(opts.db),
     async setOnboarding(userId, stage) {

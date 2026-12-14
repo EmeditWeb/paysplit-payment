@@ -92,6 +92,20 @@
       "when": 1797185097217,
       "tag": "0012_payment_pins",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797252810353,
+      "tag": "0013_staff_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797252961115,
+      "tag": "0014_guides_seen",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,9 @@
-import type { NotificationPreferencesPatch, OnboardingStage } from "@paysplit/contracts";
+import type {
+  NotificationPreferencesPatch,
+  OnboardingStage,
+  StaffNotification,
+  StaffNotifications,
+} from "@paysplit/contracts";
 import type {
   AuditRow,
   Beneficiary,
@@ -26,6 +31,20 @@ import type {
   VerificationProvider,
 } from "@paysplit/domain";
 import type { IdSecrets } from "./secrets.js";
+
+export type StaffNotificationInput = {
+  kind: StaffNotification["kind"];
+  memberId: string | null;
+  title: string;
+  body: string;
+};
+export type StaffNotificationStore = {
+  add(n: StaffNotificationInput): Promise<void>;
+  /** The newest 30, each marked read or not for this staff member, and how many of the last 30 days are unread. */
+  list(staffId: string): Promise<StaffNotifications>;
+  read(staffId: string, id: string): Promise<void>;
+  readAll(staffId: string): Promise<void>;
+};
 
 export type PaymentPinStore = {
   state(memberId: string): Promise<{ set: boolean; lockedUntil: Date | null }>;
@@ -75,6 +94,7 @@ export type Services = {
   accounts: AccountStore;
   twoFactor: TwoFactorStore;
   paymentPins: PaymentPinStore;
+  staffNotifications: StaffNotificationStore;
   admin: AdminStore;
   kyc: KycStore;
   verification: VerificationProvider;
@@ -127,6 +147,8 @@ export type AccountStore = {
   /** The first username is free to choose. After a change, the next one waits 6 months: `lockedUntil` says when. */
   setUsername(memberId: string, username: string): Promise<"saved" | "taken" | { lockedUntil: Date }>;
   /** Changes only the switches given, and returns them all as stored. */
+  /** Adds a guide to the seen list once, or with null clears the list so every guide shows again. */
+  markGuide(memberId: string, guide: string | null): Promise<void>;
   setNotificationPreferences(memberId: string, patch: NotificationPreferencesPatch): Promise<unknown>;
   /** Which of these usernames someone already has. */
   takenUsernames(usernames: string[]): Promise<string[]>;

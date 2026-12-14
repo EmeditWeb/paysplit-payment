@@ -24,6 +24,7 @@ import {
   type OpenPayout,
   RuleHasHistory,
   type Services,
+  type StaffNotificationInput,
   type TransactionRow,
   type WalletWithBalance,
 } from "./services.js";
@@ -57,6 +58,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
   const cards = new Map<string, PaymentCardRow>();
   const audit: NewAudit[] = [];
   const twoFactor = new Map<string, TwoFactorRow>();
+  const staffNotes: (StaffNotificationInput & { id: string; createdAt: string; readBy: Set<string> })[] = [];
   const pins = new Map<string, { pinHash: string; failedTries: number; lockedUntil: Date | null }>();
   const backupCodes = new Map<string, Set<string>>();
   const passedSessions = new Set<string>();
@@ -161,6 +163,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
           kycStatus: "not_started",
           kycUpdatedAt: null,
           usernameChangedAt: null,
+          guidesSeen: [],
           createdAt: new Date(),
           updatedAt: new Date(),
         };
@@ -176,6 +179,13 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
         members.set(memberId, { ...row, username, usernameChangedAt: row.username ? new Date() : null });
         return "saved";
       },
+      markGuide: async (memberId, guide) => {
+        const row = members.get(memberId);
+        if (!row) return;
+        const seen =
+          guide === null ? [] : row.guidesSeen.includes(guide) ? row.guidesSeen : [...row.guidesSeen, guide];
+        members.set(memberId, { ...row, guidesSeen: seen });
+      },
       setNotificationPreferences: async (memberId, patch) => {
         const row = members.get(memberId);
         const saved = { ...(row?.notificationPreferences as object), ...patch };
@@ -186,6 +196,26 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
         [...members.values()].flatMap((m) =>
           m.username && usernames.includes(m.username) ? m.username : [],
         ),
+    },
+    staffNotifications: {
+      add: async (n) => {
+        staffNotes.unshift({
+          ...n,
+          id: crypto.randomUUID(),
+          createdAt: new Date().toISOString(),
+          readBy: new Set(),
+        });
+      },
+      list: async (staffId) => ({
+        data: staffNotes.slice(0, 30).map(({ readBy, ...n }) => ({ ...n, read: readBy.has(staffId) })),
+        unread: staffNotes.filter((n) => !n.readBy.has(staffId)).length,
+      }),
+      read: async (staffId, id) => {
+        staffNotes.find((n) => n.id === id)?.readBy.add(staffId);
+      },
+      readAll: async (staffId) => {
+        for (const n of staffNotes) n.readBy.add(staffId);
+      },
     },
     paymentPins: {
       state: async (memberId) => ({
@@ -635,6 +665,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
     usedRules,
     calls,
     pins,
+    staffNotes,
     /** Sets a member's payment PIN the way the API would store it. */
     setPin: (memberId: string, pin: string) =>
       services.paymentPins.save(memberId, services.idSecrets.hash("payment-pin", `${memberId}:${pin}`)),

@@ -96,6 +96,8 @@ requires a staff account. [Staff portal](https://paysplit-admin.vercel.app)
 - **Beneficiaries:** external bank accounts, with the account name confirmed by bank lookup before saving.
 - **Usernames:** unique (a database index, so a check is one lookup). The first choice is free; after a change, the next
   one waits 6 months, worked out on the server's clock so changing a phone's date doesn't help.
+- **Staff bell:** verifications waiting for review, new verifications, payday test salaries and failed transfers.
+  Separate from the activity log. Live through Ably, with an unread count per staff member.
 - **Payment PIN:** 4 digits, asked before money leaves the account (sending to a member, Run Now, moving money out of a
   wallet). Set the first time it's needed, after the password. Only a keyed hash is stored. 5 wrong PINs in a row lock
   payments for 30 minutes; the count and lock are one database update, so tries sent at once are counted one by one.
@@ -282,12 +284,12 @@ The `details` array is optional and can include field-level validation errors. H
 
 | Area                       | Representative routes                                                                                                                                                        |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Account                    | `/v1/me`, `/v1/payment-pin`, `/v1/me/username`, `/v1/me/username-suggestions`, `/v1/me/avatar`, `/v1/me/notification-preferences`                                            |
+| Account                    | `/v1/me`, `/v1/payment-pin`, `/v1/me/username`, `/v1/me/username-suggestions`, `/v1/me/guides`, `/v1/me/avatar`, `/v1/me/notification-preferences`                           |
 | Verification and setup     | `/v1/kyc`, `/v1/salary-account`, `/v1/setup`, `/v1/setup/salary-source`                                                                                                      |
 | Destinations and rules     | `/v1/wallets`, `/v1/banks`, `/v1/beneficiaries`, `/v1/split-rules`                                                                                                           |
 | Money and activity         | `/v1/money/summary`, `/v1/transactions`, `/v1/transactions/{id}/receipt`, `/v1/statements`, `/v1/split-runs`, `/v1/wallet-moves`, `/v1/transfer-recipients`, `/v1/transfers` |
 | Notifications and realtime | `/v1/notifications`, `/v1/realtime`                                                                                                                                          |
-| Staff                      | `/v1/admin/summary`, `/v1/admin/members`, `/v1/admin/salaries`, `/v1/admin/audit-log`                                                                                        |
+| Staff                      | `/v1/admin/summary`, `/v1/admin/members`, `/v1/admin/salaries`, `/v1/admin/notifications`, `/v1/admin/audit-log`                                                             |
 
 [Interactive API reference](https://paysplit-api.vercel.app/docs) · [Deployed OpenAPI JSON](https://paysplit-api.vercel.app/v1/openapi.json)
 

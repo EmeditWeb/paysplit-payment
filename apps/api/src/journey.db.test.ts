@@ -12,6 +12,7 @@ import { createLogger } from "./logger.js";
 import { createMoneyStore } from "./money-store.js";
 import { createPaymentPinStore } from "./payment-pin-store.js";
 import { createSplitStore } from "./split-store.js";
+import { createStaffNotificationStore } from "./staff-notification-store.js";
 import { fakeServices, liveReading, testIds } from "./test-fakes.js";
 import { codeAt, stepAt } from "./totp.js";
 import { createTwoFactorStore } from "./two-factor-store.js";
@@ -61,6 +62,7 @@ describe.skipIf(!url)("from sign-up to receipt", { timeout: 90_000 }, () => {
       accounts: createAccountStore(tx),
       twoFactor: createTwoFactorStore(tx),
       paymentPins: createPaymentPinStore(tx),
+      staffNotifications: createStaffNotificationStore(tx),
       admin: createAdminStore(tx),
       kyc: createKycStore(tx),
       split: createSplitStore(tx),

@@ -185,3 +185,37 @@ describe("a test salary from staff", () => {
     expect(fake.audit.map((a) => a.action)).toEqual(["kyc_approved"]);
   });
 });
+
+describe("the staff bell", () => {
+  const bell = async () => (await call("GET", "/admin/notifications")).json();
+
+  it("lists what staff should look at, with an unread count each staff member clears for themselves", async () => {
+    await fake.services.staffNotifications.add({
+      kind: "kyc_review",
+      memberId: "user_2",
+      title: "Bola Adeyemi is waiting for review",
+      body: "We couldn't complete their face check (not seen: a smile). Open their verification to decide.",
+    });
+    await fake.services.staffNotifications.add({
+      kind: "payout_failed",
+      memberId: "user_2",
+      title: "A transfer to Landlord failed",
+      body: "₦100,000.00 went back to the member's salary account.",
+    });
+    const first = await bell();
+    expect(first.unread).toBe(2);
+    expect(first.data[0]).toMatchObject({ kind: "payout_failed", memberId: "user_2", read: false });
+
+    expect((await call("POST", `/admin/notifications/${first.data[0].id}/read`)).status).toBe(204);
+    expect((await bell()).unread).toBe(1);
+    expect((await call("POST", "/admin/notifications/read-all")).status).toBe(204);
+    expect((await bell()).unread).toBe(0);
+    expect((await call("POST", "/admin/notifications/not-an-id/read")).status).toBe(400);
+  });
+
+  it("is for staff only", async () => {
+    fake.control.role = "customer";
+    expect((await call("GET", "/admin/notifications")).status).toBe(403);
+    expect((await call("GET", "/admin/notifications", undefined, "")).status).toBe(401);
+  });
+});

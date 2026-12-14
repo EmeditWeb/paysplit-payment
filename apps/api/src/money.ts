@@ -69,6 +69,9 @@ const notificationView = (n: Notification): NotificationView => ({
 /** The most one member can send another in one go. */
 const maxTransferKobo = 100_000_000n;
 
+const nairaText = (kobo: bigint) =>
+  new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN" }).format(Number(kobo) / 100);
+
 export function createMoney(
   s: Services,
   log: Pick<Logger, "info" | "warn" | "error">,
@@ -205,6 +208,14 @@ export function createMoney(
       try {
         later("payday test salary", (await startTestSalary(m, m.expectedSalaryKobo))());
         sent++;
+        await s.staffNotifications
+          .add({
+            kind: "payday_salary",
+            memberId: m.id,
+            title: "Payday test salary sent",
+            body: `No salary had come this month, so a test salary of ${nairaText(m.expectedSalaryKobo)} was sent on their payday.`,
+          })
+          .catch((err: unknown) => log.warn({ memberId: m.id, err }, "staff notification not saved"));
       } catch (err) {
         log.error({ memberId: m.id, err }, "daily check: payday test salary not sent");
       }

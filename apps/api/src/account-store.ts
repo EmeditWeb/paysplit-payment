@@ -64,6 +64,20 @@ export function createAccountStore(
       return "taken";
     },
 
+    async markGuide(memberId, guide) {
+      // One statement, so two tabs finishing guides at once both keep theirs.
+      await db
+        .update(members)
+        .set({
+          guidesSeen:
+            guide === null
+              ? sql`'{}'::text[]`
+              : sql`case when ${guide} = any(${members.guidesSeen}) then ${members.guidesSeen}
+                  else array_append(${members.guidesSeen}, ${guide}::text) end`,
+        })
+        .where(eq(members.id, memberId));
+    },
+
     async setNotificationPreferences(memberId, patch) {
       // Merged by the database, so two switches flipped at once are both kept.
       const [row] = await db
