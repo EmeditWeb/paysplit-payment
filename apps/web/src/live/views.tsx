@@ -22,6 +22,7 @@ import { useConfirmIdentity } from "./confirm-identity";
 import { kycApi, type LivenessChallenge } from "./kyc-api";
 import { RunNow, SendMoney, TestSalary } from "./money-actions";
 import { useNotice } from "./notice";
+import { usePaymentPin } from "./payment-pin";
 import { uploadPhoto } from "./photo";
 import { moneyApi, savePreferences, saveUsername, splitApi } from "./split-api";
 import { toTransaction } from "./split-data";
@@ -390,6 +391,9 @@ export function LiveSettings({
   const [notice, show] = useNotice();
   const [confirmIdentity, guard] = useConfirmIdentity();
   const [twoFactor, twoFactorCode] = useTwoFactor(twoFactorOn, guard);
+  const [paymentPinDialog, , openPaymentPin] = usePaymentPin(() => {
+    show({ tone: "success", title: "Payment PIN saved" });
+  });
 
   const loadSessions = useCallback(async () => {
     // Clerk keeps the first list it loads, so devices signed out since then are still in it.
@@ -513,9 +517,11 @@ export function LiveSettings({
         onSubmit={save}
         submitting={submitting}
         securitySettings={{ twoFactor }}
+        {...(member.onboarding === "verified" ? { onPaymentPin: openPaymentPin } : {})}
         {...(errors ? { errors } : {})}
       />
       {twoFactorCode}
+      {paymentPinDialog}
       {confirmIdentity}
       {notice}
     </>

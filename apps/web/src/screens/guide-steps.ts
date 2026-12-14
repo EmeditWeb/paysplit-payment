@@ -59,6 +59,11 @@ const devices = step(
   "Manage devices",
   "Review where you are signed in and sign out of other devices.",
 );
+const paymentPin = step(
+  "payment-pin",
+  "Payment PIN",
+  "Set a four-digit PIN. PaySplit asks for it before money leaves your account.",
+);
 const signOut = step("sign-out", "Sign out", "End your session on this device.");
 const channels = step(
   "notification-channels",
@@ -155,8 +160,8 @@ export const guides = {
     ],
   },
   profile: {
-    desktop: [username, accountId, twoFactor, biometrics, devices, signOut],
-    mobile: [username, accountId, twoFactor, devices, biometrics, signOut],
+    desktop: [username, accountId, twoFactor, biometrics, devices, paymentPin, signOut],
+    mobile: [username, accountId, twoFactor, devices, biometrics, paymentPin, signOut],
   },
   "split-rules": {
     desktop: [allocation, priority, allocationType, status],
@@ -193,7 +198,7 @@ export const guides = {
       exportStep,
     ],
   },
-  security: { desktop: [security, twoFactor, biometrics], mobile: [security] },
+  security: { desktop: [security, twoFactor, biometrics, paymentPin], mobile: [security, paymentPin] },
   notifications: { desktop: [channels, alerts], mobile: [alerts] },
   devices: { desktop: [deviceList], mobile: [deviceList] },
   salary: {

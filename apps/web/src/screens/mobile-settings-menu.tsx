@@ -61,6 +61,7 @@ export function MobileSettingsMenu({
   onLogout,
   onDelete,
   onSecurity,
+  onPaymentPin,
 }: {
   profile: Profile;
   avatarUrl: string | null;
@@ -70,6 +71,7 @@ export function MobileSettingsMenu({
   onLogout: () => void;
   onDelete: () => void;
   onSecurity: (feature: SecuritySection) => void;
+  onPaymentPin?: (() => void) | undefined;
 }) {
   const name = [profile.firstName, profile.lastName].filter(Boolean).join(" ");
   const { accountId, username } = useProfileIdentity();
@@ -167,6 +169,9 @@ export function MobileSettingsMenu({
               guideAnchor: "biometrics",
               action: () => onSecurity("biometrics"),
             },
+            ...(onPaymentPin
+              ? [{ label: "Payment PIN", icon: "security", guideAnchor: "payment-pin", action: onPaymentPin }]
+              : []),
           ]}
         />
       </section>

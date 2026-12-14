@@ -91,6 +91,7 @@ export type SettingsProps = FormContract &
     tier: string;
     onPhotoChange: (file: File) => void;
     photoUploading: boolean;
+    onPaymentPin?: () => void;
     securitySettings?: { twoFactor?: TwoFactorScreenProps; biometrics?: BiometricsScreenProps };
   };
 const security: Field[] = [
@@ -136,6 +137,7 @@ export function SettingsScreen({
   onPhotoChange,
   photoUploading,
   securitySettings,
+  onPaymentPin,
   ...state
 }: SettingsProps) {
   const member = useMember();
@@ -297,6 +299,7 @@ export function SettingsScreen({
               onLogout={() => openAction("logout")}
               onDelete={() => openAction("delete")}
               onSecurity={setSecuritySection}
+              onPaymentPin={onPaymentPin}
             />
           ) : null}
           <div
@@ -640,6 +643,18 @@ export function SettingsScreen({
                           {securitySections[section].label}
                         </Button>
                       ))}
+                      {onPaymentPin ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className={securityOutline}
+                          data-guide-anchor="payment-pin"
+                          onClick={onPaymentPin}
+                        >
+                          <ProfileMenuIcon name="security" />
+                          Payment PIN
+                        </Button>
+                      ) : null}
                     </div>
                   </div>
                 </Panel>
@@ -740,6 +755,18 @@ export function SettingsScreen({
                         onSubmit({ ...values, confirmPassword: values.newPassword ?? "" })
                       }
                     />
+                    {onPaymentPin ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className={securityOutline}
+                        data-guide-anchor="payment-pin"
+                        onClick={onPaymentPin}
+                      >
+                        <ProfileMenuIcon name="security" />
+                        Payment PIN
+                      </Button>
+                    ) : null}
                   </div>
                 )}
                 {tab === "notifications" && (

@@ -105,9 +105,12 @@ const titles: Record<Step, string> = {
  * after confirming their password. `withPin` runs the action with the PIN and settles when it succeeds, or rejects
  * with `PinCancelled` when the window is closed.
  */
-export function usePaymentPin(): [
+export function usePaymentPin(
+  onSaved?: () => void,
+): [
   dialog: ReactNode,
   withPin: <T>(action: (pin: string) => Promise<T>) => Promise<T>,
+  openSettings: () => void,
 ] {
   const { getToken } = useAuth();
   const [confirmIdentity, guard] = useConfirmIdentity();
@@ -122,6 +125,7 @@ export function usePaymentPin(): [
     const current = waiting.current;
     waiting.current = null;
     setStep(null);
+    setFirst("");
     setError("");
     setLocked(false);
     if (how === "cancel") current?.fail(new PinCancelled());
@@ -172,8 +176,13 @@ export function usePaymentPin(): [
       return setStep("create");
     }
     setBusy(false);
-    setStep("enter");
-    await run(pin);
+    if (waiting.current) {
+      setStep("enter");
+      await run(pin);
+    } else {
+      close("cancel");
+      onSaved?.();
+    }
   }
 
   const withPin = <T,>(action: (pin: string) => Promise<T>) =>
@@ -224,5 +233,10 @@ export function usePaymentPin(): [
     </>
   );
 
-  return [dialog, withPin];
+  function openSettings() {
+    setError("");
+    setStep("create");
+  }
+
+  return [dialog, withPin, openSettings];
 }

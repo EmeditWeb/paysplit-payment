@@ -402,6 +402,7 @@ function ReviewScreen({
           tier="Tier 2"
           onPhotoChange={noAction}
           photoUploading={false}
+          onPaymentPin={succeeded}
         />
         {status === "success" ? (
           <Toast tone="success" title="Changes saved" onDismiss={() => setStatus("default")} />
