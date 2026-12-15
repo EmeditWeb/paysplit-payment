@@ -18,6 +18,7 @@ import {
   normalizeNigerianPhone,
   promptText,
 } from "@paysplit/domain";
+import { logActivity } from "./activity.js";
 import { type EmailInput, sendEmails } from "./email.js";
 import {
   type ClerkMember,
@@ -266,6 +267,28 @@ export function createKyc(
       });
     else if (decision.status === "approved")
       await emailResult(member.id, verifiedEmail(`kyc:${check.id}:approved`));
+    if (decision.status !== "action_required")
+      logActivity(s, {
+        category: "activity",
+        level: decision.status === "approved" ? "info" : "warning",
+        action: decision.status === "approved" ? "kyc_approved" : "kyc_review_needed",
+        actorId: member.id,
+        actorName: name,
+        memberId: member.id,
+        detail:
+          decision.status === "approved"
+            ? `${name} verified their identity: ID and face check passed`
+            : `${name}'s face check needs a person: ${decision.reason ?? "3 tries failed"}`,
+      });
+    if (decision.status === "approved")
+      // The bell, as well as the email: the member sees it the moment their page updates.
+      await s.money
+        .notify(member.id, {
+          kind: "account",
+          title: "Identity verified",
+          body: "Your ID and face check passed. You can now set up how your salary is split and move money.",
+        })
+        .catch((err: unknown) => opts.onAccountError?.(err));
     if (decision.status === "approved")
       await tellStaff({
         kind: "kyc_approved",

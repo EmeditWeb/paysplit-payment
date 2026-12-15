@@ -55,7 +55,7 @@ Production keys for the live site go into Vercel separately (covered in the depl
 7. Copy the **Secret key** (`sk_test_...`) and run `pnpm secrets:set CLERK_SECRET_KEY`.
 8. Optional, for sign-ins and sign-outs in the activity log (`CLERK_WEBHOOK_SIGNING_SECRET`): **Configure > Webhooks >
    Add Endpoint**. Endpoint URL: `https://paysplit-api.vercel.app/v1/webhooks/clerk`. Subscribe to `user.created`,
-   `session.created`, `session.ended`, `session.removed` and `session.revoked`. Create it, copy the **Signing Secret**
+   `user.deleted`, `session.created`, `session.ended`, `session.removed` and `session.revoked`. Create it, copy the **Signing Secret**
    (`whsec_...`), run `pnpm secrets:set CLERK_WEBHOOK_SIGNING_SECRET`, and add it to the API project on Vercel.
 
 ### 3. Flutterwave (payments, test mode) → `FLUTTERWAVE_SECRET_KEY`

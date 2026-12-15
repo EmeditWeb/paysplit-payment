@@ -471,6 +471,7 @@ const auditLabels = {
   kyc_approved: "Approved verification",
   kyc_rejected: "Rejected verification",
   kyc_retry_asked: "Asked for another try",
+  kyc_review_needed: "Waiting for review",
   test_salary_started: "Started a test salary",
   sign_up: "Signed up",
   sign_in: "Signed in",

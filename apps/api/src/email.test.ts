@@ -113,6 +113,37 @@ describe("welcome email", () => {
   });
 });
 
+describe("a deleted sign-in", () => {
+  const deleted = async (id: string) => {
+    const body = JSON.stringify({ type: "user.deleted", data: { id: "user_1", deleted: true } });
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const signature = createHmac("sha256", secret).update(`${id}.${timestamp}.${body}`).digest("base64");
+    return app.request("/v1/webhooks/clerk", {
+      method: "POST",
+      headers: { "svix-id": id, "svix-timestamp": timestamp, "svix-signature": `v1,${signature}` },
+      body,
+    });
+  };
+
+  it("deletes a member with no money history, and a repeat changes nothing", async () => {
+    const member = await fake.services.getMember("user_1");
+    if (member) await fake.services.accounts.ensure(member);
+    expect(await fake.services.accounts.exists("user_1")).toBe(true);
+    expect((await deleted("msg_d1")).status).toBe(200);
+    expect(await fake.services.accounts.exists("user_1")).toBe(false);
+    expect((await deleted("msg_d2")).status).toBe(200);
+  });
+
+  it("closes a member with money history instead of deleting it", async () => {
+    const member = await fake.services.getMember("user_1");
+    if (member) await fake.services.accounts.ensure(member);
+    fake.money.salaries.push({ memberId: "user_1" } as (typeof fake.money.salaries)[number]);
+    expect((await deleted("msg_d3")).status).toBe(200);
+    expect(await fake.services.accounts.exists("user_1")).toBe(true);
+    expect(await fake.services.accounts.erase("user_1")).toBe("closed");
+  });
+});
+
 describe("new sign-in alert", () => {
   const signIn = (sessionId: string) => {
     const id = `msg_${sessionId}`;

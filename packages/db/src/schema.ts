@@ -83,6 +83,11 @@ export const members = pgTable(
     phoneNumber: text("phone_number"),
     kycStatus: text("kyc_status", { enum: kycStatuses }).notNull().default("not_started"),
     kycUpdatedAt: timestamp("kyc_updated_at", { withTimezone: true }),
+    /**
+     * Set when the person deleted their sign-in but has money history, which is kept: their personal details are
+     * erased and nothing can move. A member with no money history is deleted outright instead.
+     */
+    closedAt: timestamp("closed_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -363,6 +368,7 @@ export const auditActions = [
   "kyc_approved",
   "kyc_rejected",
   "kyc_retry_asked",
+  "kyc_review_needed",
   "test_salary_started",
   // Auth
   "sign_up",

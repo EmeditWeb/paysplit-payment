@@ -61,7 +61,7 @@ export async function queueEmail(tx: Tx | Db, memberId: string, email: EmailInpu
   await tx.execute(sql`
     insert into email_outbox (member_id, key, subject, body, link)
     select m.id, ${email.key}, ${oneLine(email.subject)}, ${email.body}, ${email.link ?? null}
-    from members m where m.id = ${memberId} and ${allowed}
+    from members m where m.id = ${memberId} and m.closed_at is null and ${allowed}
     on conflict (key) do nothing`);
 }
 

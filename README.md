@@ -542,10 +542,15 @@ with a separate branch for previews (arrives with the database key).
 - Secrets live only in environment variables, never in client code or the repo.
 - BVN, NIN and account numbers are masked in the UI and never written to logs.
 - What staff do (KYC decisions and test salaries) goes to the activity log. The database refuses to change any entry,
-  and to delete one unless it is over 90 days old and not a staff action. Only
+  and to delete one unless it is over 90 days old and not a staff action, or belongs to a member being erased (below). Only
   admins can decide a verification, and never their own. Support staff can only look.
 - Input is validated with Zod at the API edge. Repeated requests are [limited per member](#rate-limits).
 - Webhooks are signature-checked before they are processed.
+- **Deleting a sign-in.** When a user is deleted in Clerk, Clerk's webhook tells the API. A member with no money history
+  is deleted with everything about them, activity log entries included. A member with money history is closed instead,
+  because money records are never deleted: their name, email, phone, username, ID numbers, PIN, two-factor and avatar
+  are erased, their rules are paused, nobody can find them to send money, and no email goes to them. The ledger and
+  log stay.
 
 ---
 

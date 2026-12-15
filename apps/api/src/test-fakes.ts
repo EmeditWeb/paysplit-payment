@@ -167,6 +167,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
           id,
           accountId: String(100_000_001 + members.size),
           username: null,
+          closedAt: null,
           notificationPreferences: {},
           email,
           firstName,
@@ -212,6 +213,16 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
         [...members.values()].flatMap((m) =>
           m.username && usernames.includes(m.username) ? m.username : [],
         ),
+      erase: async (memberId) => {
+        const row = members.get(memberId);
+        if (!row) return "unknown";
+        if (money.salaries.some((x) => x.memberId === memberId)) {
+          members.set(memberId, { ...row, closedAt: new Date(), firstName: "Closed", lastName: "account" });
+          return "closed";
+        }
+        members.delete(memberId);
+        return "deleted";
+      },
     },
     staffNotifications: {
       add: async (n) => {

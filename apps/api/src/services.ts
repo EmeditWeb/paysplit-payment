@@ -161,6 +161,12 @@ export type AccountStore = {
   setNotificationPreferences(memberId: string, patch: NotificationPreferencesPatch): Promise<unknown>;
   /** Which of these usernames someone already has. */
   takenUsernames(usernames: string[]): Promise<string[]>;
+  /**
+   * After the person's sign-in was deleted. With no money history the member and everything about them is deleted,
+   * activity log entries included. With money history, which must be kept, the member is closed instead: their
+   * personal details are erased, their rules paused and their sign-in secrets removed. `unknown`: no such member.
+   */
+  erase(memberId: string): Promise<"deleted" | "closed" | "unknown">;
 };
 
 export type KycStore = {

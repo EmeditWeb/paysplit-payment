@@ -119,6 +119,7 @@ export const logActions = [
   "kyc_approved",
   "kyc_rejected",
   "kyc_retry_asked",
+  "kyc_review_needed",
   "test_salary_started",
   "sign_up",
   "sign_in",

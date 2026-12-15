@@ -7,7 +7,7 @@ import type { Env } from "../env.js";
 import type { Services } from "../services.js";
 
 /**
- * Clerk's sign-up, sign-in and sign-out messages, for the activity log. Each is signed with the secret from Clerk's
+ * Clerk's sign-up, sign-in, sign-out and account-deleted messages. Each is signed with the secret from Clerk's
  * webhook page; anything else is refused. Sign-ins add the browser, device type and approximate city that Clerk saw.
  * No IP address is stored.
  */
@@ -69,6 +69,9 @@ export function clerkWebhookRoutes(services: Services | undefined, env: Env) {
         memberId: person && roleFrom(person.publicMetadata) === "customer" ? event.data.id : null,
         detail: "Created an account",
       });
+    } else if (event.type === "user.deleted") {
+      // The person's sign-in is gone, so their PaySplit records go too, or are closed if they have money history.
+      if (event.data.id) await services.accounts.erase(event.data.id);
     } else if (event.type === "session.created") {
       const { name, memberId } = await who(event.data.user_id);
       const sessionId = event.data.id;

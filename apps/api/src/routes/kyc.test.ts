@@ -202,6 +202,12 @@ describe("KYC", () => {
       });
       expect(fake.calls).toMatchObject({ faceRead: 3, liveness: 3, match: 3, createAccount: 1 });
       expect(fake.onboarding.get("user_1")).toBe("setup");
+      // The member's bell and the activity log both say so, as well as the email.
+      await fake.settle();
+      expect(fake.money.notifications.map((n) => n.title)).toContain("Identity verified");
+      expect(fake.audit).toEqual(
+        expect.arrayContaining([expect.objectContaining({ action: "kyc_approved", memberId: "user_1" })]),
+      );
       const account = await app.request("/v1/salary-account", { headers: auth() });
       expect(await account.json()).toEqual(state.salaryAccount);
     });
@@ -300,6 +306,8 @@ describe("KYC", () => {
       }
       const state = await get();
       expect(state).toMatchObject({ status: "pending_review", nextStep: "review" });
+      await fake.settle();
+      expect(fake.audit.filter((e) => e.action === "kyc_review_needed")).toHaveLength(1);
       expect((await identity({ method: "bvn", number: testIds.bvn })).status).toBe(409);
     });
   });

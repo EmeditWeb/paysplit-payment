@@ -57,21 +57,22 @@ erDiagram
 These hold even if application code has a bug, because Postgres refuses the write.
 They are tested against Neon in `packages/db/src/ledger.db.test.ts`.
 
-| Guarantee                                 | How                                                                     |
-| ----------------------------------------- | ----------------------------------------------------------------------- |
-| Every entry balances                      | Deferred constraint trigger: postings per entry sum to zero at commit   |
-| The ledger is append-only                 | Triggers refuse UPDATE, DELETE and TRUNCATE on entries and postings     |
-| A movement is recorded once               | Unique `journal_entries.reference`                                      |
-| Cached balances match postings            | A trigger moves `ledger_accounts.net_debit_kobo` with each posting      |
-| A salary is split automatically once      | Partial unique index on `split_runs(salary_payment_id)` where kind auto |
-| A webhook is processed once               | Unique `provider_events(provider, event_id)`                            |
-| A payout is sent once                     | Unique `split_items.transfer_reference`, reused on every retry          |
-| A rule has one destination and one amount | `num_nonnulls(...) = 1` checks                                          |
-| Amounts and percentages are in range      | Checks: fixed > 0, basis points 1 to 10000, priority 1 to 10            |
-| One ID number verifies one member         | Partial unique index on `kyc_checks(id_number_hash)` where approved     |
-| ID numbers are never stored readable      | Check: `id_number_masked` must have the masked shape                    |
-| A member has one card                     | `payment_cards` has one row per member                                  |
-| KYC statuses are known values             | Checks on `members.kyc_status` and `kyc_checks.status`                  |
+| Guarantee                                 | How                                                                                                |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Every entry balances                      | Deferred constraint trigger: postings per entry sum to zero at commit                              |
+| The ledger is append-only                 | Triggers refuse UPDATE, DELETE and TRUNCATE on entries and postings                                |
+| The activity log can't be rewritten       | A trigger refuses UPDATE; DELETE only after 90 days, or for a member being erased (migration 0018) |
+| A movement is recorded once               | Unique `journal_entries.reference`                                                                 |
+| Cached balances match postings            | A trigger moves `ledger_accounts.net_debit_kobo` with each posting                                 |
+| A salary is split automatically once      | Partial unique index on `split_runs(salary_payment_id)` where kind auto                            |
+| A webhook is processed once               | Unique `provider_events(provider, event_id)`                                                       |
+| A payout is sent once                     | Unique `split_items.transfer_reference`, reused on every retry                                     |
+| A rule has one destination and one amount | `num_nonnulls(...) = 1` checks                                                                     |
+| Amounts and percentages are in range      | Checks: fixed > 0, basis points 1 to 10000, priority 1 to 10                                       |
+| One ID number verifies one member         | Partial unique index on `kyc_checks(id_number_hash)` where approved                                |
+| ID numbers are never stored readable      | Check: `id_number_masked` must have the masked shape                                               |
+| A member has one card                     | `payment_cards` has one row per member                                                             |
+| KYC statuses are known values             | Checks on `members.kyc_status` and `kyc_checks.status`                                             |
 
 ## How money moves through the ledger
 
