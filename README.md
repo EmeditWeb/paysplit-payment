@@ -9,7 +9,7 @@ they support. Every naira is accounted for in a double-entry ledger.
 > two bank accounts, puts ₦260,000 into wallets, and leaves ₦190,000 in her salary account, with a receipt for every movement.
 
 > **Reviewing this project?** Start with the [note for reviewers](docs/NOTE-FOR-REVIEWERS.txt): how to try it, setup commands,
-> how to get an API token, the architectural choices, and why each tool was chosen. The full tool write-up is its own file: [tool choices](docs/TOOL-CHOICES.md).
+> how to get an API token, the architectural choices, and why each tool was chosen. The full tool write-up is its own file: [tool choices](docs/TOOL-CHOICES.md). How money must behave is written down in the [financial rules](docs/FINANCIAL_RULES.md).
 
 |                        |                                                                         |
 | ---------------------- | ----------------------------------------------------------------------- |
