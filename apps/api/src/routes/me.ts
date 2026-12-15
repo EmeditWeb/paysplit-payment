@@ -289,7 +289,9 @@ export function meRoutes(services: Services | undefined) {
       const userId = c.get("userId");
       const { where, path, message, reference } = c.req.valid("json");
       // Control characters are dropped so the text can't fake extra lines in the log.
-      const text = message.replace(/[\u0000-\u001f\u007f]/g, " ");
+      const text = [...message]
+        .map((ch) => (ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127 ? " " : ch))
+        .join("");
       logActivity(s, {
         category: "system",
         level: "error",
