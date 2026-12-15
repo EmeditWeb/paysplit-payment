@@ -121,6 +121,25 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
     receivedAt: new Date(),
   });
 
+  it("adds up a month for the summary email", async () => {
+    await rolledBack(async ({ a, money, store, settled }) => {
+      const from = new Date(Date.now() - 86_400_000);
+      await money.receive(pay(a));
+      await settled();
+      const totals = (await store.monthTotals(from, new Date(Date.now() + 86_400_000))).find(
+        (t) => t.memberId === a,
+      );
+      expect(totals).toEqual({
+        memberId: a,
+        receivedKobo: naira(100_000),
+        walletsKobo: naira(20_000),
+        banksKobo: naira(30_000),
+        failed: 0,
+      });
+      expect((await store.monthTotals(from, from)).find((t) => t.memberId === a)).toBeUndefined();
+    });
+  });
+
   it("credits a salary once, splits it, pays out, and the ledger agrees", async () => {
     await rolledBack(async ({ a, b, split, money, wallet, payee, balance, store }, tx) => {
       const held = await balance(accounts.providerClearing);
@@ -323,6 +342,9 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
       await money.sendToMember(a, send);
       expect(await balance(accounts.salary(a))).toBe(before - naira(10_000));
       expect(await balance(accounts.salary(b))).toBe(naira(10_000));
+      // Sent twice with one key: one receipt each, for the sender and the recipient.
+      expect((await emailsTo(tx, a)).filter((e) => e.key.startsWith("member-sent:"))).toHaveLength(1);
+      expect((await emailsTo(tx, b)).filter((e) => e.key.startsWith("member-received:"))).toHaveLength(1);
 
       await expect(
         money.sendToMember(a, { ...send, key: crypto.randomUUID(), amountKobo: before }),

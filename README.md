@@ -115,8 +115,9 @@ requires a staff account. [Staff portal](https://paysplit-admin.vercel.app)
   searchable transaction history, PDF receipts, and statements as PDF or CSV.
 - **Notifications:** in the app, live, pushed from the server: salary received and split, transfers sent or failed, and
   identity verified.
-- **Emails:** the verification result, a receipt for each bank transfer, failed-transfer alerts, salary splits, and
-  sign-ins from a new device. Each is saved in the same database step as the event it describes, sent once, retried by
+- **Emails:** a welcome, the verification result, receipts for bank transfers and transfers between members (to both
+  sides), failed-transfer alerts, salary splits, a reminder the day before payday, a monthly summary on the 1st, sign-ins
+  from a new device, and security changes (two-factor, payment PIN set, changed or locked). Each is saved in the same database step as the event it describes, sent once, retried by
   the daily check, and capped at 20 an hour per member. A failed email never touches money.
 - **Settings:** profile, security, signed-in devices, notification preferences, data export.
 

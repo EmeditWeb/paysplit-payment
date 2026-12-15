@@ -23,6 +23,8 @@ describe("setting the payment PIN", () => {
     expect((await choose("2580")).status).toBe(204);
     expect(await state()).toEqual({ set: true, lockedUntil: null });
     expect(fake.pins.get("user_1")?.pinHash).not.toContain("2580");
+    await fake.settle();
+    expect(fake.emails.sent.map((e) => e.subject)).toEqual(["Your payment PIN is set"]);
   });
 
   it("needs the password again if it was given more than ten minutes ago", async () => {

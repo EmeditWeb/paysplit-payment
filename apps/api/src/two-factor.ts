@@ -1,5 +1,6 @@
 import { AppError, type BackupCodes, type TwoFactorCode, type TwoFactorSetup } from "@paysplit/contracts";
 import { logActivity } from "./activity.js";
+import { emailAfter } from "./email.js";
 import type { ClerkMember, Services, Session } from "./services.js";
 import { matchStep, newBackupCodes, newSecret, setupUri, tidyBackupCode } from "./totp.js";
 
@@ -24,6 +25,13 @@ export function createTwoFactor(s: Services, opts: { now?: () => Date } = {}) {
   /** The change is already saved, so nobody waits for this and failing to announce it doesn't fail the request. */
   const tell = (memberId: string, title: string, body: string) => {
     logActivity(s, { category: "auth", action: "security_change", memberId, detail: title });
+    emailAfter(s, memberId, {
+      key: `security:${memberId}:${crypto.randomUUID()}`,
+      subject: title,
+      body: `${body}\nIf this wasn't you, change your password now and contact PaySplit support.`,
+      link: "/settings",
+      follows: "security",
+    });
     s.background(
       s.money
         .notify(memberId, { kind: "account", title, body })

@@ -44,8 +44,22 @@ export function clerkWebhookRoutes(services: Services | undefined, env: Env) {
     if (event.type === "user.created") {
       const { name } = await who(event.data.id);
       const person = await services.getMember(event.data.id);
-      // A new member gets their record now, so the entry links to them.
-      if (person && roleFrom(person.publicMetadata) === "customer") await services.accounts.ensure(person);
+      // A new member gets their record now, so the entry links to them, and a welcome email.
+      if (person && roleFrom(person.publicMetadata) === "customer") {
+        await services.accounts.ensure(person);
+        services.background(
+          services.email
+            .queue(person.id, {
+              key: `welcome:${person.id}`,
+              subject: "Welcome to PaySplit",
+              body: "Welcome to PaySplit. Set your rules once, and every salary is split the moment it lands: savings, rent, family and more.\nFirst, verify your identity with your BVN or NIN and a short face check. You can set up wallets and rules before that, and they start working once you're verified.",
+              link: "/dashboard",
+              follows: "email",
+            })
+            .then(() => sendEmails(services, person.id))
+            .catch(() => {}),
+        );
+      }
       logActivity(services, {
         category: "auth",
         action: "sign_up",

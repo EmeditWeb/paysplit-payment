@@ -378,6 +378,37 @@ export function createMoneyStore(db: Db): MoneyStore {
       }));
     },
 
+    async monthTotals(from, to) {
+      const { rows } = await db.execute<{
+        member_id: string;
+        received: string;
+        wallets: string;
+        banks: string;
+        failed: number;
+      }>(sql`
+        with received as (
+          select member_id, sum(amount_kobo) as kobo from salary_payments
+          where received_at >= ${from} and received_at < ${to} group by member_id),
+        items as (
+          select r.member_id,
+            coalesce(sum(i.amount_kobo) filter (where i.wallet_id is not null and i.status = 'allocated'), 0) as wallets,
+            coalesce(sum(i.amount_kobo) filter (where i.beneficiary_id is not null and i.status = 'succeeded'), 0) as banks,
+            count(*) filter (where i.status in ('failed', 'reversed'))::int as failed
+          from split_items i join split_runs r on r.id = i.run_id
+          where r.created_at >= ${from} and r.created_at < ${to} group by r.member_id)
+        select coalesce(received.member_id, items.member_id) as member_id,
+          coalesce(received.kobo, 0)::text as received, coalesce(items.wallets, 0)::text as wallets,
+          coalesce(items.banks, 0)::text as banks, coalesce(items.failed, 0) as failed
+        from received full join items on items.member_id = received.member_id`);
+      return rows.map((r) => ({
+        memberId: r.member_id,
+        receivedKobo: BigInt(r.received),
+        walletsKobo: BigInt(r.wallets),
+        banksKobo: BigInt(r.banks),
+        failed: r.failed,
+      }));
+    },
+
     async brokenAccounts() {
       const { rows } = await db.execute<{ key: string }>(sql`
         select a.key from ledger_accounts a left join postings p on p.account_key = a.key
@@ -602,16 +633,36 @@ export function createMoneyStore(db: Db): MoneyStore {
           const m = names.find((n) => n.id === id);
           return m ? `${m.firstName} ${m.lastName}`.trim() : "a PaySplit member";
         };
-        await notify(tx, fromId, {
-          kind: "transfer",
-          title: `${show(amountKobo)} sent to ${name(toId)}`,
-          body: "It left your salary account.",
-        });
-        await notify(tx, toId, {
-          kind: "transfer",
-          title: `${show(amountKobo)} from ${name(fromId)}`,
-          body: "It's in your salary account.",
-        });
+        await notify(
+          tx,
+          fromId,
+          {
+            kind: "transfer",
+            title: `${show(amountKobo)} sent to ${name(toId)}`,
+            body: "It left your salary account.",
+          },
+          {
+            key: `member-sent:${reference}`,
+            body: `You sent ${show(amountKobo)} to ${name(toId)} on PaySplit. It left your salary account, and your receipt is in PaySplit.`,
+            link: "/transactions",
+            follows: "email",
+          },
+        );
+        await notify(
+          tx,
+          toId,
+          {
+            kind: "transfer",
+            title: `${show(amountKobo)} from ${name(fromId)}`,
+            body: "It's in your salary account.",
+          },
+          {
+            key: `member-received:${reference}`,
+            body: `${name(fromId)} sent you ${show(amountKobo)} on PaySplit. It's in your salary account.`,
+            link: "/transactions",
+            follows: "email",
+          },
+        );
         return "sent" as const;
       });
     },

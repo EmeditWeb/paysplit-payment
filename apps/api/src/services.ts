@@ -375,6 +375,13 @@ export type MoneyStore = {
   paydayMembers(): Promise<{ id: string; email: string; payday: number; expectedSalaryKobo: bigint }[]>;
   /** Ledger accounts whose cached balance differs from their postings. Should always be empty. */
   brokenAccounts(): Promise<string[]>;
+  /** Each member's money in [from, to): salaries received, moved to wallets, paid to banks, and failed transfers. */
+  monthTotals(
+    from: Date,
+    to: Date,
+  ): Promise<
+    { memberId: string; receivedKobo: bigint; walletsKobo: bigint; banksKobo: bigint; failed: number }[]
+  >;
   /** Payouts with no final answer yet, oldest first. */
   openPayouts(filter: {
     memberId?: string | undefined;

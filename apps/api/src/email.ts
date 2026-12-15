@@ -182,6 +182,18 @@ export function createSmtpMailer(opts: { password: string; from: string; webUrl:
 }
 
 /**
+ * Queues an email about something already saved, such as a security change, and sends it after the answer has gone.
+ * Never throws: the change it describes stands either way.
+ */
+export const emailAfter = (s: Services, memberId: string, email: EmailInput) =>
+  s.background(
+    s.email
+      .queue(memberId, email)
+      .then(() => sendEmails(s, memberId))
+      .catch(() => {}),
+  );
+
+/**
  * Sends waiting emails: one member's after something changed for them, or everyone's from the daily check. Never
  * throws, and never touches money: by the time an email is sent, what it describes is already saved.
  */
@@ -189,7 +201,7 @@ export async function sendEmails(s: Services, memberId: string | null = null, lo
   if (!s.mailer) return 0;
   let sent = 0;
   try {
-    for (const email of await s.email.claim(memberId, memberId ? 10 : 50)) {
+    for (const email of await s.email.claim(memberId, memberId ? 10 : 200)) {
       try {
         await s.mailer.send({ to: email.to, ...renderEmail(email, s.mailer.webUrl) });
         await s.email.sent(email.id);

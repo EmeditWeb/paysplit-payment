@@ -95,6 +95,24 @@ describe("sending", () => {
   });
 });
 
+describe("welcome email", () => {
+  it("welcomes a new member once, however often Clerk reports the sign-up", async () => {
+    const body = JSON.stringify({ type: "user.created", data: { id: "user_1" } });
+    for (const id of ["msg_u1", "msg_u2"]) {
+      const timestamp = String(Math.floor(Date.now() / 1000));
+      const signature = createHmac("sha256", secret).update(`${id}.${timestamp}.${body}`).digest("base64");
+      const res = await app.request("/v1/webhooks/clerk", {
+        method: "POST",
+        headers: { "svix-id": id, "svix-timestamp": timestamp, "svix-signature": `v1,${signature}` },
+        body,
+      });
+      expect(res.status).toBe(200);
+      await fake.settle();
+    }
+    expect(fake.emails.sent.map((e) => e.subject)).toEqual(["Welcome to PaySplit"]);
+  });
+});
+
 describe("new sign-in alert", () => {
   const signIn = (sessionId: string) => {
     const id = `msg_${sessionId}`;

@@ -155,7 +155,7 @@ Biome (linting and formatting), Scalar (the API documentation page), pino (logs 
 
 6. KNOWN LIMITS
 
-PaySplit emails the verification result, transfer receipts, failed transfers, salary splits and sign-ins from a new device. A welcome email and a monthly summary are not built yet. Sign-up and security codes are sent by Clerk.
+PaySplit emails a welcome, the verification result, transfer receipts, failed transfers, salary splits, a payday reminder, a monthly summary, sign-ins from a new device and security changes. Sign-up and security codes are sent by Clerk. SMS and push notifications are not built.
 The card is a labelled test card. Flutterwave would not issue virtual cards to a test account.
 With sandbox keys, Dojah's photo match is not real. Live keys make it real without changing the code.
 Fingerprint and face sign-in are marked "coming soon".

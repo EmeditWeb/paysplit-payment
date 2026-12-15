@@ -5,7 +5,7 @@ import {
   type TransactionView,
 } from "@paysplit/contracts";
 import type { Notification } from "@paysplit/db";
-import { isPayday, lagosMonthStart, type PayIn } from "@paysplit/domain";
+import { isPayday, lagosMonthStart, lagosToday, type PayIn } from "@paysplit/domain";
 import { logActivity } from "./activity.js";
 import { sendEmails } from "./email.js";
 import type { Logger } from "./logger.js";
@@ -241,6 +241,61 @@ export function createMoney(
   }
 
   /** Test mode only: the salaries the test employer sends today. Never in live mode, where real employers pay. */
+  /**
+   * The daily emails: a reminder the day before a member's payday (unless this month's salary already came), and on
+   * the 1st, last month's summary. Each has a key per member and day or month, so a second run sends nothing new.
+   */
+  async function remindersAndSummaries() {
+    const today = now();
+    const tomorrow = new Date(today.getTime() + 86_400_000);
+    let queued = 0;
+    for (const m of await s.money.paydayMembers()) {
+      if (!isPayday(m.payday, tomorrow)) continue;
+      if ((await s.money.salariesSince(m.id, lagosMonthStart(tomorrow))) > 0) continue;
+      await s.email
+        .queue(m.id, {
+          key: `payday-reminder:${m.id}:${lagosToday(tomorrow).toISOString().slice(0, 10)}`,
+          subject: "Your salary is expected tomorrow",
+          body: `Your salary of about ${nairaText(m.expectedSalaryKobo)} is expected tomorrow. When it arrives, PaySplit splits it by your active rules straight away.\nWant to change anything first? Check your rules today.`,
+          link: "/split-rules",
+          follows: "email",
+        })
+        .then(() => queued++)
+        .catch((err: unknown) => log.warn({ memberId: m.id, err }, "payday reminder not queued"));
+    }
+    const monthStart = lagosMonthStart(today);
+    if (lagosToday(today).getTime() === monthStart.getTime()) {
+      const lastMonth = lagosMonthStart(new Date(monthStart.getTime() - 86_400_000));
+      const name = lastMonth.toLocaleString("en-NG", {
+        month: "long",
+        year: "numeric",
+        timeZone: "Africa/Lagos",
+      });
+      for (const t of await s.money.monthTotals(lastMonth, monthStart)) {
+        const lines = [
+          `Here's your PaySplit summary for ${name}.`,
+          `Salary received: ${nairaText(t.receivedKobo)}`,
+          `Moved to your wallets: ${nairaText(t.walletsKobo)}`,
+          `Paid to bank accounts: ${nairaText(t.banksKobo)}`,
+          ...(t.failed
+            ? [`Failed transfers: ${t.failed}. The money came back to your salary account each time.`]
+            : []),
+        ];
+        await s.email
+          .queue(t.memberId, {
+            key: `monthly:${t.memberId}:${lastMonth.toISOString().slice(0, 7)}`,
+            subject: `Your PaySplit summary for ${name}`,
+            body: lines.join("\n"),
+            link: "/analytics",
+            follows: "email",
+          })
+          .then(() => queued++)
+          .catch((err: unknown) => log.warn({ memberId: t.memberId, err }, "monthly summary not queued"));
+      }
+    }
+    return queued;
+  }
+
   async function payTestSalaries() {
     if (!s.payments.startTestPayIn) return 0;
     const today = now();
@@ -395,6 +450,7 @@ export function createMoney(
       if (brokenAccounts.length) log.error({ brokenAccounts }, "daily check: ledger does not add up");
       const paydaySalaries = await payTestSalaries();
       const purged = await s.admin.purgeOldLogs().catch(() => 0);
+      const periodic = await remindersAndSummaries().catch(() => 0);
       // Emails a stopped instance left half sent are given up rather than risk sending twice; the rest are retried.
       const abandoned = await s.email.abandonStuck().catch(() => 0);
       const emails = await sendEmails(s, null, log);
@@ -403,7 +459,7 @@ export function createMoney(
         level: failed || brokenAccounts.length ? "error" : "info",
         action: "daily_check",
         memberId: null,
-        detail: `Checked ${payIns.length} salaries (${failed} failed) and ${payouts} transfers. ${brokenAccounts.length ? `${brokenAccounts.length} ledger accounts don't add up.` : "The ledger adds up."} ${paydaySalaries} payday test salaries sent. ${emails} waiting emails sent${abandoned ? `, ${abandoned} given up` : ""}. ${purged} log entries older than 90 days removed.`,
+        detail: `Checked ${payIns.length} salaries (${failed} failed) and ${payouts} transfers. ${brokenAccounts.length ? `${brokenAccounts.length} ledger accounts don't add up.` : "The ledger adds up."} ${paydaySalaries} payday test salaries sent. ${periodic} reminders and summaries queued, ${emails} waiting emails sent${abandoned ? `, ${abandoned} given up` : ""}. ${purged} log entries older than 90 days removed.`,
       });
       return {
         payIns: payIns.length,

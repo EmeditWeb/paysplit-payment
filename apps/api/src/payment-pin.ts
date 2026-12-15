@@ -1,5 +1,6 @@
 import { AppError, type PaymentPinState } from "@paysplit/contracts";
 import { logActivity } from "./activity.js";
+import { emailAfter } from "./email.js";
 import type { ClerkMember, Services, Session } from "./services.js";
 
 /** Setting or changing the PIN needs the password given in the last ten minutes, like turning on two-factor. */
@@ -35,6 +36,13 @@ export function createPaymentPin(s: Services) {
         memberId: member.id,
         detail: set ? "Payment PIN changed" : "Payment PIN set",
       });
+      emailAfter(s, member.id, {
+        key: `security:${member.id}:${crypto.randomUUID()}`,
+        subject: set ? "Your payment PIN was changed" : "Your payment PIN is set",
+        body: `${set ? "Your PaySplit payment PIN was changed." : "You set your PaySplit payment PIN. You'll need it to move money."}\nIf this wasn't you, change your password now and set a new PIN.`,
+        link: "/settings",
+        follows: "security",
+      });
     },
 
     /** Throws unless `pin` is the member's PIN. A wrong one counts towards the 30-minute lock. */
@@ -53,6 +61,13 @@ export function createPaymentPin(s: Services) {
           action: "security_change",
           memberId,
           detail: "Payment PIN locked for 30 minutes after 5 wrong tries",
+        });
+        emailAfter(s, memberId, {
+          key: `pin-locked:${memberId}:${result.lockedUntil.toISOString()}`,
+          subject: "Payments are locked for 30 minutes",
+          body: `Someone entered a wrong payment PIN 5 times, so money can't move from your account until ${lagosTime(result.lockedUntil)}.\nIf this wasn't you, change your password now and turn on two-factor authentication.`,
+          link: "/settings",
+          follows: "always",
         });
         throw new AppError("PAYMENT_PIN_LOCKED", {
           message: `Too many wrong PINs. Money can't move until ${lagosTime(result.lockedUntil)}.`,

@@ -105,6 +105,13 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
   /** Records what the money service asked for. The real store's rules are tested against Postgres. */
   const money = {
     salaries: [] as { memberId: string; providerReference: string; amountKobo: bigint }[],
+    monthTotals: [] as {
+      memberId: string;
+      receivedKobo: bigint;
+      walletsKobo: bigint;
+      banksKobo: bigint;
+      failed: number;
+    }[],
     paydayMembers: [] as { id: string; email: string; payday: number; expectedSalaryKobo: bigint }[],
     transfers: [] as { reference: string; fromId: string; toId: string; amountKobo: bigint }[],
     payouts: [] as OpenPayout[],
@@ -455,6 +462,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
       salariesSince: async (memberId) => money.salaries.filter((p) => p.memberId === memberId).length,
       paydayMembers: async () => money.paydayMembers,
       brokenAccounts: async () => money.broken,
+      monthTotals: async () => money.monthTotals,
       openPayouts: async ({ memberId }) =>
         money.payouts.filter((p) => !memberId || p.memberId === memberId).map((p) => ({ ...p })),
       claimPayout: async (reference) => {

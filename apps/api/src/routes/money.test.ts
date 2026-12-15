@@ -96,6 +96,9 @@ describe("the payment PIN", () => {
     expect((await call("POST", "/split-runs")).status).toBe(423);
     const state = await (await call("GET", "/payment-pin")).json();
     expect(state.lockedUntil).not.toBeNull();
+    // The member is emailed about the lock once, even though a second locked try followed.
+    await fake.settle();
+    expect(fake.emails.sent.map((e) => e.subject)).toEqual(["Payments are locked for 30 minutes"]);
   });
 
   it("forgets earlier wrong tries once the right PIN is given", async () => {
@@ -344,6 +347,42 @@ describe("payouts", () => {
     await fake.settle();
     expect(fake.money.salaries).toMatchObject([{ memberId: "user_1", amountKobo: 50_000_000n }]);
     expect(await daily()).toMatchObject({ paydaySalaries: 0 });
+  });
+
+  it("reminds a member the day before payday, once", async () => {
+    // 15 June 2026, 06:00 in Lagos. Bola's payday is tomorrow, Ada's is today.
+    const at = new Date("2026-06-15T05:00:00Z");
+    const daily = () =>
+      createMoney(fake.services, logger, { wait: async () => {}, now: () => at }).dailyCheck();
+    fake.money.paydayMembers.push(
+      { id: "user_1", email: ada.email, payday: 15, expectedSalaryKobo: 50_000_000n },
+      { id: "user_2", email: "b@example.com", payday: 16, expectedSalaryKobo: 40_000_000n },
+    );
+    await daily();
+    await daily();
+    const reminders = fake.emails.queued.filter((e) => e.key.startsWith("payday-reminder:"));
+    expect(reminders).toMatchObject([{ memberId: "user_2", subject: "Your salary is expected tomorrow" }]);
+    expect(reminders[0]?.body).toContain("₦400,000");
+  });
+
+  it("sends last month's summary on the 1st, once", async () => {
+    const daily = (at: Date) =>
+      createMoney(fake.services, logger, { wait: async () => {}, now: () => at }).dailyCheck();
+    fake.money.monthTotals.push({
+      memberId: "user_1",
+      receivedKobo: 50_000_000n,
+      walletsKobo: 10_000_000n,
+      banksKobo: 15_000_000n,
+      failed: 1,
+    });
+    await daily(new Date("2026-07-02T05:00:00Z"));
+    expect(fake.emails.queued.filter((e) => e.key.startsWith("monthly:"))).toEqual([]);
+    await daily(new Date("2026-07-01T05:00:00Z"));
+    await daily(new Date("2026-07-01T05:00:00Z"));
+    const summaries = fake.emails.queued.filter((e) => e.key.startsWith("monthly:"));
+    expect(summaries).toMatchObject([{ memberId: "user_1", subject: "Your PaySplit summary for June 2026" }]);
+    expect(summaries[0]?.body).toContain("Salary received: ₦500,000");
+    expect(summaries[0]?.body).toContain("Failed transfers: 1.");
   });
 });
 
