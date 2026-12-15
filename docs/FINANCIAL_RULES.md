@@ -24,15 +24,15 @@ own ceiling even when a larger amount passes general validation.
 postings. Debits are positive and credits are negative. The signed sum must be exactly zero. Provider clearing grows
 with a debit. Member salaries, wallets and pending payouts grow with a credit.
 
-| Event | Debit | Credit |
-|---|---|---|
-| Confirmed salary | Provider clearing | Member salary |
-| Allocate to wallet | Member salary | Member wallet |
-| Return wallet funds | Member wallet | Member salary |
-| Internal transfer | Sender salary | Recipient salary |
-| Reserve bank payout | Member salary | Payout in flight |
-| Bank confirms success | Payout in flight | Provider clearing |
-| Bank confirms failure | Payout in flight | Original member salary |
+| Event                 | Debit             | Credit                 |
+| --------------------- | ----------------- | ---------------------- |
+| Confirmed salary      | Provider clearing | Member salary          |
+| Allocate to wallet    | Member salary     | Member wallet          |
+| Return wallet funds   | Member wallet     | Member salary          |
+| Internal transfer     | Sender salary     | Recipient salary       |
+| Reserve bank payout   | Member salary     | Payout in flight       |
+| Bank confirms success | Payout in flight  | Provider clearing      |
+| Bank confirms failure | Payout in flight  | Original member salary |
 
 Both sides use exactly the same amount. Under this model, the provider clearing balance equals the total of all
 salary balances, wallet balances and payouts in flight. Compare that internal equality separately with the provider's
@@ -72,8 +72,8 @@ pay-in with the provider before crediting, and use the confirmed amount. Dedupli
 webhooks, retries and the daily check. One payment gives at most one salary credit and one automatic split. Use Lagos
 dates. A payday past the end of a month falls on its last day.
 
-**F09 · Partly baseline: check where the money went.** *Baseline:* a salary is credited only to a member who has a
-salary account that PaySplit opened with the same provider; otherwise it's refused and logged. *Proposed:* also match
+**F09 · Partly baseline: check where the money went.** _Baseline:_ a salary is credited only to a member who has a
+salary account that PaySplit opened with the same provider; otherwise it's refused and logged. _Proposed:_ also match
 the payment to that exact receiving account number, require a successful final status, NGN, a positive amount and a
 unique provider transaction, and hold unclear or conflicting payments for review. Never decide the owner from a
 reference string alone. A member's expected salary is never the amount to credit.
@@ -127,27 +127,27 @@ production keys, real customer data or hosted payment accounts.
 
 ## 5. Owner decisions (approved 15 December 2026)
 
-| ID | Question | Decision | Status |
-|---|---|---|---|
-| D1 | Run Now can use older money. A ₦30,000 rule can take ₦10,000 from the newest salary plus ₦20,000 already in the account. | Before the PIN, show where the money comes from (for example "₦10,000 from this salary, ₦20,000 from your balance") and ask for clear confirmation when older money is used. | Not built yet |
-| D2 | Each percentage is capped at 100%, but together they can go over. | Refuse active percentage rules that add up to more than 100%. Warn when fixed amounts plus percentages go over the expected salary. Keep skipping in priority order when real pay is lower. | Not built yet |
-| D3 | Two payments in a month run the split twice, including a fixed rent rule. | Keep running per payment. Later, offer a "once per Lagos month" option for recurring bills. | Current behaviour kept |
-| D4 | Rules saved before identity approval become active after it. | The member confirms their first automatic plan, and any new bank beneficiary or big increase in a payout. Record the version they accepted. | Not built yet |
-| D5 | Only a ₦1,000,000 per-transfer cap exists. | Set limits per operation and verification level, with rolling or calendar windows and how reservations count, before any real money. | Needed before real money |
-| D6 | No rules yet for fees, refunds after settlement, chargebacks or manual adjustments. | Keep them switched off until the owner approves who pays, how they post, who can authorize them and what the member sees. | Switched off |
+| ID  | Question                                                                                                                 | Decision                                                                                                                                                                                    | Status                   |
+| --- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| D1  | Run Now can use older money. A ₦30,000 rule can take ₦10,000 from the newest salary plus ₦20,000 already in the account. | Before the PIN, show where the money comes from (for example "₦10,000 from this salary, ₦20,000 from your balance") and ask for clear confirmation when older money is used.                | Not built yet            |
+| D2  | Each percentage is capped at 100%, but together they can go over.                                                        | Refuse active percentage rules that add up to more than 100%. Warn when fixed amounts plus percentages go over the expected salary. Keep skipping in priority order when real pay is lower. | Not built yet            |
+| D3  | Two payments in a month run the split twice, including a fixed rent rule.                                                | Keep running per payment. Later, offer a "once per Lagos month" option for recurring bills.                                                                                                 | Current behaviour kept   |
+| D4  | Rules saved before identity approval become active after it.                                                             | The member confirms their first automatic plan, and any new bank beneficiary or big increase in a payout. Record the version they accepted.                                                 | Not built yet            |
+| D5  | Only a ₦1,000,000 per-transfer cap exists.                                                                               | Set limits per operation and verification level, with rolling or calendar windows and how reservations count, before any real money.                                                        | Needed before real money |
+| D6  | No rules yet for fees, refunds after settlement, chargebacks or manual adjustments.                                      | Keep them switched off until the owner approves who pays, how they post, who can authorize them and what the member sees.                                                                   | Switched off             |
 
 ## 6. Required outcomes
 
-| Case | Required outcome |
-|---|---|
-| ₦100,000 arrives. In order: save 20%, pay ₦90,000 rent, save ₦5,000. | ₦20,000 saved, rent skipped in full, ₦5,000 saved, ₦75,000 left in salary. |
-| 10,001 kobo arrives with three rules of 3,333 basis points. | 3,333 kobo to each, 2 kobo left in salary. |
-| The webhook and the daily check find the same payment. | One salary credit and at most one automatic run, whichever arrives first. |
-| Two ₦6,000 transfers compete for ₦10,000. | Exactly one succeeds. The sender keeps ₦4,000. Recipients get ₦6,000 in total. |
-| A transfer succeeds but the response is lost; the member retries with the same key. | One debit, one credit, one outcome. |
-| A ₦30,000 payout from ₦100,000 times out. | ₦70,000 spendable, ₦30,000 in flight. Success clears it. Confirmed failure restores ₦100,000. Repeating either final event moves nothing. |
-| A member returns money from a wallet after a rule paid, then taps Run Now. | That rule doesn't pay a second time for that salary. |
-| One required posting fails. | No partial entry, changed balance or completed status survives. |
+| Case                                                                                | Required outcome                                                                                                                          |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| ₦100,000 arrives. In order: save 20%, pay ₦90,000 rent, save ₦5,000.                | ₦20,000 saved, rent skipped in full, ₦5,000 saved, ₦75,000 left in salary.                                                                |
+| 10,001 kobo arrives with three rules of 3,333 basis points.                         | 3,333 kobo to each, 2 kobo left in salary.                                                                                                |
+| The webhook and the daily check find the same payment.                              | One salary credit and at most one automatic run, whichever arrives first.                                                                 |
+| Two ₦6,000 transfers compete for ₦10,000.                                           | Exactly one succeeds. The sender keeps ₦4,000. Recipients get ₦6,000 in total.                                                            |
+| A transfer succeeds but the response is lost; the member retries with the same key. | One debit, one credit, one outcome.                                                                                                       |
+| A ₦30,000 payout from ₦100,000 times out.                                           | ₦70,000 spendable, ₦30,000 in flight. Success clears it. Confirmed failure restores ₦100,000. Repeating either final event moves nothing. |
+| A member returns money from a wallet after a rule paid, then taps Run Now.          | That rule doesn't pay a second time for that salary.                                                                                      |
+| One required posting fails.                                                         | No partial entry, changed balance or completed status survives.                                                                           |
 
 ## 7. Evidence for any money change
 
