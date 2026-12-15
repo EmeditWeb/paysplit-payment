@@ -220,6 +220,13 @@ describe.skipIf(!url)("from sign-up to receipt", { timeout: 90_000 }, () => {
       await tx.execute(
         sql`update members set kyc_status = 'approved' where id in (${ids.owner}, ${ids.stranger})`,
       );
+      // Like any verified member, the owner has a salary account, so their salary can arrive.
+      await services.kyc.provisionAccount(ids.owner as string, services.payments.name, async () => ({
+        accountNumber: "9900000000",
+        bankName: "Test Bank",
+        accountName: "Owner",
+        providerReference: `order-${ids.owner}`,
+      }));
 
       // A name that is an attack is stored as the text it is, and the tables are still there.
       const attack = "'); drop table members; --";

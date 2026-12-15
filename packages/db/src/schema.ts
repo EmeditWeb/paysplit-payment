@@ -405,9 +405,12 @@ export const auditLog = pgTable(
     /** For sign-ins: the browser and device type, and the approximate city, from Clerk. Never an IP address. */
     device: text("device"),
     city: text("city"),
+    /** The provider's id for the event that caused this entry, so a message sent twice is logged once. */
+    eventId: text("event_id"),
     createdAt: createdAt(),
   },
   (t) => [
+    uniqueIndex("audit_log_event").on(t.eventId),
     index("audit_log_created").on(t.createdAt, t.id),
     index("audit_log_member").on(t.memberId),
     index("audit_log_category").on(t.category, t.createdAt),

@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { AppError, type KycDecision, type KycState, onboardingFrom } from "@paysplit/contracts";
 import type { KycCheck } from "@paysplit/db";
 import {
@@ -177,7 +178,7 @@ export function createKyc(
   async function startLiveness(member: ClerkMember) {
     const { check } = await s.kyc.state(member.id);
     if (!readyForSelfie(check)) throw conflict("Verify your BVN or NIN first.");
-    const prompts = newChallenge();
+    const prompts = newChallenge(() => randomInt(2 ** 32) / 2 ** 32);
     const expiresAt = new Date(now().getTime() + livenessRules.challengeSeconds * 1000);
     await s.kyc.setChallenge(check.id, prompts, expiresAt);
     return {

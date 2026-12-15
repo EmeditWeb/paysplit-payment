@@ -310,6 +310,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
       },
       purgeOldLogs: async () => 0,
       recordAudit: async (entry) => {
+        if (entry.eventId && audit.some((a) => a.eventId === entry.eventId)) return;
         audit.push(entry);
       },
     },

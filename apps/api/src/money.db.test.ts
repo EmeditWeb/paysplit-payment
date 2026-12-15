@@ -2,6 +2,7 @@ import { beneficiaries, createDb, type Db, eq, ledgerAccounts, members, sql } fr
 import { accounts, displayBalance } from "@paysplit/domain";
 import { describe, expect, it } from "vitest";
 import { createAccountStore } from "./account-store.js";
+import { createKycStore } from "./kyc-store.js";
 import { createLogger } from "./logger.js";
 import { createMoney } from "./money.js";
 import { createMoneyStore } from "./money-store.js";
@@ -21,14 +22,25 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
     const stamp = Date.now().toString(36);
     const a = `user_A${stamp}`;
     const b = `user_B${stamp}`;
-    for (const id of [a, b])
+    const payments = createSimulatedProvider();
+    const kyc = createKycStore(tx);
+    for (const id of [a, b]) {
       await tx.insert(members).values({ id, email: "t@example.com", firstName: "T", lastName: "Est" });
+      // Salaries only reach members with a salary account at the payment provider, as in the app.
+      await kyc.provisionAccount(id, payments.name, async () => ({
+        accountNumber: "9900000000",
+        bankName: "Test Bank",
+        accountName: "T Est",
+        providerReference: `order-${id}`,
+      }));
+    }
     const split = createSplitStore(tx);
     const store = createMoneyStore(tx);
     const background: Promise<unknown>[] = [];
     const services = {
       money: store,
-      payments: createSimulatedProvider(),
+      kyc,
+      payments,
       realtime: { publish: async () => {}, access: async () => null },
       background: (work: Promise<unknown>) => void background.push(work),
     } as unknown as Services;

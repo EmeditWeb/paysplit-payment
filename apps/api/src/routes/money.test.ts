@@ -48,6 +48,13 @@ beforeEach(async () => {
   );
   const m = fake.members.get("user_1");
   if (m) fake.members.set("user_1", { ...m, kycStatus: "approved" });
+  // Like a real verified member, Ada has a salary account with the payment provider.
+  await fake.services.kyc.provisionAccount("user_1", fake.services.payments.name, async () => ({
+    accountNumber: "9900000001",
+    bankName: "Test Bank",
+    accountName: "Ada Okafor",
+    providerReference: "order-1",
+  }));
   fake.money.published.length = 0;
   await fake.setPin("user_1", "2580");
 });
@@ -222,6 +229,24 @@ describe("Flutterwave webhook", () => {
     expect((await send(await payIn("someone-else"))).status).toBe(200);
     expect((await send({ hello: 1 })).status).toBe(200);
     expect(fake.money.salaries).toEqual([]);
+  });
+
+  it("doesn't credit a salary for a member who has no salary account here", async () => {
+    await fake.services.kyc.saveProfile(
+      {
+        ...ada,
+        id: "user_2",
+        email: "bola@example.com",
+        firstName: "Bola",
+        lastName: "Ade",
+        publicMetadata: {},
+      },
+      { country: "NG", phoneNumber: "+2348031234568" },
+    );
+    expect((await send(await payIn("ps-acct-user_2"))).status).toBe(200);
+    await fake.settle();
+    expect(fake.money.salaries).toEqual([]);
+    expect(fake.audit.at(-1)).toMatchObject({ category: "system", action: "webhook_refused" });
   });
 
   it("can be sent again after a failure half way", async () => {

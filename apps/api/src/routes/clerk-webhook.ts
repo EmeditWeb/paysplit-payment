@@ -14,6 +14,8 @@ export function clerkWebhookRoutes(services: Services | undefined, env: Env) {
   const app = new Hono();
   app.post("/webhooks/clerk", async (c) => {
     if (!services || !env.CLERK_WEBHOOK_SIGNING_SECRET) throw new AppError("SERVICE_UNAVAILABLE");
+    // Clerk may send the same message again; its id makes sure it is logged once.
+    const eventId = c.req.header("svix-id") ?? c.req.header("webhook-id") ?? undefined;
     const event = await verifyWebhook(c.req.raw, { signingSecret: env.CLERK_WEBHOOK_SIGNING_SECRET }).catch(
       () => {
         logActivity(services, {
@@ -48,6 +50,7 @@ export function clerkWebhookRoutes(services: Services | undefined, env: Env) {
         action: "sign_up",
         actorId: event.data.id,
         actorName: name,
+        eventId,
         memberId: person && roleFrom(person.publicMetadata) === "customer" ? event.data.id : null,
         detail: "Created an account",
       });
@@ -62,6 +65,7 @@ export function clerkWebhookRoutes(services: Services | undefined, env: Env) {
             action: "sign_in",
             actorId: event.data.user_id,
             actorName: name,
+            eventId,
             memberId,
             detail: "Signed in",
             ...place,
@@ -79,6 +83,7 @@ export function clerkWebhookRoutes(services: Services | undefined, env: Env) {
         action: "sign_out",
         actorId: event.data.user_id,
         actorName: name,
+        eventId,
         memberId,
         detail: event.type === "session.revoked" ? "Signed out by another device" : "Signed out",
       });

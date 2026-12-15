@@ -95,8 +95,11 @@ const promptNames: Record<LivenessPrompt, string> = {
   mouth_open: "an open mouth",
 };
 
-/** A random order of every prompt, so frames recorded earlier can't be replayed in the expected order. */
-export function newChallenge(random: () => number = Math.random): LivenessPrompt[] {
+/**
+ * A random order of every prompt, so frames recorded earlier can't be replayed in the expected order. `random` gives a
+ * number from 0 up to 1; the API passes a secure random source, never Math.random.
+ */
+export function newChallenge(random: () => number): LivenessPrompt[] {
   const order = [...livenessPrompts];
   for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));

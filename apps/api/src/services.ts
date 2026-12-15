@@ -209,7 +209,7 @@ export type KycStore = {
 };
 
 export type NewAudit = Pick<AuditRow, "actorId" | "actorName" | "action" | "memberId" | "detail"> &
-  Partial<Pick<AuditRow, "category" | "level" | "device" | "city">>;
+  Partial<Pick<AuditRow, "category" | "level" | "device" | "city" | "eventId">>;
 export type LogFilter = { category: AuditRow["category"] | null; memberId: string | null };
 /** Where the next page starts: the last row's time, exactly as the database has it, and its id. */
 export type PageAfter = { at: string; id: string };
@@ -246,7 +246,10 @@ export type AdminStore = {
       } | null;
     }>
   >;
-  auditLog(page: Page, filter: LogFilter): Promise<PageOf<AuditRow & { memberName: string | null }>>;
+  auditLog(
+    page: Page,
+    filter: LogFilter,
+  ): Promise<PageOf<Omit<AuditRow, "eventId"> & { memberName: string | null }>>;
   /** Entries in each section over the last 90 days, for the filter chips. */
   logCounts(memberId: string | null): Promise<Record<AuditRow["category"], number>>;
   /** Deletes entries older than 90 days, except staff actions. Returns how many went. */

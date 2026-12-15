@@ -132,6 +132,22 @@ export function createMoney(
       log.warn({ providerReference: payIn.providerReference }, "pay-in: not for a PaySplit member");
       return;
     }
+    // A real salary must arrive through the salary account PaySplit opened for this member with this provider, not
+    // just carry a reference that names them.
+    if (payIn.reference.startsWith("ps-acct-")) {
+      const { account } = await s.kyc.state(memberId);
+      if (!account || account.provider !== s.payments.name) {
+        log.warn({ providerReference: payIn.providerReference }, "pay-in: member has no salary account here");
+        logActivity(s, {
+          category: "system",
+          level: "warning",
+          action: "webhook_refused",
+          memberId: null,
+          detail: "A salary payment named a member without a salary account here, so it wasn't credited",
+        });
+        return;
+      }
+    }
     const outcome = await s.money.receiveSalary({
       memberId,
       provider: s.payments.name,

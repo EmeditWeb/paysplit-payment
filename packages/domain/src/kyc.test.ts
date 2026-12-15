@@ -88,7 +88,7 @@ describe("newChallenge", () => {
   it("asks for every prompt once, in a random order", () => {
     const seen = new Set<string>();
     for (let i = 0; i < 200; i++) {
-      const c = newChallenge();
+      const c = newChallenge(Math.random);
       expect([...c].sort()).toEqual([...livenessPrompts].sort());
       seen.add(c.join(","));
     }

@@ -181,7 +181,8 @@ export function createAdminStore(db: Db): AdminStore {
     },
 
     async recordAudit(entry) {
-      await db.insert(auditLog).values(entry);
+      // A repeated provider event (same eventId) is already logged, so it is skipped.
+      await db.insert(auditLog).values(entry).onConflictDoNothing();
     },
   };
 }

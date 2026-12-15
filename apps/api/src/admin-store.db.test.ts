@@ -19,6 +19,25 @@ describe.skipIf(!url)("staff data in Postgres", { timeout: 60_000 }, () => {
       });
   const stamp = () => crypto.randomUUID().replaceAll("-", "");
 
+  it("logs a provider event once, even when it arrives twice", async () => {
+    await rolledBack(async (tx) => {
+      const store = createAdminStore(tx);
+      const eventId = `msg_${stamp()}`;
+      const entry = {
+        actorId: "system",
+        actorName: "PaySplit",
+        category: "auth" as const,
+        action: "sign_in" as const,
+        memberId: null,
+        detail: "Signed in",
+        eventId,
+      };
+      await store.recordAudit(entry);
+      await store.recordAudit(entry);
+      expect(await tx.select().from(auditLog).where(eq(auditLog.eventId, eventId))).toHaveLength(1);
+    });
+  });
+
   it("pages through members without missing or repeating any, and filters them", async () => {
     await rolledBack(async (tx) => {
       const tag = stamp();
