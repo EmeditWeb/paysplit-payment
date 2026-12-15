@@ -128,6 +128,8 @@ requires a staff account. [Staff portal](https://paysplit-admin.vercel.app)
   sign-ups, sign-ins with device and approximate city (never an IP address), sign-outs, security changes, salaries,
   transfers, setup changes, staff actions, page visits, server errors, providers not answering and the daily check.
   Only the server writes it. Entries can't be changed; they are deleted after 90 days, except staff actions.
+- A web page that breaks is written to the System section with its error and the reference shown on the error page,
+  and the page quietly retries once before showing the error.
 
 ---
 

@@ -273,6 +273,43 @@ describe("page visits", () => {
     expect((await visit("anything")).status).toBe(400);
   });
 
+  it("records a broken page as a system error, as plain text", async () => {
+    const crash = (body: unknown) =>
+      app.request("/v1/me/crashes", {
+        method: "POST",
+        headers: { Authorization: "Bearer good", "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    await app.request("/v1/me", { headers: { Authorization: "Bearer good" } });
+    const sent = await crash({
+      where: "server",
+      path: "/dashboard",
+      message: "Boom\nFake line",
+      reference: "123abc",
+    });
+    expect(sent.status).toBe(204);
+    await fake.settle();
+    expect(fake.audit.at(-1)).toMatchObject({
+      category: "system",
+      level: "error",
+      memberId: "user_1",
+      detail: "Page /dashboard broke (while loading): Boom Fake line. Reference 123abc",
+    });
+    expect((await crash({ where: "server", path: "https://evil.example", message: "x" })).status).toBe(400);
+    expect((await crash({ where: "browser", path: "/dashboard", message: "x".repeat(301) })).status).toBe(
+      400,
+    );
+    expect(
+      (
+        await app.request("/v1/me/crashes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ where: "browser", path: "/", message: "x" }),
+        })
+      ).status,
+    ).toBe(401);
+  });
+
   it("refuses a sign-in webhook it can't check", async () => {
     const res = await app.request("/v1/webhooks/clerk", { method: "POST", body: "{}" });
     expect([401, 503]).toContain(res.status);

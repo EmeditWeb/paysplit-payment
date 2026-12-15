@@ -4,6 +4,7 @@ import {
   AppError,
   Avatar,
   avatarLimits,
+  CrashReportInput,
   ErrorBody,
   GuideParam,
   Me,
@@ -93,6 +94,21 @@ const postVisit = createRoute({
   responses: {
     204: { description: "Noted" },
     ...errors({ 400: "Not a page", 401: "Missing or invalid session token", 429: "Too many" }),
+  },
+});
+
+const postCrash = createRoute({
+  method: "post",
+  path: "/me/crashes",
+  tags: ["Me"],
+  summary: "Report a web page that broke",
+  description:
+    "The web app sends this when a page shows its error screen, so the activity log says what broke. Signed-in people only, at most 20 an hour, written by the server as plain text.",
+  security,
+  request: { body: { required: true, content: { "application/json": { schema: CrashReportInput } } } },
+  responses: {
+    204: { description: "Noted" },
+    ...errors({ 400: "Not a crash report", 401: "Missing or invalid session token", 429: "Too many" }),
   },
 });
 
@@ -266,6 +282,22 @@ export function meRoutes(services: Services | undefined) {
           memberId: userId,
           detail: `Opened ${c.req.valid("json").page.replace("-", " ")}`,
         });
+      return c.body(null, 204);
+    })
+    .openapi(postCrash, async (c) => {
+      const s = services as Services;
+      const userId = c.get("userId");
+      const { where, path, message, reference } = c.req.valid("json");
+      // Control characters are dropped so the text can't fake extra lines in the log.
+      const text = message.replace(/[\u0000-\u001f\u007f]/g, " ");
+      logActivity(s, {
+        category: "system",
+        level: "error",
+        action: "server_error",
+        actorId: userId,
+        memberId: (await s.accounts.exists(userId)) ? userId : null,
+        detail: `Page ${path} broke (${where === "server" ? "while loading" : "in the browser"}): ${text || "no message"}${reference ? `. Reference ${reference}` : ""}`,
+      });
       return c.body(null, 204);
     })
     .openapi(deleteGuides, async (c) => {

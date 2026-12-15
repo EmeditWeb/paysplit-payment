@@ -124,3 +124,20 @@ export const visitPages = [
   "setup",
 ] as const;
 export const PageVisitInput = z.object({ page: z.enum(visitPages) });
+
+/** A page in the web app that broke, so staff can see what went wrong. Plain text only, kept short. */
+export const CrashReportInput = z.object({
+  where: z.enum(["browser", "server"]),
+  path: z
+    .string()
+    .trim()
+    .max(200)
+    .regex(/^\/[\w\-/.]*$/, "A page path"),
+  message: z.string().trim().max(300),
+  reference: z
+    .string()
+    .trim()
+    .max(64)
+    .regex(/^[\w-]*$/)
+    .optional(),
+});
