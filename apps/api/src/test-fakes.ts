@@ -63,6 +63,8 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
     queued: [] as (EmailInput & { id: string; memberId: string; status: string; tries: number })[],
     sent: [] as { to: string; subject: string; text: string; html: string }[],
     failing: false,
+    /** While set, sending waits for it: a mail server that hasn't answered yet. */
+    stalled: null as Promise<void> | null,
   };
   const twoFactor = new Map<string, TwoFactorRow>();
   const staffNotes: (StaffNotificationInput & { id: string; createdAt: string; readBy: Set<string> })[] = [];
@@ -446,6 +448,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
     mailer: {
       webUrl: "http://localhost:3000",
       send: async (message) => {
+        if (emails.stalled) await emails.stalled;
         if (emails.failing) throw new Error("SMTP refused");
         emails.sent.push(message);
       },

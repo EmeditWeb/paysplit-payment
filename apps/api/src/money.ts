@@ -102,10 +102,11 @@ export function createMoney(
    * later refresh, and an unsent email is retried, so it never throws.
    */
   const changed = (memberId: string) =>
-    Promise.all([
-      s.realtime.publish(memberId).catch(() => log.warn({ memberId }, "realtime: publish failed")),
-      sendEmails(s, memberId, log),
-    ]);
+    s.realtime
+      .publish(memberId)
+      .catch(() => log.warn({ memberId }, "realtime: publish failed"))
+      // Emails go out after the answer: a slow mail server must never hold up the member's screen.
+      .finally(() => s.background(sendEmails(s, memberId, log)));
 
   async function check(reference: string) {
     const found = await s.payments.findPayout(reference);

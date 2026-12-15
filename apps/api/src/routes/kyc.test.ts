@@ -63,6 +63,18 @@ const toFaceStep = async (token?: string, number: string = testIds.bvn) => {
   expect(((await res.json()) as KycState).nextStep).toBe("selfie");
 };
 
+/** A mail server that hasn't answered; call the result to let it answer. */
+function stallMail() {
+  let answer = () => {};
+  fake.emails.stalled = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  return () => {
+    fake.emails.stalled = null;
+    answer();
+  };
+}
+
 describe("KYC", () => {
   it("needs a session", async () => {
     expect((await app.request("/v1/kyc")).status).toBe(401);
@@ -254,6 +266,25 @@ describe("KYC", () => {
       await toFaceStep();
       await startChallenge();
       expect((await sendFrames(3, "good", "application/pdf")).status).toBe(415);
+    });
+
+    it("answers the last try without waiting for the email to be sent", async () => {
+      await toFaceStep();
+      const answer = stallMail();
+      for (let i = 0; i < 3; i++) {
+        await startChallenge();
+        fake.readings.push(
+          liveReading({ live: false }),
+          liveReading({ live: false }),
+          liveReading({ live: false }),
+        );
+        expect((await sendFrames(3)).status).toBe(200);
+      }
+      expect(await get()).toMatchObject({ status: "pending_review", nextStep: "review" });
+      expect(fake.emails.sent).toEqual([]);
+      answer();
+      await fake.settle();
+      expect(fake.emails.sent.map((e) => e.subject)).toEqual(["Your verification is being reviewed"]);
     });
 
     it("hands over to a person after the third failed try", async () => {

@@ -59,10 +59,13 @@ export function createKyc(
 
   /** Tells open pages, and sends any email the change queued. A missed message only means a later refresh. */
   const announce = (memberId: string) =>
-    Promise.all([
-      s.realtime.publish(memberId).catch((err: unknown) => opts.onAccountError?.(err)),
-      sendEmails(s, memberId),
-    ]);
+    s.realtime
+      .publish(memberId)
+      .catch((err: unknown) => opts.onAccountError?.(err))
+      .finally(() =>
+        // Emails go out after the answer: a slow mail server must never hold up the member's screen.
+        s.background(sendEmails(s, memberId)),
+      );
 
   /** Queues an email about the member's verification. The result is saved already, so a failure here is only logged. */
   const emailResult = (memberId: string, email: EmailInput) =>

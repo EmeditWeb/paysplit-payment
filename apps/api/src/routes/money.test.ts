@@ -145,6 +145,25 @@ describe("test salary", () => {
     expect(fake.money.published).toEqual(["user_1"]);
   });
 
+  it("credits a salary without waiting for its email to be sent", async () => {
+    let answer = () => {};
+    fake.emails.stalled = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    await fake.services.email.queue("user_1", {
+      key: "salary:test",
+      subject: "Salary split",
+      body: "Split.",
+      follows: "email",
+    });
+    expect(await service().sendTestSalary(ada, 500_000n)).toEqual({ status: "arrived" });
+    expect(fake.emails.sent).toEqual([]);
+    fake.emails.stalled = null;
+    answer();
+    await fake.settle();
+    expect(fake.emails.sent.map((e) => e.subject)).toEqual(["Salary split"]);
+  });
+
   it("says it is on its way when the provider is slow", async () => {
     fake.services.payments = { ...fake.services.payments, findPayIn: async () => null };
     expect(await service().sendTestSalary(ada, 500_000n)).toEqual({ status: "on_its_way" });
