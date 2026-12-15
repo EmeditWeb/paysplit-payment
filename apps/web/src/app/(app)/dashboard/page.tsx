@@ -28,6 +28,7 @@ export default async function Page() {
         balanceHidden: jar.get(balanceHiddenCookie)?.value === "1",
       }}
       runNow={money.summary.runNow}
+      verified={kyc?.status === "approved"}
       // Only offered in test mode, to verified members, and only once there are rules to run.
       testSalary={!!setup.testAccount && setup.nextStep === "complete" && kyc?.status === "approved"}
     />

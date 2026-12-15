@@ -35,8 +35,11 @@ export function LiveDashboard({
   data,
   testSalary,
   runNow,
+  verified = false,
 }: {
   data: DashboardData;
+  /** Money can move only once identity is verified. */
+  verified?: boolean;
   /** Test mode only. */
   testSalary?: boolean;
   runNow?: MoneySummary["runNow"];
@@ -66,7 +69,7 @@ export function LiveDashboard({
               accountAction: (close) => (
                 <>
                   {testSalary ? <TestSalary received={data.received} onSent={close} /> : null}
-                  <SendMoney />
+                  <SendMoney locked={!verified} />
                 </>
               ),
             }

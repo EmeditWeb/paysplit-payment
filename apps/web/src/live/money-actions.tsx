@@ -79,7 +79,8 @@ const lookupable = (to: string) => {
  * the member's full name shows under the box, like a bank's account name check, so a typo can't send money to the
  * wrong person.
  */
-export function SendMoney() {
+/** `locked` until the member is verified: the button shows faded and says why instead of opening. */
+export function SendMoney({ locked = false }: { locked?: boolean }) {
   const { getToken } = useAuth();
   const router = useRouter();
   const [notice, show] = useNotice("corner");
@@ -155,7 +156,19 @@ export function SendMoney() {
   return (
     <div className="mt-2 grid gap-2">
       {pinDialog}
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button
+        variant="outline"
+        aria-disabled={locked}
+        className={locked ? "opacity-50" : undefined}
+        onClick={() =>
+          locked
+            ? show({
+                tone: "info",
+                title: "Complete your identity verification first. Then you can send money.",
+              })
+            : setOpen(true)
+        }
+      >
         Send to a PaySplit member
       </Button>
       <Modal
