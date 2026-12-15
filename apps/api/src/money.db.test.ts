@@ -1,4 +1,13 @@
-import { beneficiaries, createDb, type Db, eq, ledgerAccounts, members, sql } from "@paysplit/db";
+import {
+  beneficiaries,
+  createDb,
+  type Db,
+  emailOutbox,
+  eq,
+  ledgerAccounts,
+  members,
+  sql,
+} from "@paysplit/db";
 import { accounts, displayBalance } from "@paysplit/domain";
 import { describe, expect, it } from "vitest";
 import { createAccountStore } from "./account-store.js";
@@ -101,6 +110,9 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
         if (err !== undo) throw err;
       });
 
+  const emailsTo = (tx: Db, memberId: string) =>
+    tx.select().from(emailOutbox).where(eq(emailOutbox.memberId, memberId));
+
   const pay = (memberId: string, amountKobo = naira(100_000)) => ({
     reference: `ps-acct-${memberId}`,
     providerReference: `test-${memberId}`,
@@ -123,6 +135,11 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
       expect((await balance(accounts.payoutInFlight)) - flying).toBe(0n);
 
       expect(await store.brokenAccounts()).toEqual([]);
+      // The salary was reported twice but emailed once, and the transfer has its receipt email.
+      expect((await emailsTo(tx, a)).map((e) => e.key.split(":")[0]).sort()).toEqual([
+        "payout-sent",
+        "salary",
+      ]);
 
       const summary = await money.summary(a);
       expect(summary).toMatchObject({
@@ -208,6 +225,9 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
     await rolledBack(async ({ a, money, balance, payee, wallet, settled }, tx) => {
       await money.receive(pay(a));
       expect(await balance(accounts.salary(a))).toBe(naira(80_000));
+      expect((await emailsTo(tx, a)).find((e) => e.key.startsWith("payout-failed:"))).toMatchObject({
+        subject: "Transfer to ADA failed",
+      });
       const [failed] = (await money.transactions(a, { type: "beneficiary" })).data;
       expect(failed).toMatchObject({
         status: "failed",

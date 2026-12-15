@@ -4,6 +4,7 @@ import { createDb, pingDb } from "@paysplit/db";
 import type { Hono } from "hono";
 import { createServices } from "./adapters.js";
 import { type AppEnv, createApp } from "./app.js";
+import { createSmtpMailer } from "./email.js";
 import { loadEnv } from "./env.js";
 import { createLogger } from "./logger.js";
 import { createAbly, noRealtime } from "./providers/ably.js";
@@ -65,6 +66,10 @@ const services =
         testAccount: provider.startTestPayIn ? flutterwaveTestAccount : null,
         cards: createTestCards(),
         idSecrets: createIdSecrets(env.KYC_ENCRYPTION_KEY),
+        mailer:
+          env.SMTP_PASSWORD && env.EMAIL_FROM
+            ? createSmtpMailer({ password: env.SMTP_PASSWORD, from: env.EMAIL_FROM, webUrl: env.WEB_URL })
+            : null,
       })
     : undefined;
 

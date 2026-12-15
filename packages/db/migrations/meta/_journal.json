@@ -120,6 +120,13 @@
       "when": 1797325325076,
       "tag": "0016_event_id",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797331603265,
+      "tag": "0017_email_outbox",
+      "breakpoints": true
     }
   ]
 }

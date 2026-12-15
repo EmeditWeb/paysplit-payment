@@ -10,6 +10,7 @@ import { del, put } from "@vercel/blob";
 import { waitUntil } from "@vercel/functions";
 import { createAccountStore } from "./account-store.js";
 import { createAdminStore } from "./admin-store.js";
+import { createEmailStore } from "./email.js";
 import { createKycStore } from "./kyc-store.js";
 import { createRequestCounter } from "./limits.js";
 import { createMoneyStore } from "./money-store.js";
@@ -54,6 +55,7 @@ export function createServices(
     | "testAccount"
     | "cards"
     | "idSecrets"
+    | "mailer"
   >,
 ): Services {
   const clerk = createClerkClient({ secretKey: opts.clerkSecretKey });
@@ -115,6 +117,8 @@ export function createServices(
     split: createSplitStore(opts.db),
     banks: opts.banks,
     money: createMoneyStore(opts.db),
+    email: createEmailStore(opts.db),
+    mailer: opts.mailer,
     payments: opts.payments,
     realtime: opts.realtime,
     testAccount: opts.testAccount,

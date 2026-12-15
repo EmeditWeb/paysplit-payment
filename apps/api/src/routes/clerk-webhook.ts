@@ -2,6 +2,7 @@ import { verifyWebhook } from "@clerk/backend/webhooks";
 import { AppError, roleFrom } from "@paysplit/contracts";
 import { Hono } from "hono";
 import { logActivity } from "../activity.js";
+import { sendEmails } from "../email.js";
 import type { Env } from "../env.js";
 import type { Services } from "../services.js";
 
@@ -59,7 +60,7 @@ export function clerkWebhookRoutes(services: Services | undefined, env: Env) {
       const sessionId = event.data.id;
       // The device and city can take a few seconds to appear, so the entry is written after Clerk has its answer.
       services.background(
-        services.signInPlace(sessionId).then((place) =>
+        services.signInPlace(sessionId).then(async (place) => {
           logActivity(services, {
             category: "auth",
             action: "sign_in",
@@ -69,8 +70,30 @@ export function clerkWebhookRoutes(services: Services | undefined, env: Env) {
             memberId,
             detail: "Signed in",
             ...place,
-          }),
-        ),
+          });
+          // Members only, only from a device and city not seen before, and once however often Clerk sends it.
+          if (
+            !memberId ||
+            (await services.admin.signedInFromBefore(memberId, place, eventId).catch(() => true))
+          )
+            return;
+          const where = [place.device, place.city && `in ${place.city}`].filter(Boolean).join(" ");
+          const when = new Date().toLocaleString("en-NG", {
+            timeZone: "Africa/Lagos",
+            dateStyle: "medium",
+            timeStyle: "short",
+          });
+          await services.email
+            .queue(memberId, {
+              key: `sign-in:${sessionId}`,
+              subject: "New sign-in to PaySplit",
+              body: `You signed in to PaySplit${where ? ` from ${where}` : ""} on ${when}, Lagos time.\nIf this wasn't you, change your password now and turn on two-factor authentication in Settings, Security.`,
+              link: "/settings",
+              follows: "security",
+            })
+            .then(() => sendEmails(services, memberId))
+            .catch(() => {});
+        }),
       );
     } else if (
       event.type === "session.ended" ||

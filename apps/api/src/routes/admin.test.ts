@@ -150,6 +150,10 @@ describe("deciding a verification", () => {
     expect((await decide({ decision: "approve" })).status).toBe(409);
     expect(status()).toBe("rejected");
     expect(fake.audit).toHaveLength(1);
+    // The member is emailed the decision and the reason, once.
+    expect(fake.emails.sent).toHaveLength(1);
+    expect(fake.emails.sent[0]?.subject).toBe("Your verification wasn't approved");
+    expect(fake.emails.sent[0]?.text).toContain("The ID is not theirs.");
   });
 
   it("no one can approve themselves", async () => {

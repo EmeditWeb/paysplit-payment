@@ -11,13 +11,13 @@ they support. Every naira is accounted for in a double-entry ledger.
 > **Reviewing this project?** Start with the [note for reviewers](docs/NOTE-FOR-REVIEWERS.txt): how to try it, setup commands,
 > how to get an API token, the architectural choices, and why each tool was chosen. The full tool write-up is its own file: [tool choices](docs/TOOL-CHOICES.md). How money must behave is written down in the [financial rules](docs/FINANCIAL_RULES.md).
 
-|                        |                                                                         |
-| ---------------------- | ----------------------------------------------------------------------- |
-| **Status**             | 🟡 Everything below works on the live site except PaySplit's own emails |
-| **Live app**           | <https://paysplits.vercel.app>                                          |
-| **Admin dashboard**    | <https://paysplit-admin.vercel.app>                                     |
-| **API docs (OpenAPI)** | <https://paysplit-api.vercel.app/docs>                                  |
-| **Demo video**         | _coming at the end_                                                     |
+|                        |                                                          |
+| ---------------------- | -------------------------------------------------------- |
+| **Status**             | ✅ Everything below works on the live site, in test mode |
+| **Live app**           | <https://paysplits.vercel.app>                           |
+| **Admin dashboard**    | <https://paysplit-admin.vercel.app>                      |
+| **API docs (OpenAPI)** | <https://paysplit-api.vercel.app/docs>                   |
+| **Demo video**         | _coming at the end_                                      |
 
 ---
 
@@ -114,7 +114,10 @@ requires a staff account. [Staff portal](https://paysplit-admin.vercel.app)
 - **Visibility:** dashboard, cash-flow and salary-partition charts, analytics, split history with per-rule breakdown,
   searchable transaction history, PDF receipts, and statements as PDF or CSV.
 - **Notifications:** in the app, live, pushed from the server: salary received and split, transfers sent or failed, and
-  identity verified. Emails are not built yet.
+  identity verified.
+- **Emails:** the verification result, a receipt for each bank transfer, failed-transfer alerts, salary splits, and
+  sign-ins from a new device. Each is saved in the same database step as the event it describes, sent once, retried by
+  the daily check, and capped at 20 an hour per member. A failed email never touches money.
 - **Settings:** profile, security, signed-in devices, notification preferences, data export.
 
 ### For admins (separate dashboard)

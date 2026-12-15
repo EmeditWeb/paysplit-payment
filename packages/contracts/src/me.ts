@@ -61,7 +61,7 @@ export type NotificationPreferencesPatch = z.infer<typeof NotificationPreference
 
 /** What is stored, with defaults for anything the member never touched. */
 export function notificationPreferencesFrom(stored: unknown): NotificationPreferences {
-  const defaults = { salary: true, security: true, email: false, push: true, sms: false };
+  const defaults = { salary: true, security: true, email: true, push: true, sms: false };
   const saved = NotificationPreferences.partial().safeParse(stored);
   return { ...defaults, ...(saved.success ? saved.data : {}) };
 }

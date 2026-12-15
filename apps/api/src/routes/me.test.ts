@@ -48,7 +48,7 @@ describe("GET /v1/me", () => {
       role: "customer",
       onboarding: "setup",
       avatar: null,
-      notifications: { salary: true, security: true, email: false, push: true, sms: false },
+      notifications: { salary: true, security: true, email: true, push: true, sms: false },
     });
   });
 

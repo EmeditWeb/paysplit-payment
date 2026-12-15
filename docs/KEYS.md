@@ -134,6 +134,12 @@ Flutterwave only accepts payouts from listed addresses, and Vercel's address cha
 3. Add that proxy's address in Flutterwave under **Settings → IP Whitelisting**.
 4. Add `PAYOUT_PROXY` to the `paysplit-api` project on Vercel as a **Secret**, then redeploy.
 
+### 7a. ZeptoMail (email) → `SMTP_PASSWORD`, `EMAIL_FROM`
+
+Talent Nation's role brief gives an SMTP login for ZeptoMail. `SMTP_PASSWORD` is its password (the user name is always
+`emailapikey`). `EMAIL_FROM` is the sender, for example `PaySplit <noreply@talentnation.ai>`; it must be on a domain
+verified in that ZeptoMail account. Without them, emails wait in the queue and are sent once the keys are added.
+
 ### 8. Vercel (hosting): no key in `.env`
 
 1. Go to <https://vercel.com/signup> and sign up **with GitHub, using the EmeditWeb account**.

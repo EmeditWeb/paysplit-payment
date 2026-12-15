@@ -486,6 +486,7 @@ const auditLabels = {
   provider_down: "Provider not answering",
   daily_check: "Daily check",
   webhook_refused: "Webhook refused",
+  email_failed: "Email not sent",
 } as const satisfies Record<AuditEntry["action"], string>;
 
 /** The log's sections, in order, as in the filter chips. */

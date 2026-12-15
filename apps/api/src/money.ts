@@ -7,6 +7,7 @@ import {
 import type { Notification } from "@paysplit/db";
 import { isPayday, lagosMonthStart, type PayIn } from "@paysplit/domain";
 import { logActivity } from "./activity.js";
+import { sendEmails } from "./email.js";
 import type { Logger } from "./logger.js";
 import {
   type ClerkMember,
@@ -96,9 +97,15 @@ export function createMoney(
   const later = (what: string, work: Promise<unknown>) =>
     s.background(work.catch((err: unknown) => log.error({ err }, `${what}: failed after the answer`)));
 
-  /** Tells the member's open pages to reload. A missed message only means a later refresh, so it never throws. */
+  /**
+   * Tells the member's open pages to reload, and sends any emails the change queued. A missed message only means a
+   * later refresh, and an unsent email is retried, so it never throws.
+   */
   const changed = (memberId: string) =>
-    s.realtime.publish(memberId).catch(() => log.warn({ memberId }, "realtime: publish failed"));
+    Promise.all([
+      s.realtime.publish(memberId).catch(() => log.warn({ memberId }, "realtime: publish failed")),
+      sendEmails(s, memberId, log),
+    ]);
 
   async function check(reference: string) {
     const found = await s.payments.findPayout(reference);
@@ -388,12 +395,15 @@ export function createMoney(
       if (brokenAccounts.length) log.error({ brokenAccounts }, "daily check: ledger does not add up");
       const paydaySalaries = await payTestSalaries();
       const purged = await s.admin.purgeOldLogs().catch(() => 0);
+      // Emails a stopped instance left half sent are given up rather than risk sending twice; the rest are retried.
+      const abandoned = await s.email.abandonStuck().catch(() => 0);
+      const emails = await sendEmails(s, null, log);
       logActivity(s, {
         category: "system",
         level: failed || brokenAccounts.length ? "error" : "info",
         action: "daily_check",
         memberId: null,
-        detail: `Checked ${payIns.length} salaries (${failed} failed) and ${payouts} transfers. ${brokenAccounts.length ? `${brokenAccounts.length} ledger accounts don't add up.` : "The ledger adds up."} ${paydaySalaries} payday test salaries sent. ${purged} log entries older than 90 days removed.`,
+        detail: `Checked ${payIns.length} salaries (${failed} failed) and ${payouts} transfers. ${brokenAccounts.length ? `${brokenAccounts.length} ledger accounts don't add up.` : "The ledger adds up."} ${paydaySalaries} payday test salaries sent. ${emails} waiting emails sent${abandoned ? `, ${abandoned} given up` : ""}. ${purged} log entries older than 90 days removed.`,
       });
       return {
         payIns: payIns.length,

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { createAccountStore } from "./account-store.js";
 import { createAdminStore } from "./admin-store.js";
 import { createApp } from "./app.js";
+import { createEmailStore } from "./email.js";
 import { loadEnv } from "./env.js";
 import { createKycStore } from "./kyc-store.js";
 import { createRequestCounter } from "./limits.js";
@@ -27,7 +28,8 @@ const ngn = (naira: number) => ({ amountMinor: naira * 100, currency: "NGN" });
  * get paid, see the split and download the receipt. Only the outside companies are played by stand-ins. Everything
  * is rolled back. Skipped when DATABASE_URL is not set.
  */
-describe.skipIf(!url)("from sign-up to receipt", { timeout: 90_000 }, () => {
+// A long walk through the real API, with hundreds of database round trips, so it gets a generous time limit.
+describe.skipIf(!url)("from sign-up to receipt", { timeout: 240_000 }, () => {
   const rolledBack = (work: (tx: Db) => Promise<void>) =>
     createDb(url as string)
       .transaction(async (t) => {
@@ -67,6 +69,7 @@ describe.skipIf(!url)("from sign-up to receipt", { timeout: 90_000 }, () => {
       kyc: createKycStore(tx),
       split: createSplitStore(tx),
       money: createMoneyStore(tx),
+      email: createEmailStore(tx),
     };
     const app = createApp({
       env: loadEnv({ LOG_LEVEL: "silent", NODE_ENV: "test", FLUTTERWAVE_WEBHOOK_HASH: hash }),

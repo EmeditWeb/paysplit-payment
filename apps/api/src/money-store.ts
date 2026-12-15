@@ -33,6 +33,7 @@ import {
   runStatus,
   type SplitPlan,
 } from "@paysplit/domain";
+import { type EmailInput, queueEmail } from "./email.js";
 import { type MoneyStore, NotEnoughMoney, type SplitPartRow, type TransactionRow } from "./services.js";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -58,11 +59,17 @@ async function lockBalance(tx: Tx, key: string): Promise<bigint> {
   return row ? displayBalance(key, row.netDebitKobo) : 0n;
 }
 
+/**
+ * An in-app alert, plus an email when `email` is given. Both are written in the caller's transaction, so neither can
+ * describe money that didn't move. The email has its own switch, so turning off salary alerts in the app doesn't stop it.
+ */
 async function notify(
   tx: Tx | Db,
   memberId: string,
   n: { kind: "salary" | "transfer" | "failed" | "account"; title: string; body: string },
+  email?: Omit<EmailInput, "subject">,
 ) {
+  if (email) await queueEmail(tx, memberId, { subject: n.title, ...email });
   if (n.kind === "salary" || n.kind === "transfer") {
     const [member] = await tx
       .select({ preferences: members.notificationPreferences })
@@ -314,11 +321,21 @@ export function createMoneyStore(db: Db): MoneyStore {
           availableKobo: salary.amountKobo,
           plan: result,
         });
-        await notify(tx, p.memberId, {
-          kind: "salary",
-          title: `Salary received: ${show(salary.amountKobo)}`,
-          body: splitMessage(result),
-        });
+        await notify(
+          tx,
+          p.memberId,
+          {
+            kind: "salary",
+            title: `Salary received: ${show(salary.amountKobo)}`,
+            body: splitMessage(result),
+          },
+          {
+            key: `salary:${salary.id}`,
+            body: `Your salary of ${show(salary.amountKobo)} arrived and was split.\n${splitMessage(result)}`,
+            link: "/transactions",
+            follows: "email",
+          },
+        );
         return "received";
       });
     },
@@ -411,7 +428,13 @@ export function createMoneyStore(db: Db): MoneyStore {
     async settlePayout(reference, result) {
       return db.transaction(async (tx) => {
         const [found] = await tx
-          .select({ item: splitItems, run: splitRuns, name: beneficiaries.name })
+          .select({
+            item: splitItems,
+            run: splitRuns,
+            name: beneficiaries.name,
+            bankName: beneficiaries.bankName,
+            accountNumber: beneficiaries.accountNumber,
+          })
           .from(splitItems)
           .innerJoin(splitRuns, eq(splitRuns.id, splitItems.runId))
           .innerJoin(beneficiaries, eq(beneficiaries.id, splitItems.beneficiaryId))
@@ -419,6 +442,7 @@ export function createMoneyStore(db: Db): MoneyStore {
           .for("update", { of: [splitItems, splitRuns] });
         if (!found) return null;
         const { item, run, name } = found;
+        const account = `${found.bankName}, account ending ${found.accountNumber.slice(-4)}`;
         // Already settled: the same answer arriving twice changes nothing.
         if (item.status !== "in_flight") return null;
         const memberId = run.memberId;
@@ -433,11 +457,21 @@ export function createMoneyStore(db: Db): MoneyStore {
             entries.settlePayout({ reference: `settle:${reference}`, amountKobo: item.amountKobo }),
             link,
           );
-          await notify(tx, memberId, {
-            kind: "transfer",
-            title: `${show(item.amountKobo)} sent to ${name}`,
-            body: "The bank transfer was successful.",
-          });
+          await notify(
+            tx,
+            memberId,
+            {
+              kind: "transfer",
+              title: `${show(item.amountKobo)} sent to ${name}`,
+              body: "The bank transfer was successful.",
+            },
+            {
+              key: `payout-sent:${reference}`,
+              body: `${show(item.amountKobo)} reached ${name} (${account}). Your receipt is in PaySplit.`,
+              link: "/transactions",
+              follows: "email",
+            },
+          );
         } else {
           await lockBalance(tx, accounts.salary(memberId));
           await post(
@@ -449,11 +483,21 @@ export function createMoneyStore(db: Db): MoneyStore {
             }),
             link,
           );
-          await notify(tx, memberId, {
-            kind: "failed",
-            title: `Transfer to ${name} failed`,
-            body: `${show(item.amountKobo)} is back in your salary account. You can run the split again.`,
-          });
+          await notify(
+            tx,
+            memberId,
+            {
+              kind: "failed",
+              title: `Transfer to ${name} failed`,
+              body: `${show(item.amountKobo)} is back in your salary account. You can run the split again.`,
+            },
+            {
+              key: `payout-failed:${reference}`,
+              body: `The bank transfer of ${show(item.amountKobo)} to ${name} (${account}) failed. The money is back in your salary account, and you can run the split again.`,
+              link: "/transactions",
+              follows: "always",
+            },
+          );
           // Saved with the refund, so staff hear about every failure that happened, and only those.
           await tx.insert(staffNotifications).values({
             kind: "payout_failed",

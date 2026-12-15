@@ -134,6 +134,7 @@ export const logActions = [
   "provider_down",
   "daily_check",
   "webhook_refused",
+  "email_failed",
 ] as const;
 
 export const AuditEntry = z.object({

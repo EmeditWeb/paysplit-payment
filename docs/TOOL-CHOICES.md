@@ -149,9 +149,22 @@ an event to Ably. Each member gets an hour-long token that can only listen, and 
 **Considered:** Pusher (similar; Ably's capability-scoped tokens fit per-user channels better), Supabase Realtime and
 Convex (both require moving off Neon), server-sent events from Vercel functions (connections time out on serverless).
 
-## Email: not built yet
+## Email: ZeptoMail SMTP, through Talent Nation's account ✅
 
-Clerk sends the sign-up and security codes. PaySplit's own emails (salary received, monthly summary) are planned with Resend.
+Clerk sends the sign-up and security codes. PaySplit's own emails go through [ZeptoMail](https://www.zoho.com/zeptomail/)
+(Zoho's service for app email), with the SMTP login Talent Nation gave candidates, sent by
+[Nodemailer](https://nodemailer.com/). The talentnation.ai domain is verified with ZeptoMail and its DMARC policy rejects
+unauthenticated mail, so these emails pass authentication instead of looking like spoofs.
+
+**How it works:** an email is saved to an `email_outbox` table in the same transaction as the money movement or decision
+it describes, with a unique key per event. It's sent right after the change commits, and the daily check retries what
+failed (3 tries, then logged as a system warning). So an email can't describe something that rolled back, the same event
+is never emailed twice, and email trouble never affects money. Every email says it's test mode, shows only the last 4
+digits of account numbers, and links into the app instead of attaching receipts.
+
+**Considered:** Resend and Brevo (both need our own verified domain to avoid spam folders; we have none), Gmail SMTP (a
+personal mailbox isn't meant for app mail and often lands in spam). **Trade-off:** the account is shared with other
+candidates, so volume is kept low (20 an hour per member) and a paused account would only delay emails.
 
 ## Rate limiting: Postgres ✅ 🔁
 

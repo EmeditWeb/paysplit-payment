@@ -18,6 +18,7 @@ import {
   normalizeNigerianPhone,
   promptText,
 } from "@paysplit/domain";
+import { type EmailInput, sendEmails } from "./email.js";
 import {
   type ClerkMember,
   IdAlreadyApproved,
@@ -56,9 +57,23 @@ export function createKyc(
 ) {
   const now = opts.now ?? (() => new Date());
 
-  /** Tells open admin pages. A missed message only means they show it on the next load. */
+  /** Tells open pages, and sends any email the change queued. A missed message only means a later refresh. */
   const announce = (memberId: string) =>
-    s.realtime.publish(memberId).catch((err: unknown) => opts.onAccountError?.(err));
+    Promise.all([
+      s.realtime.publish(memberId).catch((err: unknown) => opts.onAccountError?.(err)),
+      sendEmails(s, memberId),
+    ]);
+
+  /** Queues an email about the member's verification. The result is saved already, so a failure here is only logged. */
+  const emailResult = (memberId: string, email: EmailInput) =>
+    s.email.queue(memberId, email).catch((err: unknown) => opts.onAccountError?.(err));
+  const verifiedEmail = (key: string): EmailInput => ({
+    key,
+    subject: "Your identity is verified",
+    body: "Your identity check passed. Your salary account is being set up, and its number will be in PaySplit for you to give your employer. You can now set up how your salary is split.",
+    link: "/dashboard",
+    follows: "always",
+  });
 
   /** The admin bell. A failure here never stops the member's own check. */
   const tellStaff = (n: StaffNotificationInput) =>
@@ -238,7 +253,17 @@ export function createKyc(
           .replace("your face check", "their face check")
           .replace(", so a person will review it.", ". Open their verification to decide."),
       });
+    if (decision.status === "pending_review")
+      await emailResult(member.id, {
+        key: `kyc:${check.id}:review:${attempt}`,
+        subject: "Your verification is being reviewed",
+        body: "We couldn't confirm your face check automatically, so a person will review it. We'll email you when they decide.",
+        link: "/dashboard",
+        follows: "always",
+      });
     else if (decision.status === "approved")
+      await emailResult(member.id, verifiedEmail(`kyc:${check.id}:approved`));
+    if (decision.status === "approved")
       await tellStaff({
         kind: "kyc_approved",
         memberId: member.id,
@@ -302,9 +327,28 @@ export function createKyc(
       });
     if (!saved) throw conflict(decided);
     if (status !== "approved") {
+      await emailResult(
+        memberId,
+        status === "rejected"
+          ? {
+              key: `kyc:${check.id}:rejected`,
+              subject: "Your verification wasn't approved",
+              body: `A person reviewed your verification and couldn't approve it.\nReason: ${reason ?? "Not given."}`,
+              link: "/dashboard",
+              follows: "always",
+            }
+          : {
+              key: `kyc:${check.id}:retry:${check.selfieAttempts}`,
+              subject: "Please try your verification again",
+              body: `A person reviewed your verification and asked you to try the face check again.\nReason: ${reason ?? "Not given."}`,
+              link: "/dashboard",
+              follows: "always",
+            },
+      );
       await announce(memberId);
       return;
     }
+    await emailResult(memberId, verifiedEmail(`kyc:${check.id}:approved`));
     await welcome(member);
     // The decision is saved, so failing to announce it must not look like it failed.
     await s.money

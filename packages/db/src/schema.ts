@@ -382,6 +382,7 @@ export const auditActions = [
   "provider_down",
   "daily_check",
   "webhook_refused",
+  "email_failed",
 ] as const;
 
 /**
@@ -433,6 +434,33 @@ export const notifications = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("notifications_member").on(t.memberId, t.createdAt)],
+);
+
+/**
+ * Emails waiting to be sent, or already sent. A money email is written in the same transaction as the money movement,
+ * so it can never describe something that rolled back. `key` names the event, so the same event is emailed once.
+ */
+export const emailOutbox = pgTable(
+  "email_outbox",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => members.id),
+    key: text("key").notNull().unique(),
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    /** A path in the web app, such as /transactions, shown as a button. */
+    link: text("link"),
+    status: text("status", { enum: ["pending", "sending", "sent", "failed"] })
+      .notNull()
+      .default("pending"),
+    tries: integer("tries").notNull().default(0),
+    error: text("error"),
+    createdAt: createdAt(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+  },
+  (t) => [index("email_outbox_member").on(t.memberId, t.status)],
 );
 
 /**

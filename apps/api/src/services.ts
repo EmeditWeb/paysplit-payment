@@ -30,6 +30,7 @@ import type {
   SalaryAccountProvider,
   VerificationProvider,
 } from "@paysplit/domain";
+import type { EmailStore, Mailer } from "./email.js";
 import type { IdSecrets } from "./secrets.js";
 
 export type StaffNotificationInput = {
@@ -105,6 +106,10 @@ export type Services = {
   salaryAccounts: SalaryAccountProvider;
   split: SplitStore;
   money: MoneyStore;
+  /** Emails waiting to be sent, and those sent. */
+  email: EmailStore;
+  /** Null when email isn't set up: emails then wait in the queue. */
+  mailer: Mailer | null;
   payments: Payments;
   /**
    * Lets work go on after the answer was sent. On Vercel an instance may otherwise stop with the answer. It must be safe
@@ -252,6 +257,12 @@ export type AdminStore = {
   ): Promise<PageOf<Omit<AuditRow, "eventId"> & { memberName: string | null }>>;
   /** Entries in each section over the last 90 days, for the filter chips. */
   logCounts(memberId: string | null): Promise<Record<AuditRow["category"], number>>;
+  /** Whether the member signed in from this device and city before, not counting the sign-in with this event id. */
+  signedInFromBefore(
+    memberId: string,
+    place: { device: string | null; city: string | null },
+    eventId: string | undefined,
+  ): Promise<boolean>;
   /** Deletes entries older than 90 days, except staff actions. Returns how many went. */
   purgeOldLogs(): Promise<number>;
   recordAudit(entry: NewAudit): Promise<void>;
