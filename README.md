@@ -115,10 +115,8 @@ requires a staff account. [Staff portal](https://paysplit-admin.vercel.app)
   searchable transaction history, PDF receipts, and statements as PDF or CSV.
 - **Notifications:** in the app, live, pushed from the server: salary received and split, transfers sent or failed, and
   identity verified.
-- **Emails:** a welcome, the verification result, receipts for bank transfers and transfers between members (to both
-  sides), failed-transfer alerts, salary splits, a reminder the day before payday, a monthly summary on the 1st, sign-ins
-  from a new device, and security changes (two-factor, payment PIN set, changed or locked). Each is saved in the same database step as the event it describes, sent once, retried by
-  the daily check, and capped at 20 an hour per member. A failed email never touches money.
+- **Emails:** 12 kinds, from a welcome to a monthly summary, sent from Talent Nation's verified domain through
+  ZeptoMail. See [How emails work](#how-emails-work).
 - **Settings:** profile, security, signed-in devices, notification preferences, data export.
 
 ### For admins (separate dashboard)
@@ -218,6 +216,44 @@ Flutterwave until the payment is confirmed. Test payouts finish after about a mi
 
 **Fees:** Flutterwave's fees are PaySplit's cost. Members are credited the full amount sent, and fees are not yet in the ledger.
 
+### How emails work
+
+PaySplit sends email through **ZeptoMail** (by Zoho) over SMTP, from `noreply@talentnation.ai`. Talent Nation's domain
+is verified with ZeptoMail (SPF, DKIM, DMARC), so the emails land in the inbox, not spam. Sign-up and security codes
+are sent by Clerk, not by PaySplit.
+
+| Email                                         | When it is sent                                            | Member can turn it off |
+| --------------------------------------------- | ---------------------------------------------------------- | ---------------------- |
+| Welcome                                       | Once, at sign-up                                           | Email switch           |
+| Verification approved, in review, or rejected | When the face check or a staff member decides              | No, always sent        |
+| Salary received and split                     | When a salary lands, with any rules that were skipped      | Email switch           |
+| Bank transfer receipt                         | When a transfer to a bank account succeeds                 | Email switch           |
+| Bank transfer failed                          | When a transfer fails and the money returns                | No, always sent        |
+| Money sent to a member                        | To the sender, after a transfer between members            | Email switch           |
+| Money received from a member                  | To the recipient, after a transfer between members         | Email switch           |
+| Payday reminder                               | The day before payday, if this month's salary hasn't come  | Email switch           |
+| Monthly summary                               | On the 1st: received, moved to wallets, paid out, failed   | Email switch           |
+| New sign-in                                   | A sign-in from a device or city not seen before            | Security switch        |
+| Security change                               | Two-factor on or off, new backup codes, PIN set or changed | Security switch        |
+| Payments locked                               | After 5 wrong payment PINs                                 | No, always sent        |
+
+**How an email is sent:**
+
+1. **Saved with the event.** The email is written to an `email_outbox` table in the same database transaction as the
+   payment or change it describes. If the payment rolls back, so does the email. Each has a unique key (for example
+   `payout-failed:<reference>`), so a repeated webhook or job never queues it twice.
+2. **Sent after the answer.** Once the change is saved, the API sends waiting emails in the background. A slow or
+   failed email never delays or undoes a payment.
+3. **Retried.** The daily check sends anything still waiting. After 3 failed tries the email is marked failed and
+   staff see "Email not sent" in the activity log.
+4. **Limited.** At most 20 emails an hour per member, so a bug can't flood anyone.
+
+**Safe content:** everything in the email is escaped, subjects can't carry extra headers, links only point to the
+PaySplit site, bank accounts show only the last 4 digits, ID numbers are never sent, and logs never hold an address or
+an email body. Every email says it's test mode.
+
+Code: [`apps/api/src/email.ts`](apps/api/src/email.ts). Why ZeptoMail: [docs/TOOL-CHOICES.md](docs/TOOL-CHOICES.md).
+
 Full plan: [docs/PLAN.md](docs/PLAN.md).
 
 ---
@@ -242,6 +278,7 @@ flowchart LR
     PS[Flutterwave test mode<br/>accounts, pay-ins, transfers]
     DJ[Dojah sandbox<br/>BVN/NIN + liveness]
     LX[Face++<br/>face reading]
+    ZM[ZeptoMail<br/>email]
   end
   W & A & M -->|REST /v1| API
   W & A & M -.->|subscribe| RT
@@ -252,6 +289,7 @@ flowchart LR
   API --> PS
   API --> DJ
   API --> LX
+  API --> ZM
   PS -->|webhooks| API
 ```
 
@@ -261,6 +299,8 @@ flowchart LR
 - **Providers sit behind interfaces.** The core (split engine, ledger, scheduler) never imports a vendor SDK.
   `PaymentProvider` and `VerificationProvider` interfaces have Flutterwave and Dojah adapters.
   Swapping a provider means writing one adapter.
+- **Emails go through an outbox.** Each email is saved with the event it describes and sent after, so it can never
+  describe money that didn't move, and never goes out twice.
 - **No polling.** Clients never re-fetch on a timer. When data changes, the backend pushes an event and the client refreshes just that data.
 - **Anything can stop half way and still finish.** Each step is saved before the next one starts, so a repeated webhook,
   the daily check or the member's next visit picks up where it stopped.
@@ -373,6 +413,7 @@ work unless they carry the secret. Sign-in attempts are limited by Clerk.
 | Realtime        | Ably                                                                                           |
 | KYC             | Dojah (sandbox), Face++ for reading faces                                                      |
 | Payments        | Flutterwave (test mode)                                                                        |
+| Email           | ZeptoMail (Zoho) over SMTP with Nodemailer, from Talent Nation's verified domain               |
 | Logs            | pino structured logs with private fields removed, health and readiness checks                  |
 | Rate limiting   | Counters in Postgres                                                                           |
 | Testing         | Vitest, fast-check                                                                             |
