@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 
 export type CameraHandle = {
   /** The current frame as a JPEG of at most 720px, or null if the camera isn't playing. */
@@ -24,9 +24,9 @@ export const LiveCamera = forwardRef<CameraHandle, { onError: (message: string) 
     const [playing, setPlaying] = useState(false);
     /** The phone refused to play the camera by itself, so the member needs to tap it. */
     const [blocked, setBlocked] = useState(false);
-    const play = () => {
+    const play = useCallback(() => {
       void video.current?.play().catch(() => setBlocked(true));
-    };
+    }, []);
 
     useEffect(() => {
       let stream: MediaStream | null = null;
@@ -65,7 +65,7 @@ export const LiveCamera = forwardRef<CameraHandle, { onError: (message: string) 
         stopped = true;
         for (const t of stream?.getTracks() ?? []) t.stop();
       };
-    }, [onError]);
+    }, [onError, play]);
 
     useImperativeHandle(ref, () => ({
       async capture() {
