@@ -266,7 +266,7 @@ export function LiveKyc({ initial, loadError }: { initial: KycState | null; load
     const frame = await camera.current?.capture();
     if (!frame)
       return fail(
-        "Your camera isn't running. Tap the picture to start it, or allow camera access, then try again.",
+        "The camera picture wasn't live, so this shot wasn't taken. If you see a play button, tap the picture, then take this shot again.",
       );
     frames.current.push(frame);
     if (frames.current.length < challenge.prompts.length) {
