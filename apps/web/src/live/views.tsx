@@ -251,6 +251,7 @@ export function LiveKyc({ initial, loadError }: { initial: KycState | null; load
   async function capture() {
     if (!challenge) {
       say(""); // Phones only allow speech that starts from a tap, so open the voice now for the instructions to come.
+      camera.current?.start(); // and iPhones in Low Power Mode only play the camera after a tap.
       setSubmitting(true);
       try {
         setChallenge(await kycApi.challenge(await getToken()));
@@ -263,7 +264,10 @@ export function LiveKyc({ initial, loadError }: { initial: KycState | null; load
       return;
     }
     const frame = await camera.current?.capture();
-    if (!frame) return fail("Your camera isn't ready yet. Allow camera access and try again.");
+    if (!frame)
+      return fail(
+        "Your camera isn't running. Tap the picture to start it, or allow camera access, then try again.",
+      );
     frames.current.push(frame);
     if (frames.current.length < challenge.prompts.length) {
       setChallenge({ ...challenge }); // shows the next instruction
