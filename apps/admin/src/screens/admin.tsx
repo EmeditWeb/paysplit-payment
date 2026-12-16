@@ -910,9 +910,9 @@ export function AdminUsers({
       key: "action",
       label: "Action",
       render: (member) => (
-        <div className="flex flex-wrap items-center justify-end gap-x-1">
+        <div className="flex flex-nowrap items-center justify-end gap-2">
           {onPay && canBePaid(member) ? (
-            <Button size="sm" className="px-2 text-xs" onClick={() => onPay(member)}>
+            <Button size="sm" className="h-11! whitespace-nowrap px-3! text-xs" onClick={() => onPay(member)}>
               Pay salary
             </Button>
           ) : member.salaryReceived.amountMinor > 0 ? (
