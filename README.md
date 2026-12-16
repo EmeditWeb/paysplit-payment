@@ -17,7 +17,16 @@ they support. Every naira is accounted for in a double-entry ledger.
 | **Live app**           | <https://paysplits.vercel.app>                           |
 | **Admin dashboard**    | <https://paysplit-admin.vercel.app>                      |
 | **API docs (OpenAPI)** | <https://paysplit-api.vercel.app/docs>                   |
-| **Demo video**         | _coming at the end_                                      |
+| **Demo video**         | [Watch below](#demo-video), about 10 minutes             |
+
+---
+
+## Demo video
+
+A walkthrough of PaySplit: verifying identity, payday and the split, the email that follows, the admin dashboard,
+and the engineering decisions behind it. Press play below.
+
+https://github.com/user-attachments/assets/a02365ff-057a-46e4-8c2a-ae6801f27c93
 
 ---
 
