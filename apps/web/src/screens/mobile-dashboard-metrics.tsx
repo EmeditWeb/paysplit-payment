@@ -5,6 +5,7 @@ import { balanceHiddenCookie } from "./balance-cookie";
 import { dashboardMoney } from "./dashboard-financials";
 import { MobilePager } from "./mobile-app-frame";
 import type { DashboardData } from "./overview";
+import { RollingNumber } from "./rolling-number";
 import { focus, formatDate } from "./shared";
 
 function BalanceVisibility({ hidden, onToggle }: { hidden: boolean; onToggle: () => void }) {
@@ -48,7 +49,7 @@ function MobileMetric({
   headerAction,
 }: {
   title: string;
-  value: string;
+  value: ReactNode;
   children: ReactNode;
   headerAction?: ReactNode;
 }) {
@@ -78,7 +79,7 @@ function DesktopMetric({
   href,
 }: {
   title: string;
-  value: string;
+  value: ReactNode;
   children: ReactNode;
   headerAction?: ReactNode;
   href?: string;
@@ -138,7 +139,11 @@ export function DashboardMetrics({ data, onProfile }: { data: DashboardData; onP
       key: "balance",
       label: "salary account balance",
       content: (
-        <MobileMetric title="Salary Account Balance" value={balance} headerAction={visibility}>
+        <MobileMetric
+          title="Salary Account Balance"
+          value={<RollingNumber value={balance} />}
+          headerAction={visibility}
+        >
           <span className="min-w-0 [overflow-wrap:anywhere]">{detail}</span>
           <button
             type="button"
@@ -155,7 +160,10 @@ export function DashboardMetrics({ data, onProfile }: { data: DashboardData; onP
       key: "wallets",
       label: "wallet balance",
       content: (
-        <MobileMetric title="Total in Wallets" value={dashboardMoney(data.walletBalance)}>
+        <MobileMetric
+          title="Total in Wallets"
+          value={<RollingNumber value={dashboardMoney(data.walletBalance)} />}
+        >
           <span>Active Wallets</span>
           <span>{data.wallets.data.length}</span>
         </MobileMetric>
@@ -165,7 +173,10 @@ export function DashboardMetrics({ data, onProfile }: { data: DashboardData; onP
       key: "allocation",
       label: "split allocation",
       content: (
-        <MobileMetric title="Split Allocation" value={dashboardMoney(data.allocated)}>
+        <MobileMetric
+          title="Split Allocation"
+          value={<RollingNumber value={dashboardMoney(data.allocated)} />}
+        >
           <span>Allocation Rate</span>
           <span className="font-medium text-primary-700">{formatPercent(allocationRate)} of Salary</span>
         </MobileMetric>
@@ -187,7 +198,11 @@ export function DashboardMetrics({ data, onProfile }: { data: DashboardData; onP
     <div className="min-w-0 max-md:relative max-md:z-10 max-md:-mt-9">
       <MobilePager label="Salary summary" slides={slides} stableHeight />
       <div className="hidden gap-5 md:grid md:grid-cols-2 lg:grid-cols-[minmax(0,1.46fr)_repeat(3,minmax(0,1fr))]">
-        <DesktopMetric title="Salary Account Balance" value={balance} headerAction={visibility}>
+        <DesktopMetric
+          title="Salary Account Balance"
+          value={<RollingNumber value={balance} />}
+          headerAction={visibility}
+        >
           <span>{detail}</span>
           <button
             type="button"
@@ -198,7 +213,11 @@ export function DashboardMetrics({ data, onProfile }: { data: DashboardData; onP
             View Account Details
           </button>
         </DesktopMetric>
-        <DesktopMetric title="Split Allocation" value={dashboardMoney(data.allocated)} href="/split-rules">
+        <DesktopMetric
+          title="Split Allocation"
+          value={<RollingNumber value={dashboardMoney(data.allocated)} />}
+          href="/split-rules"
+        >
           <span>{data.parts.length ? "Allocation Rate" : "No set rule"}</span>
           {data.parts.length ? (
             <span className="text-success">
@@ -209,7 +228,7 @@ export function DashboardMetrics({ data, onProfile }: { data: DashboardData; onP
         </DesktopMetric>
         <DesktopMetric
           title="Total in Wallets"
-          value={dashboardMoney(data.walletBalance)}
+          value={<RollingNumber value={dashboardMoney(data.walletBalance)} />}
           href="/destinations"
         >
           <span>Active wallets</span>
