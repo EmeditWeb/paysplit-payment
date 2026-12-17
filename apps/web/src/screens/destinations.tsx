@@ -60,6 +60,14 @@ function walletAppearance(wallet: Wallet) {
   return walletColors[wallet.tone];
 }
 
+/**
+ * Draws a wallet's balance in the space left beside its one-line name: 28px when it fits, smaller as the figure grows,
+ * so even ₦1,000,000,000 stays on the top row. 100cqi is the width of that space; a digit is about 0.6em wide.
+ */
+function balanceFit(text: string) {
+  return { fontSize: `min(28px, calc(100cqi / ${(text.length * 0.6).toFixed(1)}))` };
+}
+
 export function WalletCards({ wallets }: { wallets: readonly Wallet[] }) {
   const slides = wallets.map((wallet) => ({
     key: wallet.id,
@@ -110,21 +118,26 @@ export function WalletCards({ wallets }: { wallets: readonly Wallet[] }) {
               key={wallet.id}
               className={`grid min-w-0 content-start rounded-[20px] bg-linear-to-b to-surface p-5 xl:p-[30px] ${appearance.surface}`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex shrink-0 items-center gap-2.5">
                   <span
                     className={`grid size-[52px] shrink-0 place-items-center rounded-lg text-white [&>svg]:size-8 ${appearance.icon}`}
                   >
                     <WalletSymbol category={wallet.category} />
                   </span>
-                  <div className="min-w-0">
-                    <h3 className="text-base font-medium [overflow-wrap:anywhere]">{wallet.name}</h3>
+                  <div>
+                    <h3 className="text-sm font-medium whitespace-nowrap">{wallet.name}</h3>
                     <p className="text-xs text-field-hint">{wallet.category}</p>
                   </div>
                 </div>
-                <p className="text-[28px] leading-tight tabular-nums [overflow-wrap:anywhere]">
-                  {dashboardMoney(wallet.balance)}
-                </p>
+                <div className="@container min-w-0 flex-1 text-right">
+                  <p
+                    className="whitespace-nowrap leading-tight tabular-nums"
+                    style={balanceFit(dashboardMoney(wallet.balance))}
+                  >
+                    {dashboardMoney(wallet.balance)}
+                  </p>
+                </div>
               </div>
               <div className="mt-8 min-h-[52px]">
                 <div className="mb-2 flex flex-wrap justify-between gap-2 text-xs text-field-hint">
