@@ -108,7 +108,7 @@ const routes = {
     tags,
     summary: "Run Now: split what is left of the newest salary",
     description:
-      "Runs active rules that have not already paid out of the newest salary, so repeating it never pays a rule twice. The summary's runNow shows what it will do.",
+      "Runs active rules that have not already paid out of the newest salary, so repeating it never pays a rule twice. The summary's runNow shows what it will do, and how much of it comes from what is left of the newest salary (fromSalary) and from older money in the salary account (fromBalance).",
     security,
     responses: {
       200: ok("The money after the run", MoneySummary),

@@ -252,7 +252,11 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
         status: "failed",
         reason: expect.stringContaining("back in your salary"),
       });
-      expect((await money.summary(a)).runNow.parts).toMatchObject([{ name: "ADA" }]);
+      expect((await money.summary(a)).runNow).toMatchObject({
+        parts: [{ name: "ADA" }],
+        fromSalary: { amountMinor: 3_000_000 },
+        fromBalance: { amountMinor: 0 },
+      });
 
       await tx
         .update(beneficiaries)
@@ -265,6 +269,30 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
       await expect(money.runNow(a)).rejects.toMatchObject({ code: "CONFLICT" });
       expect(await balance(accounts.salary(a))).toBe(naira(50_000));
     }, "0690000001");
+  });
+
+  it("says before Run Now how much comes from the newest salary and how much from older money", async () => {
+    await rolledBack(async ({ a, money, balance, settled }) => {
+      await money.receive(pay(a));
+      await settled();
+      expect(await balance(accounts.salary(a))).toBe(naira(50_000));
+      // A small salary: the 20% rule takes ₦2,000, and the ₦30,000 rule doesn't fit in the ₦8,000 left.
+      await money.receive({
+        ...pay(a, naira(10_000)),
+        providerReference: `test-small-${a}`,
+        receivedAt: new Date(Date.now() + 1000),
+      });
+      expect(await balance(accounts.salary(a))).toBe(naira(58_000));
+
+      expect((await money.summary(a)).runNow).toMatchObject({
+        total: { amountMinor: 3_000_000 },
+        fromSalary: { amountMinor: 800_000 },
+        fromBalance: { amountMinor: 2_200_000 },
+      });
+      await money.runNow(a);
+      await settled();
+      expect(await balance(accounts.salary(a))).toBe(naira(28_000));
+    });
   });
 
   it("leaves out salary and split news when the member turned it off, but never a failure", async () => {

@@ -68,8 +68,11 @@ export const MoneySummary = z.object({
     .nullable(),
   /** The last six months, oldest first. Empty until money has moved. */
   cashFlow: z.array(z.object({ month: z.iso.date(), wallet: Money, beneficiary: Money })),
-  /** What Run Now would do: active rules that have not yet paid out of the newest salary. */
-  runNow: z.object({ total: Money, parts: z.array(SplitPart) }),
+  /**
+   * What Run Now would do: active rules that have not yet paid out of the newest salary. It takes from what is left of
+   * that salary first; fromBalance is the part that would come from older money already in the salary account.
+   */
+  runNow: z.object({ total: Money, fromSalary: Money, fromBalance: Money, parts: z.array(SplitPart) }),
 });
 export type MoneySummary = z.infer<typeof MoneySummary>;
 

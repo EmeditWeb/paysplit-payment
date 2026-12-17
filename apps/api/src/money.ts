@@ -474,15 +474,20 @@ export function createMoney(
     async summary(memberId: string): Promise<MoneySummary> {
       const m = await s.money.summary(memberId);
       const salaryKobo = m.latest?.salaryKobo ?? 0n;
+      const allocatedKobo = m.latest ? total(m.latest.parts) : 0n;
+      // Run Now spends what is left of the newest salary first, then older money (owner decision D1).
+      const leftKobo = salaryKobo > allocatedKobo ? salaryKobo - allocatedKobo : 0n;
+      const runKobo = total(m.runNow);
+      const fromSalaryKobo = runKobo < leftKobo ? runKobo : leftKobo;
       return {
         balance: ngn(m.balanceKobo),
         received: ngn(m.receivedKobo),
         distributed: ngn(m.distributedKobo),
         latest: m.latest && {
           salary: ngn(salaryKobo),
-          allocated: ngn(total(m.latest.parts)),
+          allocated: ngn(allocatedKobo),
           // Run Now can pay a rule that a small salary skipped out of money from before, so this can't go below zero.
-          remaining: ngn(salaryKobo > total(m.latest.parts) ? salaryKobo - total(m.latest.parts) : 0n),
+          remaining: ngn(leftKobo),
           receivedAt: m.latest.receivedAt.toISOString(),
           parts: m.latest.parts.map((p) => part(p, salaryKobo)),
         },
@@ -491,7 +496,12 @@ export function createMoney(
           wallet: ngn(c.walletKobo),
           beneficiary: ngn(c.beneficiaryKobo),
         })),
-        runNow: { total: ngn(total(m.runNow)), parts: m.runNow.map((p) => part(p, salaryKobo)) },
+        runNow: {
+          total: ngn(runKobo),
+          fromSalary: ngn(fromSalaryKobo),
+          fromBalance: ngn(runKobo - fromSalaryKobo),
+          parts: m.runNow.map((p) => part(p, salaryKobo)),
+        },
       };
     },
 
