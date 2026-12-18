@@ -312,10 +312,10 @@ flowchart LR
     ZM[ZeptoMail<br/>email]
   end
   W & A & M -->|REST /v1| API
-  W & A & M -.->|subscribe| RT
   API --> DB
   J --> API
   API -->|publish| RT
+  RT -.->|live updates| W & A & M
   API --> CL
   API --> PS
   API --> DJ

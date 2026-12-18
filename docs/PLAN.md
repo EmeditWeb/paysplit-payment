@@ -57,9 +57,9 @@ admin run history · audit log.
                 │  routes → services → domain → ports  │
                 └──┬─────────┬──────────┬──────────┬──┘
                    │         │          │          │
-          Neon Postgres   Cron      Ably (push)
-          (Drizzle)     (daily      (realtime   (email)
-                         check)     events)
+          Neon Postgres   Cron      Ably       ZeptoMail
+          (Drizzle)     (daily   (live updates  (email)
+                         check)   to every app)
                    │
         Ports/adapters: PaymentProvider → Flutterwave · VerificationProvider → Dojah
         Region router picks the adapter.  Core never imports a vendor SDK.
