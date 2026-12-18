@@ -307,7 +307,7 @@ function CashPlot({
                   return (
                     <span
                       key={key}
-                      className={`absolute w-[58%] max-w-[26px] lg:max-w-none ${outflow ? "top-[calc(50%+2px)] border-b-2" : "bottom-[calc(50%+2px)] border-t-2"} ${index === selected ? (outflow ? "rounded-b-xl" : "rounded-t-xl") : ""}`}
+                      className={`absolute w-[35%] max-w-[16px] lg:max-w-none ${outflow ? "top-[calc(50%+2px)] border-b-2" : "bottom-[calc(50%+2px)] border-t-2"} ${index === selected ? (outflow ? "rounded-b-xl" : "rounded-t-xl") : ""}`}
                       style={{
                         height: `${(Math.abs(amount) / (step * 3)) * 42}%`,
                         borderColor: color,
