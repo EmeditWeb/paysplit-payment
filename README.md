@@ -54,8 +54,7 @@ cash-flow chart. It uses the same member account and API as desktop. The standal
 This is the application in its dark theme, on desktop and phone. It follows the device's setting, and the sun and moon
 button in the header switches it.
 
-A wrong payment PIN stays in the PIN window. This capture uses sample wording; the live message counts down the tries left,
-for example "That PIN isn't right. 4 tries left.", before payments lock for 30 minutes.
+A wrong payment PIN stays in the PIN window. It counts down the tries left before payments lock for 30 minutes.
 
 [![Payment PIN window over the dark dashboard after a wrong PIN](docs/screenshots/dark-desktop-payment-pin.jpg)](docs/screenshots/dark-desktop-payment-pin.jpg)
 
