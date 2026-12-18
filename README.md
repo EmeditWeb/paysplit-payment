@@ -49,6 +49,28 @@ cash-flow chart. It uses the same member account and API as desktop. The standal
 | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [![Mobile dashboard with salary balance and partition](docs/screenshots/mobile-home.webp)](docs/screenshots/mobile-home.webp) | [![Mobile cash-flow chart with the default month, signed amounts and monthly changes](docs/screenshots/mobile-cash-flow.webp)](docs/screenshots/mobile-cash-flow.webp) | [![Current mobile sign-up screen with name, email and password fields](docs/screenshots/mobile-create-account.webp)](docs/screenshots/mobile-create-account.webp) |
 
+### Dark theme
+
+This is the application in its dark theme, on desktop and phone. It follows the device's setting, and the sun and moon
+button in the header switches it.
+
+A wrong payment PIN stays in the PIN window. This capture uses sample wording; the live message counts down the tries left,
+for example "That PIN isn't right. 4 tries left.", before payments lock for 30 minutes.
+
+[![Payment PIN window over the dark dashboard after a wrong PIN](docs/screenshots/dark-desktop-payment-pin.jpg)](docs/screenshots/dark-desktop-payment-pin.jpg)
+
+The dashboard, with the salary cash flow and partition:
+
+[![Dark desktop dashboard with cash flow chart, salary partition and recent activity](docs/screenshots/dark-desktop-dashboard.jpg)](docs/screenshots/dark-desktop-dashboard.jpg)
+
+A receipt opens over the page it was opened from:
+
+[![Transaction receipt open over the dark dashboard](docs/screenshots/dark-desktop-receipt.jpg)](docs/screenshots/dark-desktop-receipt.jpg)
+
+Cash flow on a phone:
+
+<img src="docs/screenshots/dark-mobile-cash-flow.jpg" alt="Dark phone dashboard with the salary cash flow chart" width="300" />
+
 ### More screens
 
 | Flow                  | Desktop                                                                                                        | Phone                                                      |
