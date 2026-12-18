@@ -2,7 +2,7 @@
 
 import { useAuth } from "@clerk/nextjs";
 import { Button, Modal } from "@paysplit/ui";
-import { type ClipboardEvent, type KeyboardEvent, type ReactNode, useRef, useState } from "react";
+import { type ClipboardEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { focus } from "@/screens/shared";
 import { ApiError } from "./api";
 import { useConfirmIdentity } from "./confirm-identity";
@@ -20,6 +20,11 @@ export function PinBoxes({
 }) {
   const [digits, setDigits] = useState(["", "", "", ""]);
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
+
+  // Checking a PIN disables the boxes, which drops the cursor. After a wrong one, put it back in the first box.
+  useEffect(() => {
+    if (!disabled) boxes.current[0]?.focus();
+  }, [disabled]);
 
   function fill(next: string[]) {
     setDigits(next);
@@ -67,7 +72,10 @@ export function PinBoxes({
               boxes.current[index] = box;
             }}
             aria-label={`Digit ${index + 1} of 4`}
-            type="password"
+            // Not type="password": browsers fill a saved account password into the first box, even with autofill off.
+            type="text"
+            data-1p-ignore
+            data-lpignore="true"
             inputMode="numeric"
             pattern="[0-9]*"
             autoComplete="off"
@@ -76,7 +84,7 @@ export function PinBoxes({
             onChange={(event) => type(index, event.target.value)}
             onKeyDown={(event) => back(index, event)}
             onPaste={paste}
-            className={`size-14 rounded-xl border border-field-border bg-surface text-center text-2xl font-semibold ${focus}`}
+            className={`size-14 rounded-xl border border-field-border bg-surface text-center text-2xl font-semibold [-webkit-text-security:disc] ${focus}`}
           />
         ))}
       </div>

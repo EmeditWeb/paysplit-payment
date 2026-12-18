@@ -61,15 +61,11 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
     () => void checkArrived().catch(() => {}),
   );
 
-  function start() {
-    setOngoing(true);
-    show({ tone: "info", title: "Payment ongoing…", lasting: true });
-  }
-
   const [pinDialog, withPin] = usePaymentPin();
 
   async function sendTestSalary(money: Money, received: Money) {
-    start();
+    setOngoing(true);
+    show({ tone: "info", title: "Payment ongoing…", lasting: true });
     before.current = received.amountMinor;
     try {
       await moneyApi.testSalary(await getToken(), money);
@@ -85,15 +81,13 @@ export function PaymentsProvider({ children }: { children: ReactNode }) {
 
   async function runRules() {
     try {
-      await withPin(async (pin) => {
-        start();
-        await moneyApi.runNow(await getToken(), pin);
-      });
+      // The PIN window says "Checking…" until the API accepts the PIN, so nothing here claims a payment has started.
+      await withPin(async (pin) => moneyApi.runNow(await getToken(), pin));
       finish("success", "Your rules ran. Bank transfers are on their way.");
       router.refresh();
     } catch (error) {
       if (error instanceof PinCancelled) return;
-      // A wrong PIN is shown in the PIN window; anything else ends the "Payment ongoing" notice.
+      // A wrong PIN stays in the PIN window and never gets here.
       failed(error);
     }
   }
