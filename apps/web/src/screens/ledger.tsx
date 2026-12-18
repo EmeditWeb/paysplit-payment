@@ -107,6 +107,7 @@ const transactionAction: TableColumn<Transaction> = {
   render: ({ id, reference }) => (
     <Link
       href={`/transactions/${id}`}
+      scroll={false}
       data-guide-anchor="ledger-receipt"
       aria-label={`View transaction ${reference}`}
       className={`ml-auto grid size-9 place-items-center rounded-lg hover:bg-gray-50 ${focus}`}
@@ -457,6 +458,96 @@ export function TransactionsScreen({
   );
 }
 
+/** One transaction's receipt. Without a transaction it shows `message`, for example while it loads. */
+export function ReceiptModal({
+  transaction,
+  message = "Loading receipt…",
+  open,
+  onClose,
+  onExport,
+  still = false,
+}: {
+  transaction?: Transaction | undefined;
+  message?: string | undefined;
+  open: boolean;
+  onClose: () => void;
+  onExport?: (() => void) | undefined;
+  /** Replaces a receipt window already on screen, so it must not fade in again. */
+  still?: boolean;
+}) {
+  const gate = useGate();
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Transaction Details"
+      desktopPlacement="top-right"
+      className={`paysplit-receipt-sheet ${still ? "animate-none! backdrop:animate-none!" : ""}`}
+      mobilePage
+      mobileTitle="Details"
+      mobileToolbar
+      width={480}
+      actions={
+        <Button
+          className="w-full md:w-auto md:bg-transparent md:text-charcoal md:hover:bg-gray-50"
+          disabled={!transaction}
+          onClick={onExport}
+          {...gate}
+        >
+          <ExportIcon /> Export
+        </Button>
+      }
+    >
+      {transaction ? (
+        <div className="rounded-lg border border-border bg-surface">
+          <div className="grid justify-items-center gap-2 border-b border-border bg-primary-50 p-5 text-center md:bg-surface">
+            <p className="text-xs text-gray-700">Total Disbursed Amount</p>
+            <p className="text-3xl font-semibold">
+              <span className="md:hidden">{formatMoney(transaction.money)}</span>
+              <span className="hidden md:inline">
+                {dashboardMoney({
+                  ...transaction.money,
+                  amountMinor: Math.abs(transaction.money.amountMinor),
+                })}
+              </span>
+            </p>
+            <StatusBadge tone={transactionTones[transaction.status]}>
+              <span className="capitalize">
+                {transaction.status === "successful" ? "Success" : transaction.status}
+              </span>
+            </StatusBadge>
+          </div>
+          <dl className="grid gap-3 px-5 py-5 text-sm md:py-7">
+            {[
+              { label: "Recipient / Destination", value: transaction.destination },
+              { label: "Destination Type", value: transaction.destinationType },
+              {
+                label: "Timestamp",
+                value: `${formatDate(transaction.createdAt)} at ${transactionTime.format(new Date(transaction.createdAt))}`,
+              },
+              { label: "Settlement Reference", value: `Ref: ${transaction.reference}` },
+              ...(transaction.reason ? [{ label: "What happened", value: transaction.reason }] : []),
+            ].map(({ label, value }) => (
+              <div key={label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-3">
+                <dt className="text-field-hint">{label}</dt>
+                <dd
+                  className={`text-right font-medium [overflow-wrap:anywhere] ${label === "Destination Type" ? "capitalize" : ""}`}
+                >
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : (
+        <p role="status" className="py-10 text-center text-sm text-field-hint">
+          {message}
+        </p>
+      )}
+    </Modal>
+  );
+}
+
 export function ReceiptScreen({
   transactions,
   transaction,
@@ -471,74 +562,13 @@ export function ReceiptScreen({
   onClose: () => void;
   onExport: () => void;
 }) {
-  const gate = useGate();
   return (
     <WebFrame active="/transactions" title="Transactions">
       <ScreenContent {...state}>
         <div className="md:-mx-4 md:rounded-[32px] md:border md:border-border md:bg-surface md:p-[15px]">
           <Ledger transactions={transactions} />
         </div>
-        <Modal
-          open={open}
-          onClose={onClose}
-          title="Transaction Details"
-          desktopPlacement="top-right"
-          className="paysplit-receipt-sheet"
-          mobilePage
-          mobileTitle="Details"
-          mobileToolbar
-          width={480}
-          actions={
-            <Button
-              className="w-full md:w-auto md:bg-transparent md:text-charcoal md:hover:bg-gray-50"
-              onClick={onExport}
-              {...gate}
-            >
-              <ExportIcon /> Export
-            </Button>
-          }
-        >
-          <div className="rounded-lg border border-border bg-surface">
-            <div className="grid justify-items-center gap-2 border-b border-border bg-primary-50 p-5 text-center md:bg-surface">
-              <p className="text-xs text-gray-700">Total Disbursed Amount</p>
-              <p className="text-3xl font-semibold">
-                <span className="md:hidden">{formatMoney(transaction.money)}</span>
-                <span className="hidden md:inline">
-                  {dashboardMoney({
-                    ...transaction.money,
-                    amountMinor: Math.abs(transaction.money.amountMinor),
-                  })}
-                </span>
-              </p>
-              <StatusBadge tone={transactionTones[transaction.status]}>
-                <span className="capitalize">
-                  {transaction.status === "successful" ? "Success" : transaction.status}
-                </span>
-              </StatusBadge>
-            </div>
-            <dl className="grid gap-3 px-5 py-5 text-sm md:py-7">
-              {[
-                { label: "Recipient / Destination", value: transaction.destination },
-                { label: "Destination Type", value: transaction.destinationType },
-                {
-                  label: "Timestamp",
-                  value: `${formatDate(transaction.createdAt)} at ${transactionTime.format(new Date(transaction.createdAt))}`,
-                },
-                { label: "Settlement Reference", value: `Ref: ${transaction.reference}` },
-                ...(transaction.reason ? [{ label: "What happened", value: transaction.reason }] : []),
-              ].map(({ label, value }) => (
-                <div key={label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-3">
-                  <dt className="text-field-hint">{label}</dt>
-                  <dd
-                    className={`text-right font-medium [overflow-wrap:anywhere] ${label === "Destination Type" ? "capitalize" : ""}`}
-                  >
-                    {value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </Modal>
+        <ReceiptModal transaction={transaction} open={open} onClose={onClose} onExport={onExport} />
       </ScreenContent>
     </WebFrame>
   );

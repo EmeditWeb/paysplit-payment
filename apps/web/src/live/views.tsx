@@ -5,12 +5,12 @@ import { isClerkAPIResponseError } from "@clerk/nextjs/errors";
 import type { SessionWithActivitiesResource } from "@clerk/nextjs/types";
 import type { KycState, MoneySummary, NotificationPreferences, SetupState } from "@paysplit/contracts";
 import type { CursorPage } from "@paysplit/ui";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { describe } from "@/auth/auth-flow";
 import type { Account, Transaction, Wallet } from "@/screens/fixtures";
 import type { KycIdentityMethod } from "@/screens/kyc-nigeria-form";
-import { type LedgerFilter, ReceiptScreen, TransactionsScreen } from "@/screens/ledger";
+import { type LedgerFilter, ReceiptModal, ReceiptScreen, TransactionsScreen } from "@/screens/ledger";
 import { KycScreen, type KycStage } from "@/screens/onboarding";
 import { AnalyticsScreen, type DashboardData, DashboardScreen } from "@/screens/overview";
 import { type Device, type Profile, SettingsScreen, type SettingsTab } from "@/screens/settings";
@@ -161,10 +161,53 @@ export function LiveTransactions({ initial }: { initial: Rows }) {
   );
 }
 
-export function LiveReceipt({ transaction, transactions }: { transaction: Transaction; transactions: Rows }) {
-  const router = useRouter();
+function useReceiptDownload(): [notice: ReactNode, download: (transaction: Transaction) => void] {
   const { getToken } = useAuth();
   const [notice, show] = useNotice();
+  const download = (transaction: Transaction) =>
+    void getToken()
+      .then((token) => moneyApi.receipt(token, transaction))
+      .then(() => show({ tone: "success", title: "Receipt downloaded" }))
+      .catch((error) =>
+        show({ tone: "danger", title: error instanceof Error ? error.message : "Something went wrong." }),
+      );
+  return [notice, download];
+}
+
+/** The receipt over whichever page the member opened it from. Closing it goes back to that page, unchanged. */
+export function LiveReceiptOverlay({
+  id,
+  transaction,
+  message,
+}: {
+  id?: string;
+  transaction?: Transaction | undefined;
+  message?: string;
+}) {
+  const router = useRouter();
+  const path = usePathname();
+  const [notice, download] = useReceiptDownload();
+  return (
+    <>
+      <ReceiptModal
+        transaction={transaction}
+        message={message}
+        // With an id this follows the loading window, which has already faded in.
+        still={Boolean(id)}
+        // Next.js keeps this mounted after moving to another page, so the address decides if it shows.
+        open={id ? path === `/transactions/${id}` : path.startsWith("/transactions/")}
+        onClose={() => router.back()}
+        onExport={transaction && (() => download(transaction))}
+      />
+      {notice}
+    </>
+  );
+}
+
+/** The receipt as its own page, for a link opened directly or a refresh. */
+export function LiveReceipt({ transaction, transactions }: { transaction: Transaction; transactions: Rows }) {
+  const router = useRouter();
+  const [notice, download] = useReceiptDownload();
   return (
     <>
       <ReceiptScreen
@@ -172,17 +215,7 @@ export function LiveReceipt({ transaction, transactions }: { transaction: Transa
         transaction={transaction}
         open
         onClose={() => router.push("/transactions")}
-        onExport={() =>
-          void getToken()
-            .then((token) => moneyApi.receipt(token, transaction))
-            .then(() => show({ tone: "success", title: "Receipt downloaded" }))
-            .catch((error) =>
-              show({
-                tone: "danger",
-                title: error instanceof Error ? error.message : "Something went wrong.",
-              }),
-            )
-        }
+        onExport={() => download(transaction)}
       />
       {notice}
     </>

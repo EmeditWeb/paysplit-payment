@@ -650,6 +650,10 @@
     background: #f3f6fa;
   }
 
+  :root[data-paysplit-theme="dark"] .paysplit-receipt-sheet > .paysplit-dialog-heading + div {
+    background: var(--color-canvas);
+  }
+
   .paysplit-receipt-sheet > .paysplit-dialog-actions {
     padding: 1.25rem;
   }
