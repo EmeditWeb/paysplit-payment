@@ -9,6 +9,7 @@ export const permissions = {
   "admin:access": ["support", "admin"],
   "users:read": ["support", "admin"],
   "reminders:send": ["admin"],
+  "announcements:send": ["admin"],
   "split-runs:read": ["support", "admin"],
   "audit-log:read": ["support", "admin"],
   "kyc:review": ["admin"],

@@ -27,6 +27,7 @@ import {
 import { call } from "./api";
 import { auditLogPath } from "./audit-path";
 import { KycReview } from "./kyc-review";
+import { MessageAll } from "./message-all";
 import { SetupReminder } from "./setup-reminder";
 import { TestPayIn } from "./test-pay-in";
 
@@ -65,12 +66,14 @@ export function LiveUsers({
   members,
   summary,
   canPay,
+  canMessage,
   filter,
   search,
 }: {
   members: CursorPage<AdminMember>;
   summary: AdminSummary;
   canPay: boolean;
+  canMessage: boolean;
   filter: UserFilter;
   search: string;
 }) {
@@ -99,6 +102,7 @@ export function LiveUsers({
         onFilter={(next) => router.replace(`/users?${address(next, term)}`, { scroll: false })}
         onQuery={setQuery}
         onPay={canPay ? setPaying : undefined}
+        actions={canMessage ? <MessageAll /> : null}
       >
         <TestPayIn member={paying} onClose={() => setPaying(null)} />
       </AdminUsers>

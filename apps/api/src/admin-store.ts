@@ -193,5 +193,21 @@ export function createAdminStore(db: Db): AdminStore {
       // A repeated provider event (same eventId) is already logged, so it is skipped.
       await db.insert(auditLog).values(entry).onConflictDoNothing();
     },
+
+    async announce({ title, body, link }, entry) {
+      return db.transaction(async (tx) => {
+        // The entry's unique event id goes in first, so a repeat stops here and sends nothing.
+        const [logged] = await tx
+          .insert(auditLog)
+          .values(entry)
+          .onConflictDoNothing()
+          .returning({ id: auditLog.id });
+        if (!logged) return null;
+        const sent = await tx.execute(sql`
+          insert into notifications (member_id, kind, title, body, link)
+          select id, 'account', ${title}, ${body}, ${link} from members where closed_at is null`);
+        return sent.rowCount ?? 0;
+      });
+    },
   };
 }

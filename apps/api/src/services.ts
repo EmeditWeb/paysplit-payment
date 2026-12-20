@@ -121,6 +121,8 @@ export type Services = {
     publish(memberId: string): Promise<void>;
     /** Tells only staff pages, for changes members' own pages don't show, such as a new log entry. */
     publishStaff(): Promise<void>;
+    /** Tells every member's open pages at once. */
+    publishEveryone(): Promise<void>;
     /** Where this person's browser listens; null when realtime is not set up. "staff" hears about every member. */
     access(id: string, to?: "member" | "staff"): Promise<{ url: string } | null>;
   };
@@ -272,6 +274,14 @@ export type AdminStore = {
   /** Deletes entries older than 90 days, except staff actions. Returns how many went. */
   purgeOldLogs(): Promise<number>;
   recordAudit(entry: NewAudit): Promise<void>;
+  /**
+   * Puts a message in the bell of every open account, with its log entry, in one transaction. Returns how many got
+   * it, or null when this message (by the entry's eventId) was already sent.
+   */
+  announce(
+    message: Pick<Notification, "title" | "body" | "link">,
+    entry: NewAudit & { eventId: string },
+  ): Promise<number | null>;
 };
 
 export type WalletWithBalance = Wallet & { balanceKobo: bigint; receivedKobo: bigint; movedBackKobo: bigint };

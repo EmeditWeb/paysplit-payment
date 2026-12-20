@@ -371,6 +371,7 @@ export const auditActions = [
   "kyc_review_needed",
   "test_salary_started",
   "reminder_sent",
+  "announcement_sent",
   // Auth
   "sign_up",
   "sign_in",

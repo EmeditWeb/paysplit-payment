@@ -23,6 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
       members={members}
       summary={summary}
       canPay={can(role, "pay-ins:create")}
+      canMessage={can(role, "announcements:send")}
       filter={filter}
       search={search}
     />

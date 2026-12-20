@@ -4,8 +4,11 @@ import {
   type AdminSalary,
   type AdminSummary,
   type AdminTestSalaryResult,
+  type AnnouncementInput,
+  type AnnouncementResult,
   AppError,
   type AuditEntry,
+  announcementPages,
   type ReminderResult,
   type SetupStep,
   setupSteps,
@@ -154,6 +157,30 @@ export function createAdmin(s: Services, log: Logger) {
         .publish(memberId)
         .catch((err: unknown) => log.warn({ memberId, err }, "realtime: publish failed"));
       return { sent };
+    },
+
+    /** Puts one message in every open account's bell. */
+    async announce(
+      staff: ClerkMember,
+      { title, body, page, key }: AnnouncementInput,
+    ): Promise<AnnouncementResult> {
+      const { label, link } = announcementPages[page];
+      const sentTo = await s.admin.announce(
+        { title, body, link },
+        {
+          ...actor(staff),
+          action: "announcement_sent",
+          memberId: null,
+          detail: `${title}: ${body} (opens ${label})`,
+          eventId: `announcement:${key}`,
+        },
+      );
+      if (sentTo === null) throw new AppError("CONFLICT", { message: "This message was already sent." });
+      // Already saved: if this fails, members see it the next time a page loads.
+      await Promise.all([s.realtime.publishEveryone(), s.realtime.publishStaff()]).catch((err: unknown) =>
+        log.warn({ err }, "realtime: publish failed"),
+      );
+      return { sentTo };
     },
 
     async salaries(q: PageQuery) {

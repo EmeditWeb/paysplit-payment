@@ -5,10 +5,10 @@ import { createAbly } from "./ably.js";
 const key = "app.id:the-secret";
 
 describe("Ably", () => {
-  it("gives a member an address that can only listen to their own channel, for an hour", async () => {
+  it("gives a member an address that can only listen to their own channel and the shared one, for an hour", async () => {
     const access = await createAbly({ key, now: () => 1_000_000 }).access("user_1");
     const url = new URL(access?.url ?? "");
-    expect(url.searchParams.get("channels")).toBe("member:user_1");
+    expect(url.searchParams.get("channels")).toBe("member:user_1,everyone");
     const [head = "", claims = "", signature] = (url.searchParams.get("accessToken") ?? "").split(".");
     const read = (part: string) => JSON.parse(Buffer.from(part, "base64url").toString());
     expect(read(head)).toMatchObject({ alg: "HS256", kid: "app.id" });
@@ -16,7 +16,7 @@ describe("Ably", () => {
       iat: 1000,
       exp: 4600,
       "x-ably-clientId": "user_1",
-      "x-ably-capability": '{"member:user_1":["subscribe"]}',
+      "x-ably-capability": '{"member:user_1":["subscribe"],"everyone":["subscribe"]}',
     });
     expect(signature).toBe(
       createHmac("sha256", "the-secret").update(`${head}.${claims}`).digest("base64url"),

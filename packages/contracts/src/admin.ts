@@ -102,6 +102,30 @@ export const ReminderInput = z.object({ steps: z.array(SetupStep).min(1, "Choose
 export const ReminderResult = z.object({ sent: z.array(SetupStep) });
 export type ReminderResult = z.infer<typeof ReminderResult>;
 
+/** The pages a message to all users can open. Staff choose one by name, so a message can never carry a link of its own. */
+export const announcementPages = {
+  dashboard: { label: "Dashboard", link: "/dashboard" },
+  transactions: { label: "Transactions", link: "/transactions" },
+  wallets: { label: "Wallets", link: "/destinations" },
+  beneficiaries: { label: "Beneficiaries", link: "/destinations?tab=beneficiaries" },
+  rules: { label: "Split rules", link: "/split-rules" },
+  username: { label: "Username", link: "/settings?section=username" },
+  salary: { label: "Salary details", link: "/settings?tab=salary" },
+  security: { label: "Security settings", link: "/settings?tab=security" },
+} as const;
+export type AnnouncementPage = keyof typeof announcementPages;
+
+export const AnnouncementInput = z.object({
+  title: z.string().trim().min(3, "Write a short title.").max(80, "Use 80 characters or fewer."),
+  body: z.string().trim().min(5, "Write the message.").max(300, "Use 300 characters or fewer."),
+  page: z.enum(Object.keys(announcementPages) as [AnnouncementPage, ...AnnouncementPage[]]),
+  /** Made once per message, so a double press or a retry can't send it twice. */
+  key: z.uuid(),
+});
+export type AnnouncementInput = z.infer<typeof AnnouncementInput>;
+export const AnnouncementResult = z.object({ sentTo: z.number().int() });
+export type AnnouncementResult = z.infer<typeof AnnouncementResult>;
+
 export const AdminMemberDetail = z.object({
   member: AdminMember,
   /** Parts of the account the member hasn't finished. */
@@ -180,6 +204,7 @@ export const logActions = [
   "kyc_review_needed",
   "test_salary_started",
   "reminder_sent",
+  "announcement_sent",
   "sign_up",
   "sign_in",
   "sign_out",

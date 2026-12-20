@@ -6,6 +6,8 @@ import {
   AdminSalary,
   AdminSummary,
   AdminTestSalaryResult,
+  AnnouncementInput,
+  AnnouncementResult,
   AppError,
   AuditLog,
   AuditLogQuery,
@@ -102,6 +104,22 @@ const routes = {
       400: problem("No step chosen"),
       404: problem("No such member"),
       409: problem("Nothing left to remind them of"),
+      ...guarded,
+    },
+  }),
+  announce: createRoute({
+    method: "post",
+    path: "/admin/announcements",
+    tags,
+    summary: "Send one message to every member's bell (admins only)",
+    description:
+      "Goes to every open account and opens the chosen page. In the app only: no email or phone push. The same `key` is never sent twice. Written to the audit log.",
+    security,
+    request: json(AnnouncementInput),
+    responses: {
+      200: ok("Sent", AnnouncementResult),
+      400: problem("Invalid message"),
+      409: problem("Already sent"),
       ...guarded,
     },
   }),
@@ -207,6 +225,10 @@ export function adminRoutes(
     .openapi(routes.remind, async (c) => {
       const staff = allow(c.get("member"), "reminders:send");
       return c.json(await admin().remind(staff, c.req.valid("param").id, c.req.valid("json").steps), 200);
+    })
+    .openapi(routes.announce, async (c) => {
+      const staff = allow(c.get("member"), "announcements:send");
+      return c.json(await admin().announce(staff, c.req.valid("json")), 200);
     })
     .openapi(routes.testSalary, async (c) => {
       const staff = allow(c.get("member"), "pay-ins:create");

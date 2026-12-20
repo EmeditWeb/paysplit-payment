@@ -474,6 +474,7 @@ const auditLabels = {
   kyc_review_needed: "Waiting for review",
   test_salary_started: "Started a test salary",
   reminder_sent: "Sent a setup reminder",
+  announcement_sent: "Messaged all users",
   sign_up: "Signed up",
   sign_in: "Signed in",
   sign_out: "Signed out",
@@ -863,6 +864,7 @@ export function AdminUsers({
   onPay,
   onLoadMore,
   loadingMore,
+  actions,
   children,
 }: {
   users: CursorPage<AdminMember>;
@@ -875,6 +877,8 @@ export function AdminUsers({
   onPay: ((member: AdminMember) => void) | undefined;
   onLoadMore: () => void;
   loadingMore: boolean;
+  /** Beside the search box. */
+  actions?: ReactNode;
   /** The test salary window. */
   children?: ReactNode;
 }) {
@@ -949,6 +953,7 @@ export function AdminUsers({
                     onChange={(event) => onQuery(event.currentTarget.value)}
                   />
                 </label>
+                {actions}
                 <Tabs items={userFilters} value={filter} onChange={onFilter} label="Verification status" />
               </>
             }

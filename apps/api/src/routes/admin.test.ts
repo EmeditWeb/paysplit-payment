@@ -59,6 +59,10 @@ describe("who gets in", () => {
     ["/admin/members/user_2/kyc-decision", { decision: "approve" }],
     ["/admin/members/user_2/test-salaries", { money }],
     ["/admin/members/user_2/reminders", { steps: ["username"] }],
+    [
+      "/admin/announcements",
+      { title: "New feature", body: "Have a look.", page: "dashboard", key: crypto.randomUUID() },
+    ],
   ];
 
   it("turns away visitors and members", async () => {
@@ -199,6 +203,47 @@ describe("a setup reminder from staff", () => {
     expect((await remind([])).status).toBe(400);
     expect((await remind(["password"])).status).toBe(400);
     expect((await remind(["username"], "nobody")).status).toBe(404);
+  });
+});
+
+describe("a message to all users", () => {
+  const message = { title: "Usernames", body: "You can change yours.", page: "username" };
+  const send = (change: object = {}) =>
+    call("POST", "/admin/announcements", { ...message, key: crypto.randomUUID(), ...change });
+
+  it("reaches every open account once, with the page it opens, and is written down", async () => {
+    const other = await fake.services.getMember("user_1");
+    if (other) await fake.services.kyc.saveProfile(other, { country: "NG", phoneNumber: "+2348031234568" });
+    const key = crypto.randomUUID();
+    const everyone = [...fake.members.keys()];
+    expect(await (await send({ key })).json()).toEqual({ sentTo: everyone.length });
+    expect((await send({ key })).status).toBe(409);
+    expect(fake.money.notifications.map((n) => n.memberId).sort()).toEqual(everyone.sort());
+    expect(fake.money.notifications[0]).toMatchObject({
+      title: "Usernames",
+      link: "/settings?section=username",
+    });
+    expect(fake.audit.filter((e) => e.action === "announcement_sent")).toMatchObject([
+      { actorId: "user_1", detail: "Usernames: You can change yours. (opens Username)" },
+    ]);
+  });
+
+  it("skips closed accounts", async () => {
+    const closed = fake.members.get("user_2");
+    if (closed) closed.closedAt = new Date();
+    await send();
+    expect(fake.money.notifications.map((n) => n.memberId)).not.toContain("user_2");
+  });
+
+  it.each([
+    { title: " " },
+    { body: "" },
+    { body: "x".repeat(301) },
+    { page: "https://evil.test" },
+    { key: "1" },
+  ])("refuses %j", async (bad) => {
+    expect((await send(bad)).status).toBe(400);
+    expect(fake.money.notifications).toEqual([]);
   });
 });
 

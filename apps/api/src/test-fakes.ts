@@ -349,6 +349,21 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
         if (entry.eventId && audit.some((a) => a.eventId === entry.eventId)) return;
         audit.push(entry);
       },
+      announce: async (message, entry) => {
+        if (audit.some((a) => a.eventId === entry.eventId)) return null;
+        audit.push(entry);
+        const open = [...members.values()].filter((m) => !m.closedAt);
+        for (const m of open)
+          money.notifications.push({
+            ...message,
+            kind: "account",
+            id: crypto.randomUUID(),
+            memberId: m.id,
+            readAt: null,
+            createdAt: new Date(),
+          });
+        return open.length;
+      },
     },
     signInPlace: async () => ({ device: "Chrome on desktop", city: "Lagos, NG" }),
     setAvatarUrl: async (id, url) => {
@@ -418,6 +433,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
         money.published.push(memberId);
       },
       publishStaff: async () => {},
+      publishEveryone: async () => {},
       access: async (id, to) => ({ url: `https://realtime.test/${to === "staff" ? "staff" : id}` }),
     },
     email: {
