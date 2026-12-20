@@ -136,7 +136,7 @@ export function Select({
           id={fieldId}
           aria-describedby={description || undefined}
           aria-invalid={error ? true : props["aria-invalid"]}
-          className={`${controlClass} appearance-none pr-12 ${error ? "border-danger" : "border-field-border"} has-[option:disabled:checked]:text-field-placeholder`}
+          className={`${controlClass} paysplit-select appearance-none pr-12 ${error ? "border-danger" : "border-field-border"} has-[option:disabled:checked]:text-field-placeholder`}
         >
           {placeholder ? (
             <option disabled value="">

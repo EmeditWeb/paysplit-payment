@@ -135,7 +135,7 @@ export function WebFrame({
       <header className="hidden border-b border-border bg-surface md:block">
         <div className="mx-auto grid max-w-[1600px] grid-cols-[1fr_auto] items-center px-4 md:grid-cols-[1fr_auto_minmax(150px,1fr)] xl:px-9">
           <Link
-            href="/"
+            href="/dashboard"
             aria-label="PaySplit home"
             className={`col-start-1 row-start-1 inline-flex min-h-11 w-fit items-center ${focus}`}
           >

@@ -1,9 +1,9 @@
 "use client";
 
-import { useSignIn, useSignUp, useUser } from "@clerk/nextjs";
+import { useAuth, useSignIn, useSignUp, useUser } from "@clerk/nextjs";
 import { isClerkAPIResponseError } from "@clerk/nextjs/errors";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AuthScreen, type AuthFlow as Flow } from "@/screens/auth";
 import type { FormValues, ScreenState } from "@/screens/shared";
 
@@ -44,8 +44,18 @@ export function AuthFlow({ flow }: { flow: Flow }) {
   const { signIn } = useSignIn();
   const { signUp } = useSignUp();
   const { user } = useUser();
+  const { isSignedIn, getToken } = useAuth();
   const [submitting, setSubmitting] = useState(false);
   const [outcome, setOutcome] = useState<Outcome & { notice?: string }>({});
+
+  // The server can miss a session whose short-lived token ran out while the tab was idle, and send a signed-in member
+  // here. A fresh token and a full page load put them back in.
+  useEffect(() => {
+    if (!isSignedIn || (flow !== "sign-in" && flow !== "sign-up")) return;
+    void getToken({ skipCache: true })
+      .then((token) => token && window.location.replace("/dashboard"))
+      .catch(() => undefined);
+  }, [isSignedIn, flow, getToken]);
 
   // Each step returns a Clerk error (or null). Field errors go next to the field; anything else shows above the form.
   async function run(step: () => Promise<{ error: unknown } | undefined>) {

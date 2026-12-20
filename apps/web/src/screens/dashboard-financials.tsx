@@ -477,7 +477,7 @@ export function CashFlow({
             <select
               value={rangeIndex}
               onChange={(event) => setRange(Number(event.currentTarget.value))}
-              className={`relative min-h-11 max-w-full appearance-none rounded-xl bg-transparent py-1 pr-8 pl-2.5 text-sm ${focus}`}
+              className={`paysplit-select relative min-h-11 max-w-full appearance-none rounded-xl bg-transparent py-1 pr-8 pl-2.5 text-sm ${focus}`}
             >
               {ranges.map((items, index) => (
                 <option key={items[0]?.label} value={index}>

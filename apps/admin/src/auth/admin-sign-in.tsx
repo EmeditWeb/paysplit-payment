@@ -62,6 +62,15 @@ export function AdminSignIn({
     if (denied && isSignedIn) void signOut();
   }, [denied, isSignedIn, signOut]);
 
+  // The server can miss a session whose short-lived token ran out while the tab was idle, and send signed-in staff
+  // here. A fresh token and a full page load put them back in.
+  useEffect(() => {
+    if (!isSignedIn || denied || twoFactor) return;
+    void getToken({ skipCache: true })
+      .then((token) => token && window.location.replace("/"))
+      .catch(() => undefined);
+  }, [denied, twoFactor, isSignedIn, getToken]);
+
   async function finish(): Promise<Step> {
     if (signIn.status === "complete") return signIn.finalize({ navigate: () => router.push("/") });
     if (signIn.status === "needs_client_trust" || signIn.status === "needs_second_factor") {

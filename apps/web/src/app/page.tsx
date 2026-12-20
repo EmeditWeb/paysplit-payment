@@ -1,4 +1,6 @@
+import { auth } from "@clerk/nextjs/server";
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import LandingScreen from "@/screens/landing";
 import { LandingAlternate } from "@/screens/landing-alternate";
 import { MobileWelcome } from "@/screens/mobile-welcome";
@@ -43,6 +45,8 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 }
 
 export default async function Page({ searchParams }: PageProps) {
+  // The marketing page is for visitors; someone with a session goes straight back to their account.
+  if ((await auth()).userId) redirect("/dashboard");
   const alternate = (await searchParams).variant === "cards";
   return (
     <div className="contents" data-paysplit-fixed-theme>
