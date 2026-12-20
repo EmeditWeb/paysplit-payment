@@ -16,6 +16,8 @@ import {
   listOf,
   type Permission,
   RealtimeAccess,
+  ReminderInput,
+  ReminderResult,
   roleFrom,
   StaffNotifications,
   TestSalaryInput,
@@ -83,6 +85,23 @@ const routes = {
       400: problem("A reason is missing"),
       404: problem("No such member"),
       409: problem("Not waiting for a review"),
+      ...guarded,
+    },
+  }),
+  remind: createRoute({
+    method: "post",
+    path: "/admin/members/{id}/reminders",
+    tags,
+    summary: "Remind a member to finish setting up their account (admins only)",
+    description:
+      "Each step goes to the member's bell and opens the page where it is done. Steps they have finished, or were reminded of and haven't opened, are left out. Written to the audit log.",
+    security,
+    request: { params, ...json(ReminderInput) },
+    responses: {
+      200: ok("Sent", ReminderResult),
+      400: problem("No step chosen"),
+      404: problem("No such member"),
+      409: problem("Nothing left to remind them of"),
       ...guarded,
     },
   }),
@@ -184,6 +203,10 @@ export function adminRoutes(
       const staff = allow(c.get("member"), "kyc:review");
       await createKyc(services as Services, opts).review(staff, c.req.valid("param").id, c.req.valid("json"));
       return c.body(null, 204);
+    })
+    .openapi(routes.remind, async (c) => {
+      const staff = allow(c.get("member"), "reminders:send");
+      return c.json(await admin().remind(staff, c.req.valid("param").id, c.req.valid("json").steps), 200);
     })
     .openapi(routes.testSalary, async (c) => {
       const staff = allow(c.get("member"), "pay-ins:create");

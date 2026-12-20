@@ -83,6 +83,7 @@ const notificationView = (n: Notification): NotificationView => ({
   kind: n.kind,
   title: n.title,
   body: n.body,
+  link: n.link,
   read: n.readAt !== null,
   createdAt: n.createdAt.toISOString(),
 });

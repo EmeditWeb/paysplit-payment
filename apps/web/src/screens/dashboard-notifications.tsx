@@ -3,6 +3,7 @@
 import type { NotificationView } from "@paysplit/contracts";
 import { EmptyState } from "@paysplit/ui";
 import Image from "next/image";
+import Link from "next/link";
 import { useState } from "react";
 import { focus, formatDate } from "./shared";
 
@@ -22,12 +23,13 @@ const dayKey = new Intl.DateTimeFormat("en-CA", {
 export function DashboardNotifications({
   notifications,
   referenceDate,
-  onRead,
+  onOpen,
   onReadAll,
 }: {
   notifications: readonly NotificationView[];
   referenceDate: string;
-  onRead: (id: string) => void;
+  /** Pressed, and on its way to the page it is about. */
+  onOpen: (item: NotificationView) => void;
   onReadAll: () => void;
 }) {
   const today = new Date(referenceDate);
@@ -80,12 +82,12 @@ export function DashboardNotifications({
                 const icon = item.kind === "account" ? "transfer" : item.kind;
                 return (
                   <li key={item.id}>
-                    <button
-                      type="button"
-                      className={`grid min-h-[69px] w-full grid-cols-[1.875rem_minmax(0,1fr)_0.5rem] items-center gap-3 rounded-xl bg-surface px-3 py-3 text-left ${focus}`}
-                      onClick={() => {
-                        if (!item.read) onRead(item.id);
-                      }}
+                    <Link
+                      href={item.link}
+                      // A receipt opens over this page, so the page must not jump to the top.
+                      scroll={!item.link.startsWith("/transactions/")}
+                      className={`grid min-h-[69px] w-full grid-cols-[1.875rem_minmax(0,1fr)_0.5rem] items-center gap-3 rounded-xl bg-surface px-3 py-3 text-left no-underline hover:bg-gray-50 ${focus}`}
+                      onClick={() => onOpen(item)}
                     >
                       <Image
                         src={`/app-design/activity-${icon}.svg`}
@@ -105,7 +107,7 @@ export function DashboardNotifications({
                           <span className="sr-only">Unread</span>
                         </span>
                       ) : null}
-                    </button>
+                    </Link>
                   </li>
                 );
               })}

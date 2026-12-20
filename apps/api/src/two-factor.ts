@@ -34,7 +34,7 @@ export function createTwoFactor(s: Services, opts: { now?: () => Date } = {}) {
     });
     s.background(
       s.money
-        .notify(memberId, { kind: "account", title, body })
+        .notify(memberId, { kind: "account", title, body, link: "/settings?tab=security" })
         .then(() => s.realtime.publish(memberId))
         .catch(() => {}),
     );

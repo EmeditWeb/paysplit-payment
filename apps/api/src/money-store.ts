@@ -52,6 +52,7 @@ async function post(tx: Tx, entry: JournalEntry, link: { memberId: string; runId
     .values(
       entry.postings.map((p) => ({ entryId: row.id, accountKey: p.account, amountKobo: p.amountKobo })),
     );
+  return row.id;
 }
 
 /** Locks an account until the transaction ends, so two requests can't both spend the same balance. */
@@ -67,7 +68,7 @@ async function lockBalance(tx: Tx, key: string): Promise<bigint> {
 async function notify(
   tx: Tx | Db,
   memberId: string,
-  n: { kind: "salary" | "transfer" | "failed" | "account"; title: string; body: string },
+  n: { kind: "salary" | "transfer" | "failed" | "account"; title: string; body: string; link: string },
   email?: Omit<EmailInput, "subject">,
 ) {
   if (email) await queueEmail(tx, memberId, { subject: n.title, ...email });
@@ -335,6 +336,7 @@ export function createMoneyStore(db: Db): MoneyStore {
             kind: "salary",
             title: `Salary received: ${show(salary.amountKobo)}`,
             body: splitMessage(result),
+            link: `/transactions/${salary.id}`,
           },
           {
             key: `salary:${salary.id}`,
@@ -359,6 +361,7 @@ export function createMoneyStore(db: Db): MoneyStore {
           kind: "transfer",
           title: "Split run finished",
           body: splitMessage(result),
+          link: "/transactions",
         });
         return true;
       });
@@ -503,6 +506,7 @@ export function createMoneyStore(db: Db): MoneyStore {
               kind: "transfer",
               title: `${show(item.amountKobo)} sent to ${name}`,
               body: "The bank transfer was successful.",
+              link: `/transactions/${item.id}`,
             },
             {
               key: `payout-sent:${reference}`,
@@ -529,6 +533,7 @@ export function createMoneyStore(db: Db): MoneyStore {
               kind: "failed",
               title: `Transfer to ${name} failed`,
               body: `${show(item.amountKobo)} is back in your salary account. You can run the split again.`,
+              link: `/transactions/${item.id}`,
             },
             {
               key: `payout-failed:${reference}`,
@@ -589,6 +594,7 @@ export function createMoneyStore(db: Db): MoneyStore {
           kind: "transfer",
           title: `${show(amountKobo)} moved from ${wallet.name}`,
           body: "It's back in your salary account.",
+          link: `/destinations/wallets/${walletId}`,
         });
         return true;
       });
@@ -633,7 +639,9 @@ export function createMoneyStore(db: Db): MoneyStore {
         const balances = new Map<string, bigint>();
         for (const k of [from, to].sort()) balances.set(k, await lockBalance(tx, k));
         if (amountKobo > (balances.get(from) ?? 0n)) throw new NotEnoughMoney();
-        await post(tx, entries.memberTransfer({ reference, fromId, toId, amountKobo }), { memberId: fromId });
+        const entryId = await post(tx, entries.memberTransfer({ reference, fromId, toId, amountKobo }), {
+          memberId: fromId,
+        });
         const names = await tx
           .select({ id: members.id, firstName: members.firstName, lastName: members.lastName })
           .from(members)
@@ -649,6 +657,7 @@ export function createMoneyStore(db: Db): MoneyStore {
             kind: "transfer",
             title: `${show(amountKobo)} sent to ${name(toId)}`,
             body: "It left your salary account.",
+            link: `/transactions/${entryId}`,
           },
           {
             key: `member-sent:${reference}`,
@@ -664,6 +673,7 @@ export function createMoneyStore(db: Db): MoneyStore {
             kind: "transfer",
             title: `${show(amountKobo)} from ${name(fromId)}`,
             body: "It's in your salary account.",
+            link: `/transactions/${entryId}`,
           },
           {
             key: `member-received:${reference}`,

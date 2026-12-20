@@ -436,7 +436,7 @@ export type MoneyStore = {
     memberId: string,
     period: { since: Date; before: Date; limit: number },
   ): Promise<{ openingKobo: bigint; rows: TransactionRow[] }>;
-  notify(memberId: string, n: Pick<Notification, "kind" | "title" | "body">): Promise<void>;
+  notify(memberId: string, n: Pick<Notification, "kind" | "title" | "body" | "link">): Promise<void>;
   notifications(memberId: string): Promise<Notification[]>;
   markRead(memberId: string, id: string): Promise<void>;
   /** Marks this notification and every older one. */

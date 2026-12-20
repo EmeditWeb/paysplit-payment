@@ -47,6 +47,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
         tier={tierFor(member.onboarding)}
         twoFactorOn={twoFactor?.enabled ?? false}
         initial={pick(query, "tab", ["profile", "security", "notifications", "devices", "salary"], "profile")}
+        section={pick(query, "section", ["photo", "username", ""], "") || undefined}
       />
     </ProfileSession>
   );

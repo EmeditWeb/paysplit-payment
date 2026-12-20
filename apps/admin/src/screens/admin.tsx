@@ -473,6 +473,7 @@ const auditLabels = {
   kyc_retry_asked: "Asked for another try",
   kyc_review_needed: "Waiting for review",
   test_salary_started: "Started a test salary",
+  reminder_sent: "Sent a setup reminder",
   sign_up: "Signed up",
   sign_in: "Signed in",
   sign_out: "Signed out",

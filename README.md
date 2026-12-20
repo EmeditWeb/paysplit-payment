@@ -134,6 +134,8 @@ requires a staff account. [Staff portal](https://paysplit-admin.vercel.app)
   one waits 6 months, worked out on the server's clock so changing a phone's date doesn't help.
 - **Staff bell:** verifications waiting for review, new verifications, payday test salaries and failed transfers.
   Separate from the activity log. Live through Ably, with an unread count per staff member.
+- **Setup reminders:** a member's page lists what they haven't finished (photo, username, identity, salary, wallet, beneficiary,
+  rule). An admin picks the steps and each one lands in the member's bell. One they haven't opened isn't sent twice.
 - **Payment PIN:** 4 digits, asked before money leaves the account (sending to a member, Run Now, moving money out of a
   wallet). Set the first time it's needed, after the password. Only a keyed hash is stored. 5 wrong PINs in a row lock
   payments for 30 minutes; the count and lock are one database update, so tries sent at once are counted one by one.
@@ -219,6 +221,7 @@ match real too, with no code change (`DOJAH_BASE_URL=https://api.dojah.io`).
 Progress is kept on the server, so a member can leave and carry on at the same step. Until a salary arrives, the home
 page shows what the rules will do with the next one, marked as planned. Balances and history list money that has
 moved. Setup changes (wallet created, beneficiary added, rule changed) show in the bell.
+Pressing a notification opens what it is about, such as that receipt, wallet or settings section.
 
 **Test card:** every verified member gets a virtual Mastercard, shown on the card artwork. It uses Mastercard numbers
 published for testing, is labelled "Test card" and can't pay for anything. Only the last 4 digits are stored; the full
@@ -572,7 +575,7 @@ with a separate branch for previews (arrives with the database key).
   hashes, and each code works once. Changing a password and signing out devices happen at Clerk, which asks for the password.
 - Secrets live only in environment variables, never in client code or the repo.
 - BVN, NIN and account numbers are masked in the UI and never written to logs.
-- What staff do (KYC decisions and test salaries) goes to the activity log. The database refuses to change any entry,
+- What staff do (KYC decisions, test salaries and setup reminders) goes to the activity log. The database refuses to change any entry,
   and to delete one unless it is over 90 days old and not a staff action, or belongs to a member being erased (below). Only
   admins can decide a verification, and never their own. Support staff can only look.
 - Input is validated with Zod at the API edge. Repeated requests are [limited per member](#rate-limits).

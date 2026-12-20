@@ -6,6 +6,9 @@ import {
   type AdminTestSalaryResult,
   AppError,
   type AuditEntry,
+  type ReminderResult,
+  type SetupStep,
+  setupSteps,
 } from "@paysplit/contracts";
 import { maskPhone } from "@paysplit/domain";
 import { actor } from "./kyc.js";
@@ -44,6 +47,10 @@ function decode(cursor: string | undefined): PageAfter | null {
     });
   return { at, id };
 }
+/** Waiting for a reviewer, or refused: nothing the member can do, so nothing to remind them of. */
+const kycIsTheirs = (status: AdminMemberRow["kycStatus"]) =>
+  !["approved", "pending_review", "rejected"].includes(status);
+
 type PageQuery = { limit: number; cursor?: string | undefined };
 
 /** What staff can see and do. The routes check which member of staff may do what. */
@@ -77,8 +84,20 @@ export function createAdmin(s: Services, log: Logger) {
         split.rules(id),
         money.transactions(id, {}),
       ]);
+      const row = rows[0];
+      const todo: Record<SetupStep, boolean> = {
+        photo: !row.avatarUrl,
+        username: !row.username,
+        kyc: kycIsTheirs(row.kycStatus),
+        salary: row.expectedSalaryKobo === null || row.payday === null,
+        wallet: !wallets.length,
+        beneficiary: !beneficiaries.length,
+        rule: !rules.length,
+      };
       return {
-        member: memberView(rows[0]),
+        member: memberView(row),
+        // A closed account has nobody left to finish it.
+        unfinished: member?.closedAt ? [] : (Object.keys(todo) as SetupStep[]).filter((step) => todo[step]),
         kyc: check && {
           method: check.method,
           maskedIdNumber: check.idNumberMasked,
@@ -100,6 +119,41 @@ export function createAdmin(s: Services, log: Logger) {
         rules,
         transactions: transactions.data,
       };
+    },
+
+    /**
+     * Puts a reminder in the member's bell for each step, each opening the page where it is done. Finished steps are
+     * refused, and a reminder they haven't opened yet isn't sent twice.
+     */
+    async remind(staff: ClerkMember, memberId: string, steps: SetupStep[]): Promise<ReminderResult> {
+      const { unfinished } = await this.member(memberId);
+      const wanted = unfinished.filter((step) => steps.includes(step));
+      if (!wanted.length)
+        throw new AppError("CONFLICT", { message: "They've already done this. Refresh the page." });
+      const waiting = new Set(
+        (await s.money.notifications(memberId)).filter((n) => !n.readAt).map((n) => n.link),
+      );
+      const sent = wanted.filter((step) => !waiting.has(setupSteps[step].link));
+      if (!sent.length)
+        throw new AppError("CONFLICT", {
+          message: "They already have these reminders and haven't opened them yet.",
+        });
+      await s.admin.recordAudit({
+        ...actor(staff),
+        action: "reminder_sent",
+        memberId,
+        detail: sent.map((step) => setupSteps[step].label).join(", "),
+      });
+      // Newest shows first in the bell, so the first step is written last.
+      for (const step of [...sent].reverse()) {
+        const { title, body, link } = setupSteps[step];
+        await s.money.notify(memberId, { kind: "account", title, body, link });
+      }
+      // Already saved: if this fails, they see it the next time a page loads.
+      await s.realtime
+        .publish(memberId)
+        .catch((err: unknown) => log.warn({ memberId, err }, "realtime: publish failed"));
+      return { sent };
     },
 
     async salaries(q: PageQuery) {

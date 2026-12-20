@@ -436,7 +436,10 @@ export function DashboardScreen({
         <DashboardNotifications
           notifications={notifications}
           referenceDate={data.createdAt}
-          onRead={(id) => markRead([id], onReadNotification?.(id))}
+          onOpen={({ id, read }) => {
+            setModal(null);
+            if (!read) markRead([id], onReadNotification?.(id));
+          }}
           onReadAll={() => {
             const newest = notifications[0];
             if (newest) markRead(unread, onReadAllNotifications?.(newest.id));

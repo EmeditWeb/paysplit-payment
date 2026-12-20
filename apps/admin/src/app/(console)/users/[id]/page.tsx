@@ -27,6 +27,7 @@ export default async function Page({
       detail={detail}
       canPay={can(role, "pay-ins:create")}
       canReview={can(role, "kyc:review")}
+      canRemind={can(role, "reminders:send")}
       initial={pick(query, "tab", ["activity", "rules", "wallets", "beneficiaries", "details"], "activity")}
     />
   );

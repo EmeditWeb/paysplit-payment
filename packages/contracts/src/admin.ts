@@ -46,8 +46,66 @@ export const AdminMemberQuery = ListQuery.extend({
   status: z.enum(["all", "verified", "unverified", "review"]).default("all"),
 });
 
+/**
+ * The parts of an account a member can leave unfinished, in the order they are usually done. Staff see the label; the
+ * member gets the title and body in their bell, and pressing it opens the link.
+ */
+export const setupSteps = {
+  photo: {
+    label: "Profile photo",
+    title: "Add your profile photo",
+    body: "A photo helps people recognise your account.",
+    link: "/settings?section=photo",
+  },
+  username: {
+    label: "Username",
+    title: "Choose your username",
+    body: "Other PaySplit members can use it to send you money.",
+    link: "/settings?section=username",
+  },
+  kyc: {
+    label: "Identity verification",
+    title: "Verify your identity",
+    body: "You need this to get a salary account and move money.",
+    link: "/kyc",
+  },
+  salary: {
+    label: "Salary details",
+    title: "Add your salary details",
+    body: "Tell us your employer, monthly salary and payday.",
+    link: "/settings?tab=salary",
+  },
+  wallet: {
+    label: "Wallet",
+    title: "Create your first wallet",
+    body: "Wallets hold the money your split rules set aside.",
+    link: "/destinations?action=wallet",
+  },
+  beneficiary: {
+    label: "Beneficiary",
+    title: "Add your first beneficiary",
+    body: "Save a bank account your salary can be sent to.",
+    link: "/destinations?action=beneficiary",
+  },
+  rule: {
+    label: "Split rule",
+    title: "Create your first split rule",
+    body: "Choose how your salary is shared when it arrives.",
+    link: "/split-rules?action=create",
+  },
+} as const;
+export type SetupStep = keyof typeof setupSteps;
+const SetupStep = z.enum(Object.keys(setupSteps) as [SetupStep, ...SetupStep[]]);
+
+export const ReminderInput = z.object({ steps: z.array(SetupStep).min(1, "Choose at least one step.") });
+/** The steps the member was reminded of. Any they were already reminded of and haven't opened are left out. */
+export const ReminderResult = z.object({ sent: z.array(SetupStep) });
+export type ReminderResult = z.infer<typeof ReminderResult>;
+
 export const AdminMemberDetail = z.object({
   member: AdminMember,
+  /** Parts of the account the member hasn't finished. */
+  unfinished: z.array(SetupStep),
   kyc: z
     .object({
       method: z.enum(["bvn", "nin"]),
@@ -121,6 +179,7 @@ export const logActions = [
   "kyc_retry_asked",
   "kyc_review_needed",
   "test_salary_started",
+  "reminder_sent",
   "sign_up",
   "sign_in",
   "sign_out",

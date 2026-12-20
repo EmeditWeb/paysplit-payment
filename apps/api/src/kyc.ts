@@ -287,6 +287,7 @@ export function createKyc(
           kind: "account",
           title: "Identity verified",
           body: "Your ID and face check passed. You can now set up how your salary is split and move money.",
+          link: "/setup",
         })
         .catch((err: unknown) => opts.onAccountError?.(err));
     if (decision.status === "approved")
@@ -382,6 +383,7 @@ export function createKyc(
         kind: "account",
         title: "Identity verified",
         body: "Your review is done. You can set up how your salary is split.",
+        link: "/setup",
       })
       .catch((err: unknown) => opts.onAccountError?.(err));
     await announce(memberId);

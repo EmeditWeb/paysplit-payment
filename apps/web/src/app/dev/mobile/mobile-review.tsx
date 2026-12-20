@@ -58,6 +58,7 @@ const fixture: DashboardData = {
     kind: t.status === "failed" ? "failed" : t.destinationType === "salary" ? "salary" : "transfer",
     title: t.destinationType === "salary" ? "Salary received" : `Transfer ${t.status}`,
     body: t.destination,
+    link: `/transactions/${t.id}`,
     read: false,
     createdAt: t.createdAt,
   })),

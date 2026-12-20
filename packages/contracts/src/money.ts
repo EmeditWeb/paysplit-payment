@@ -88,6 +88,8 @@ export const NotificationView = z.object({
   kind: z.enum(["salary", "transfer", "failed", "account"]),
   title: z.string(),
   body: z.string(),
+  /** The page in the web app it is about. */
+  link: z.string(),
   read: z.boolean(),
   createdAt: z.iso.datetime(),
 });

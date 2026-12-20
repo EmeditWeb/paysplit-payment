@@ -13,7 +13,13 @@ import type { KycIdentityMethod } from "@/screens/kyc-nigeria-form";
 import { type LedgerFilter, ReceiptModal, ReceiptScreen, TransactionsScreen } from "@/screens/ledger";
 import { KycScreen, type KycStage } from "@/screens/onboarding";
 import { AnalyticsScreen, type DashboardData, DashboardScreen } from "@/screens/overview";
-import { type Device, type Profile, SettingsScreen, type SettingsTab } from "@/screens/settings";
+import {
+  type Device,
+  type Profile,
+  type ProfileSection,
+  SettingsScreen,
+  type SettingsTab,
+} from "@/screens/settings";
 import type { FormValues } from "@/screens/shared";
 import type { Member } from "./account";
 import { ApiError } from "./api";
@@ -404,6 +410,7 @@ export function LiveSettings({
   salarySource,
   wallets,
   initial,
+  section,
   tier,
   twoFactorOn,
 }: {
@@ -414,6 +421,7 @@ export function LiveSettings({
   salarySource: SetupState["salarySource"];
   wallets: Wallet[];
   initial: SettingsTab;
+  section: ProfileSection | undefined;
   tier: string;
   twoFactorOn: boolean;
 }) {
@@ -534,6 +542,7 @@ export function LiveSettings({
         wallets={{ data: wallets, nextCursor: null }}
         devices={{ data: sessions.map((item) => toDevice(item, session?.id)), nextCursor: null }}
         tab={tab}
+        section={section}
         onTabChange={setTab}
         onRevoke={async (id) => {
           const device = sessions.find((item) => item.id === id);

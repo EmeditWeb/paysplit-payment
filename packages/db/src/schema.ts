@@ -370,6 +370,7 @@ export const auditActions = [
   "kyc_retry_asked",
   "kyc_review_needed",
   "test_salary_started",
+  "reminder_sent",
   // Auth
   "sign_up",
   "sign_in",
@@ -436,6 +437,8 @@ export const notifications = pgTable(
     kind: text("kind", { enum: ["salary", "transfer", "failed", "account"] }).notNull(),
     title: text("title").notNull(),
     body: text("body").notNull(),
+    /** The page it is about, opened when the member presses it. A path in the web app, set only by the server. */
+    link: text("link").notNull().default("/dashboard"),
     readAt: timestamp("read_at", { withTimezone: true }),
     createdAt: createdAt(),
   },

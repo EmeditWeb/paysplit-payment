@@ -192,7 +192,7 @@ those screens as each milestone lands. "Figma screens" in the milestones below m
 
 **Changes in M6**
 
-- Only admins can decide a verification, and never their own. Support staff can look but not decide or send test salaries.
+- Only admins can decide a verification, and never their own. Support staff can look but not decide, send test salaries or send setup reminders.
 - Added: "Ask for another try", next to approve and reject. The member gets one more face check before a person is asked again.
 - Run history is the Salaries page: every confirmed salary with what its split did.
 - Face check pictures are not stored, so a reviewer sees the scores and the number of tries, not the face.

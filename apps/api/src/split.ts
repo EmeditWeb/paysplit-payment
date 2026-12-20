@@ -97,11 +97,11 @@ export function createSplit(s: Services, opts: { now?: () => Date } = {}) {
   const now = opts.now ?? (() => new Date());
 
   /** A bell message. The change is already saved, so nobody waits for it and failing doesn't fail the request. */
-  const tell = (memberId: string, title: string, body: string) => {
+  const tell = (memberId: string, title: string, body: string, link: string) => {
     logActivity(s, { category: "activity", action: "setup_change", memberId, detail: `${title}: ${body}` });
     s.background(
       s.money
-        .notify(memberId, { kind: "account", title, body })
+        .notify(memberId, { kind: "account", title, body, link })
         .then(() => s.realtime.publish(memberId))
         .catch(() => {}),
     );
@@ -160,7 +160,12 @@ export function createSplit(s: Services, opts: { now?: () => Date } = {}) {
     if ((await s.split.wallets(memberId)).length >= maxDestinations)
       throw conflict(`You can have up to ${maxDestinations} wallets.`);
     const created = walletView(await s.split.createWallet(memberId, walletRow(input)));
-    tell(memberId, "Wallet created", `${created.name} is ready for your salary splits.`);
+    tell(
+      memberId,
+      "Wallet created",
+      `${created.name} is ready for your salary splits.`,
+      `/destinations/wallets/${created.id}`,
+    );
     return created;
   }
 
@@ -261,7 +266,12 @@ export function createSplit(s: Services, opts: { now?: () => Date } = {}) {
     const created = beneficiaryView(
       await s.split.createBeneficiary(memberId, await beneficiaryRow(memberId, input)),
     );
-    tell(memberId, "Beneficiary added", `${created.name}, ${created.bankName}.`);
+    tell(
+      memberId,
+      "Beneficiary added",
+      `${created.name}, ${created.bankName}.`,
+      `/destinations/beneficiaries/${created.id}`,
+    );
     return created;
   }
 
@@ -300,7 +310,7 @@ export function createSplit(s: Services, opts: { now?: () => Date } = {}) {
         throw err;
       });
     await setup(memberId);
-    tell(memberId, "Split rule added", input.name);
+    tell(memberId, "Split rule added", input.name, "/split-rules");
     return ruleById(memberId, ruleId);
   }
 
@@ -318,7 +328,7 @@ export function createSplit(s: Services, opts: { now?: () => Date } = {}) {
     if (!found) throw new AppError("NOT_FOUND");
     const rule = await ruleById(memberId, id);
     const what = status === "paused" ? "paused" : status === "active" ? "turned on" : "changed";
-    tell(memberId, `Split rule ${what}`, rule.name);
+    tell(memberId, `Split rule ${what}`, rule.name, "/split-rules");
     return rule;
   }
 
@@ -329,7 +339,7 @@ export function createSplit(s: Services, opts: { now?: () => Date } = {}) {
       throw err;
     });
     if (!found) throw new AppError("NOT_FOUND");
-    tell(memberId, "Split rule deleted", rule.name);
+    tell(memberId, "Split rule deleted", rule.name, "/split-rules");
   }
 
   /** The member's card, issued the first time it is asked for. Safe to call again. */

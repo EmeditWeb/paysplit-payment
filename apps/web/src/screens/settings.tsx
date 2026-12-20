@@ -12,7 +12,7 @@ import {
 } from "@paysplit/ui";
 import Image from "next/image";
 import Link from "next/link";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { BiometricsScreen, type BiometricsScreenProps } from "./biometrics-screen";
 import type { Account, Wallet } from "./fixtures";
@@ -55,6 +55,8 @@ const securitySections = {
 };
 export type SecuritySection = keyof typeof securitySections;
 export type SettingsTab = (typeof tabs)[number]["key"];
+/** A part of the profile a link can open directly, such as a reminder to choose a username. */
+export type ProfileSection = "photo" | "username";
 const mobileTitles: Record<SettingsTab, string> = {
   profile: "Profile Details",
   security: "Password",
@@ -81,6 +83,7 @@ export type SettingsProps = FormContract &
     wallets: CursorPage<Wallet>;
     devices: CursorPage<Device>;
     tab: SettingsTab;
+    section?: ProfileSection | undefined;
     onTabChange: (tab: SettingsTab) => void;
     onRevoke: (id: string) => void | Promise<void>;
     onPreferenceChange: (key: string, checked: boolean) => void;
@@ -124,6 +127,7 @@ export function SettingsScreen({
   wallets,
   devices,
   tab,
+  section,
   onTabChange,
   onRevoke,
   onPreferenceChange,
@@ -150,11 +154,20 @@ export function SettingsScreen({
   const [noticeGroup, setNoticeGroup] = useState<"push" | "sms" | "email">("push");
   const photoInput = useRef<HTMLInputElement>(null);
   const [mobileView, setMobileView] = useState<"details" | "username" | null>(
-    tab === "profile" ? null : "details",
+    section === "username" ? "username" : section === "photo" || tab !== "profile" ? "details" : null,
   );
   const mobileUsernameId = useId();
+  const desktopUsernameId = useId();
   // A member with a username sees it and the 6-month rule first; the box opens only from "Change username".
-  const [usernameEditing, setUsernameEditing] = useState(false);
+  const [usernameEditing, setUsernameEditing] = useState(section === "username" && !identity.username);
+  const photoButtonId = useId();
+  // Arriving from a link to one section puts the cursor there. The phone and desktop forms are both on the page, and
+  // only the one that shows can take focus.
+  useEffect(() => {
+    if (section === "photo") document.getElementById(photoButtonId)?.focus();
+    if (section === "username")
+      for (const id of [desktopUsernameId, mobileUsernameId]) document.getElementById(id)?.focus();
+  }, [section, desktopUsernameId, mobileUsernameId, photoButtonId]);
   const { firstName, lastName, email, phoneNumber, employerName, payday, monthlySalary } = profile;
   const profileFields: Field[] = [
     { name: "firstName", label: "First name", initial: firstName, autoComplete: "given-name" },
@@ -339,6 +352,7 @@ export function SettingsScreen({
                   </div>
                 </dl>
                 <Button
+                  id={photoButtonId}
                   variant="outline"
                   className="w-full border border-primary-500"
                   disabled={photoUploading}
@@ -461,7 +475,7 @@ export function SettingsScreen({
                         renderField={(field) =>
                           field.name === "username" ? (
                             <div data-guide-anchor="username">
-                              <UsernameField error={errors?.username} />
+                              <UsernameField error={errors?.username} id={desktopUsernameId} />
                             </div>
                           ) : field.name === "email" || field.name === "phoneNumber" ? (
                             // Saving this form doesn't change these, so they are shown and not editable.

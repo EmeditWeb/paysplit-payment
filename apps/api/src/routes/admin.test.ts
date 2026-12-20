@@ -58,6 +58,7 @@ describe("who gets in", () => {
   const writes: [string, unknown][] = [
     ["/admin/members/user_2/kyc-decision", { decision: "approve" }],
     ["/admin/members/user_2/test-salaries", { money }],
+    ["/admin/members/user_2/reminders", { steps: ["username"] }],
   ];
 
   it("turns away visitors and members", async () => {
@@ -160,6 +161,44 @@ describe("deciding a verification", () => {
     await waiting("user_1");
     expect((await decide({ decision: "approve" }, "user_1")).status).toBe(403);
     expect(fake.members.get("user_1")?.kycStatus).toBe("pending_review");
+  });
+});
+
+describe("a setup reminder from staff", () => {
+  const remind = (steps: string[], id = "user_2") =>
+    call("POST", `/admin/members/${id}/reminders`, { steps });
+  const unfinished = async () => (await (await call("GET", "/admin/members/user_2")).json()).unfinished;
+
+  it("lists only what the member can still do", async () => {
+    // Their verification is waiting for staff, so it isn't theirs to finish.
+    expect(await unfinished()).toEqual(["photo", "username", "salary", "wallet", "beneficiary", "rule"]);
+    const member = fake.members.get("user_2");
+    if (member) member.username = "bola";
+    expect(await unfinished()).not.toContain("username");
+  });
+
+  it("reaches the member's bell with the page to open, in order, and is written down", async () => {
+    const res = await remind(["salary", "username"]);
+    expect(await res.json()).toEqual({ sent: ["username", "salary"] });
+    expect(fake.money.notifications.map((n) => [n.memberId, n.title, n.link])).toEqual([
+      ["user_2", "Add your salary details", "/settings?tab=salary"],
+      ["user_2", "Choose your username", "/settings?section=username"],
+    ]);
+    expect(fake.audit.filter((e) => e.action === "reminder_sent")).toMatchObject([
+      { actorId: "user_1", memberId: "user_2", detail: "Username, Salary details" },
+    ]);
+  });
+
+  it("isn't repeated until the last one is opened, and never sent for a finished step", async () => {
+    await remind(["username"]);
+    expect((await remind(["username"])).status).toBe(409);
+    expect(await (await remind(["username", "wallet"])).json()).toEqual({ sent: ["wallet"] });
+    for (const n of fake.money.notifications) n.readAt = new Date();
+    expect((await remind(["username"])).status).toBe(200);
+    expect((await remind(["kyc"])).status).toBe(409);
+    expect((await remind([])).status).toBe(400);
+    expect((await remind(["password"])).status).toBe(400);
+    expect((await remind(["username"], "nobody")).status).toBe(404);
   });
 });
 

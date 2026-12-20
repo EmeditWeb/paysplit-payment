@@ -27,6 +27,7 @@ import {
 import { call } from "./api";
 import { auditLogPath } from "./audit-path";
 import { KycReview } from "./kyc-review";
+import { SetupReminder } from "./setup-reminder";
 import { TestPayIn } from "./test-pay-in";
 
 /** Adds later pages under the first one, which came with the page. A new first page starts over. */
@@ -111,11 +112,13 @@ export function LiveUserDetail({
   initial,
   canPay,
   canReview,
+  canRemind,
 }: {
   detail: AdminMemberDetail;
   initial: DetailTab;
   canPay: boolean;
   canReview: boolean;
+  canRemind: boolean;
 }) {
   const [tab, setTab] = useState(initial);
   const [paying, setPaying] = useState(false);
@@ -131,6 +134,9 @@ export function LiveUserDetail({
     >
       {member.kycStatus === "pending_review" && kyc ? (
         <KycReview member={member} kyc={kyc} canReview={canReview} />
+      ) : null}
+      {canRemind && detail.unfinished.length ? (
+        <SetupReminder memberId={member.id} name={member.name} unfinished={detail.unfinished} />
       ) : null}
       <TestPayIn member={paying ? member : null} onClose={() => setPaying(false)} />
     </AdminUserDetail>
