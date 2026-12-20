@@ -30,8 +30,11 @@ export type SkippedRule = {
   destination: SplitRule["destination"];
   /** What the rule asked for. */
   amountKobo: bigint;
-  /** insufficient_funds: the full amount was not available (rules are never paid in part). zero_amount: rounds to 0. */
-  reason: "insufficient_funds" | "zero_amount";
+  /**
+   * insufficient_funds: the full amount was not available (rules are never paid in part). zero_amount: rounds to 0.
+   * below_minimum: too small for a bank transfer.
+   */
+  reason: "insufficient_funds" | "zero_amount" | "below_minimum";
 };
 
 export type SplitPlan = {
@@ -43,6 +46,10 @@ export type SplitPlan = {
 };
 
 const bpsScale = 10_000n;
+
+/** Flutterwave refuses bank transfers under ₦100. Wallets have no minimum: that money never leaves PaySplit. */
+export const minBankTransferKobo = 10_000n;
+export const bankTransferMinimum = "Bank transfers start at ₦100.";
 
 /** The amount a rule asks for. Percentages round down, so rounding can only leave kobo behind, never invent them. */
 export function ruleAmount(rule: SplitRule, salaryKobo: bigint): bigint {
@@ -84,7 +91,7 @@ function validate(input: SplitInput) {
 /**
  * Plans one split run. Pure: the same input always gives the same plan.
  * Rules run in order; a rule that can't be paid in full is skipped (never paid in part) and later, smaller rules
- * still get their chance. Whatever is not allocated stays in the salary account.
+ * still get their chance. A bank transfer under the minimum is skipped too. Whatever is not allocated stays in the salary account.
  */
 export function planSplit(input: SplitInput): SplitPlan {
   validate(input);
@@ -95,6 +102,8 @@ export function planSplit(input: SplitInput): SplitPlan {
     const amountKobo = ruleAmount(rule, input.salaryKobo);
     const base = { ruleId: rule.id, destination: rule.destination, amountKobo };
     if (amountKobo === 0n) skipped.push({ ...base, reason: "zero_amount" });
+    else if (rule.destination.type === "beneficiary" && amountKobo < minBankTransferKobo)
+      skipped.push({ ...base, reason: "below_minimum" });
     else if (amountKobo > remaining) skipped.push({ ...base, reason: "insufficient_funds" });
     else {
       allocations.push(base);

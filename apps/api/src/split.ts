@@ -15,7 +15,7 @@ import {
   type WalletView,
 } from "@paysplit/contracts";
 import type { Beneficiary, PaymentCardRow } from "@paysplit/db";
-import { nextPayday } from "@paysplit/domain";
+import { bankTransferMinimum, minBankTransferKobo, nextPayday } from "@paysplit/domain";
 import type { z } from "zod";
 import { logActivity } from "./activity.js";
 import {
@@ -82,6 +82,12 @@ const amounts = (a: z.infer<typeof SplitRuleInput>["allocation"]) =>
   "money" in a
     ? { fixedKobo: BigInt(a.money.amountMinor), basisPoints: null }
     : { fixedKobo: null, basisPoints: a.basisPoints };
+
+/** A fixed amount the bank would refuse is stopped here. A percentage depends on the salary, so each run checks it. */
+function checkMinimum(type: "wallet" | "beneficiary", a: z.infer<typeof SplitRuleInput>["allocation"]) {
+  if (type === "beneficiary" && "money" in a && BigInt(a.money.amountMinor) < minBankTransferKobo)
+    throw invalid("allocation", bankTransferMinimum);
+}
 
 /**
  * Setup and everything a split needs: salary source, wallets, beneficiaries and rules, plus the member's card. All but
@@ -279,6 +285,7 @@ export function createSplit(s: Services, opts: { now?: () => Date } = {}) {
         "destinationId",
         `Choose one of your ${type === "wallet" ? "wallets" : "beneficiaries"}.`,
       );
+    checkMinimum(type, input.allocation);
     const ruleId = await s.split
       .createRule(memberId, {
         name: input.name,
@@ -301,6 +308,7 @@ export function createSplit(s: Services, opts: { now?: () => Date } = {}) {
     const { allocation, name, priority, status } = change;
     if (status === "active" && (await s.split.progress(memberId))?.member.kycStatus !== "approved")
       throw new AppError("FORBIDDEN", { message: "Verify your identity to turn this rule on." });
+    if (allocation) checkMinimum((await ruleById(memberId, id)).destination.type, allocation);
     const found = await s.split.updateRule(memberId, id, {
       ...(name !== undefined ? { name } : {}),
       ...(priority !== undefined ? { priority } : {}),

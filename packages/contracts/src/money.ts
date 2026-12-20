@@ -71,8 +71,15 @@ export const MoneySummary = z.object({
   /**
    * What Run Now would do: active rules that have not yet paid out of the newest salary. It takes from what is left of
    * that salary first; fromBalance is the part that would come from older money already in the salary account.
+   * tooSmall names the beneficiaries it would skip because the amount is under the bank transfer minimum.
    */
-  runNow: z.object({ total: Money, fromSalary: Money, fromBalance: Money, parts: z.array(SplitPart) }),
+  runNow: z.object({
+    total: Money,
+    fromSalary: Money,
+    fromBalance: Money,
+    parts: z.array(SplitPart),
+    tooSmall: z.array(z.string()),
+  }),
 });
 export type MoneySummary = z.infer<typeof MoneySummary>;
 

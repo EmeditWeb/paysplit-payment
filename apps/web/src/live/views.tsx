@@ -63,7 +63,7 @@ export function LiveDashboard({
     <>
       <DashboardScreen
         data={data}
-        runRules={runNow?.parts.length ? <RunNow plan={runNow} /> : null}
+        runRules={runNow?.parts.length || runNow?.tooSmall.length ? <RunNow plan={runNow} /> : null}
         {...(data.salaryAccount.status === "active"
           ? {
               accountAction: (close) => (

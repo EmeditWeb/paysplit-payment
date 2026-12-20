@@ -309,6 +309,28 @@ describe("payouts", () => {
     return seen;
   };
 
+  it("say on the receipt when a failed one was under the bank minimum", async () => {
+    const failed = (amountKobo: bigint) => ({
+      id: crypto.randomUUID(),
+      type: "beneficiary" as const,
+      title: "ADA",
+      category: "Housing",
+      amountKobo,
+      status: "failed" as const,
+      createdAt: new Date(),
+      funding: null,
+    });
+    fake.services.money.transactions = async () => ({
+      rows: [failed(-1_000n), failed(-10_000n)],
+      next: null,
+    });
+    const { data } = await service().transactions("user_1", {});
+    expect(data.map((t) => t.reason)).toEqual([
+      "Bank transfers start at ₦100. The money is back in your salary account.",
+      "The bank transfer didn't go through. The money is back in your salary account.",
+    ]);
+  });
+
   it("are sent once even when two requests race", async () => {
     const seen = watch();
     fake.money.payouts.push(payout());

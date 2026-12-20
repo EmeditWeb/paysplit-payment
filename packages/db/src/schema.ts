@@ -341,7 +341,7 @@ export const splitItems = pgTable(
     status: text("status", {
       enum: ["allocated", "skipped", "queued", "in_flight", "succeeded", "failed", "reversed"],
     }).notNull(),
-    skipReason: text("skip_reason", { enum: ["insufficient_funds", "zero_amount"] }),
+    skipReason: text("skip_reason", { enum: ["insufficient_funds", "zero_amount", "below_minimum"] }),
     /** Sent to the provider as the transfer reference; retries reuse it so nothing is paid twice. */
     transferReference: text("transfer_reference").unique(),
     provider: text("provider", { enum: ["flutterwave", "simulated"] }),

@@ -352,6 +352,21 @@ describe("split rules", () => {
     expect((await call("POST", "/split-rules", rule(w.id, bad))).status).toBe(400);
   });
 
+  it("needs at least ₦100 for a bank transfer, when saved and when changed, but not for a wallet", async () => {
+    const b = await newPayee();
+    const toBank = (n: number) =>
+      rule(b.id, { destination: { type: "beneficiary", id: b.id }, allocation: { money: naira(n) } });
+    const refused = await call("POST", "/split-rules", toBank(99));
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(await refused.json())).toContain("Bank transfers start at ₦100.");
+    const saved = await json<SplitRuleView>(call("POST", "/split-rules", toBank(100)), 201);
+    const path = `/split-rules/${saved.id}`;
+    expect((await call("PATCH", path, { allocation: { money: naira(10) } })).status).toBe(400);
+    expect((await call("PATCH", path, { status: "paused" })).status).toBe(200);
+    const w = await newWallet();
+    await json(call("POST", "/split-rules", rule(w.id, { allocation: { money: naira(10) } })), 201);
+  });
+
   it("can be paused, changed and deleted by its owner only", async () => {
     const w = await newWallet();
     const r = await json<SplitRuleView>(call("POST", "/split-rules", rule(w.id)), 201);

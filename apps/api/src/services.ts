@@ -360,6 +360,8 @@ export type MoneySummaryRow = {
   cashFlow: { month: string; walletKobo: bigint; beneficiaryKobo: bigint }[];
   /** What Run Now would pay. */
   runNow: SplitPartRow[];
+  /** Beneficiaries Run Now would skip because the amount is under the bank transfer minimum. */
+  tooSmall: string[];
 };
 type EventKey = { provider: Payments["name"]; eventId: string };
 

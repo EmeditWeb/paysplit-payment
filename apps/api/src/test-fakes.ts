@@ -532,6 +532,7 @@ export function fakeServices(opts: { enforcesNames?: boolean } = {}) {
           latest: salary ? { salaryKobo: salary.amountKobo, receivedAt: new Date(), parts: [] } : null,
           cashFlow: [],
           runNow: [],
+          tooSmall: [],
         };
       },
       transactions: async (_, q) => ({ rows: money.rows.filter((r) => !q.id || r.id === q.id), next: null }),

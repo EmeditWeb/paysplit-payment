@@ -35,8 +35,8 @@ export const termsSections = (privacyHref: string): readonly PolicySection[] => 
       <p>
         Check the amounts, destinations, and priorities in your active rules. PaySplit runs eligible rules
         after the incoming salary payment is confirmed. Percentage rules use that confirmed payment as their
-        base. Rules that cannot be funded in full are skipped. Money that remains unallocated stays in the
-        salary account.
+        base. Rules that cannot be funded in full are skipped, and so are bank transfers under ₦100. Money
+        that remains unallocated stays in the salary account.
       </p>
     ),
   },

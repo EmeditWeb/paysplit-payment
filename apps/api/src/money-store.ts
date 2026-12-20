@@ -24,6 +24,7 @@ import {
 } from "@paysplit/db";
 import {
   accounts,
+  bankTransferMinimum,
   displayBalance,
   entries,
   type JournalEntry,
@@ -205,12 +206,18 @@ async function saveRun(
 
 const splitMessage = (p: SplitPlan) => {
   const moved = p.allocations.length;
-  const skipped = p.skipped.length;
+  const tooSmall = p.skipped.filter((s) => s.reason === "below_minimum").length;
+  const skipped = p.skipped.length - tooSmall;
+  const minimum = tooSmall ? ` ${tooSmall} skipped: ${bankTransferMinimum}` : "";
   if (!moved)
-    return skipped ? "There wasn't enough to run your rules." : "No active rules, so nothing was split.";
+    return skipped
+      ? `There wasn't enough to run your rules.${minimum}`
+      : tooSmall
+        ? `Nothing was split. ${bankTransferMinimum}`
+        : "No active rules, so nothing was split.";
   return `${show(p.allocatedKobo)} split by ${moved} rule${moved > 1 ? "s" : ""}. ${show(p.remainderKobo)} is left.${
     skipped ? ` ${skipped} skipped because there wasn't enough.` : ""
-  }`;
+  }${minimum}`;
 };
 
 /** Everything that came into or left a member's salary account, one row each, as the member sees it. */
@@ -677,7 +684,15 @@ export function createMoneyStore(db: Db): MoneyStore {
       const balanceKobo = account ? displayBalance(account.key, account.netDebitKobo) : 0n;
       const salary = await latestPayment(db, memberId);
       if (!salary)
-        return { balanceKobo, receivedKobo: 0n, distributedKobo: 0n, latest: null, cashFlow: [], runNow: [] };
+        return {
+          balanceKobo,
+          receivedKobo: 0n,
+          distributedKobo: 0n,
+          latest: null,
+          cashFlow: [],
+          runNow: [],
+          tooSmall: [],
+        };
       const totals = await db.execute<{ received: string; distributed: string }>(sql`
         select (select coalesce(sum(amount_kobo), 0) from salary_payments where member_id = ${memberId})::text as received,
           (select coalesce(sum(i.amount_kobo), 0) from split_items i join split_runs r on r.id = i.run_id
@@ -719,6 +734,9 @@ export function createMoneyStore(db: Db): MoneyStore {
         runNow: open.result.allocations.map((a) =>
           part(a.destination.type, open.names.get(a.ruleId) ?? "", a.amountKobo),
         ),
+        tooSmall: open.result.skipped
+          .filter((s) => s.reason === "below_minimum")
+          .map((s) => open.names.get(s.ruleId) ?? ""),
       };
     },
 

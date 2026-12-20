@@ -5,7 +5,14 @@ import {
   type TransactionView,
 } from "@paysplit/contracts";
 import type { Notification } from "@paysplit/db";
-import { isPayday, lagosMonthStart, lagosToday, type PayIn } from "@paysplit/domain";
+import {
+  bankTransferMinimum,
+  isPayday,
+  lagosMonthStart,
+  lagosToday,
+  minBankTransferKobo,
+  type PayIn,
+} from "@paysplit/domain";
 import { logActivity } from "./activity.js";
 import { sendEmails } from "./email.js";
 import type { Logger } from "./logger.js";
@@ -52,12 +59,14 @@ function fundingNote(t: TransactionRow) {
     return `Your ${nairaText(salaryKobo)} salary was already fully split, so all of it came from your account balance.`;
   return `${nairaText(fromSalaryKobo)} came from what was left of your ${nairaText(salaryKobo)} salary, and ${nairaText(earlier)} from your account balance.`;
 }
+/** Only bank transfers fail. Ones under the minimum can't be sent any more, but older receipts still explain it. */
+const failedNote = (t: TransactionRow) =>
+  -t.amountKobo < minBankTransferKobo
+    ? `${bankTransferMinimum} The money is back in your salary account.`
+    : "The bank transfer didn't go through. The money is back in your salary account.";
 const describe = (t: TransactionRow) => ({
   reference: `PS-${t.id.slice(0, 8).toUpperCase()}`,
-  reason:
-    t.status === "failed"
-      ? "The bank transfer didn't go through. The money is back in your salary account."
-      : fundingNote(t),
+  reason: t.status === "failed" ? failedNote(t) : fundingNote(t),
 });
 const transactionView = (t: TransactionRow): TransactionView => ({
   id: t.id,
@@ -501,6 +510,7 @@ export function createMoney(
           fromSalary: ngn(fromSalaryKobo),
           fromBalance: ngn(runKobo - fromSalaryKobo),
           parts: m.runNow.map((p) => part(p, salaryKobo)),
+          tooSmall: m.tooSmall,
         },
       };
     },

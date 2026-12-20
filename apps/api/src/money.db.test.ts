@@ -271,6 +271,24 @@ describe.skipIf(!url)("money in Postgres", { timeout: 60_000 }, () => {
     }, "0690000001");
   });
 
+  it("never queues a bank transfer under ₦100, and says why", async () => {
+    await rolledBack(async ({ a, money, store, balance, settled, split, wallet }) => {
+      const [rent] = (await split.rules(a)).filter((r) => r.beneficiaryId);
+      await split.updateRule(a, rent?.id as string, { fixedKobo: naira(10) });
+      await money.receive(pay(a));
+      await settled();
+      // Only the 20% wallet rule moved. The ₦10 never left the salary account, and no payout was made.
+      expect(await balance(accounts.salary(a))).toBe(naira(80_000));
+      expect(await balance(accounts.wallet(wallet.id))).toBe(naira(20_000));
+      expect(await store.openPayouts({ memberId: a })).toEqual([]);
+      expect((await money.summary(a)).runNow).toMatchObject({ parts: [], tooSmall: ["ADA"] });
+      expect((await store.notifications(a)).map((n) => n.body).join()).toContain(
+        "1 skipped: Bank transfers start at ₦100.",
+      );
+      await expect(money.runNow(a)).rejects.toMatchObject({ code: "CONFLICT" });
+    });
+  });
+
   it("says before Run Now how much comes from the newest salary and how much from older money", async () => {
     await rolledBack(async ({ a, money, balance, settled }) => {
       await money.receive(pay(a));

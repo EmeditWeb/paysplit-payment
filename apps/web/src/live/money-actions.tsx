@@ -2,6 +2,7 @@
 
 import { useAuth } from "@clerk/nextjs";
 import type { MoneySummary, TransferRecipient } from "@paysplit/contracts";
+import { bankTransferMinimum } from "@paysplit/domain";
 import { Button, type CursorPage, formatMoney, Input, Modal, type Money, onAmountInput } from "@paysplit/ui";
 import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -12,7 +13,7 @@ import { PinCancelled, usePaymentPin } from "./payment-pin";
 import { usePayments } from "./payments";
 import { moneyApi } from "./split-api";
 
-function Banner({ title, text, action }: { title: string; text: string; action: ReactNode }) {
+function Banner({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-primary-100 bg-primary-50 p-5">
       <div className="min-w-0">
@@ -245,22 +246,33 @@ export function RunNow({ plan }: { plan: MoneySummary["runNow"] }) {
     setOpen(false);
     runRules();
   }
+  const showsBanner = plan.parts.length > 0 || plan.tooSmall.length > 0;
   return (
     <>
-      {plan.parts.length ? (
-        <Banner
-          title="Money left to split"
-          text={
-            usesBalance
-              ? `Your rules can still pay ${formatMoney(plan.total)}: ${formatMoney(plan.fromSalary)} from your last salary and ${formatMoney(plan.fromBalance)} from your balance.`
-              : `Your rules can still split ${formatMoney(plan.total)} of your last salary.`
-          }
-          action={
-            <Button data-guide-anchor="run-now" disabled={ongoing} onClick={() => setOpen(true)}>
-              Run now
-            </Button>
-          }
-        />
+      {showsBanner ? (
+        <div className="grid gap-4">
+          {plan.parts.length ? (
+            <Banner
+              title="Money left to split"
+              text={
+                usesBalance
+                  ? `Your rules can still pay ${formatMoney(plan.total)}: ${formatMoney(plan.fromSalary)} from your last salary and ${formatMoney(plan.fromBalance)} from your balance.`
+                  : `Your rules can still split ${formatMoney(plan.total)} of your last salary.`
+              }
+              action={
+                <Button data-guide-anchor="run-now" disabled={ongoing} onClick={() => setOpen(true)}>
+                  Run now
+                </Button>
+              }
+            />
+          ) : null}
+          {plan.tooSmall.length ? (
+            <Banner
+              title={`Not paid: ${plan.tooSmall.join(", ")}`}
+              text={`${bankTransferMinimum} Raise the amount in the rule to send it.`}
+            />
+          ) : null}
+        </div>
       ) : null}
       <Modal
         open={open}

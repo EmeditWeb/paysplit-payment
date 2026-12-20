@@ -349,6 +349,7 @@ This is the hard part of PaySplit, and where most of the tests live.
 | Rounding never over-pays             | Percentage amounts round **down**; leftover kobo stays in the salary account.                                |
 | Rules apply in a fixed order         | Priority 1 first; ties go to the older rule. Percentages use the original salary as the base.                |
 | No partial payments                  | If a rule can't be fully covered it is **skipped** and recorded with requested vs. available amounts.        |
+| No bank transfer under ₦100          | Flutterwave refuses less, so the rule is refused when saved, or skipped with that reason when a split runs.  |
 | One split per salary                 | A unique constraint per salary payment; Run Now only sees money not yet allocated.                           |
 | No double payouts                    | Each transfer has a stable reference sent to the provider; retries reuse it.                                 |
 | Uncertain outcomes are checked first | A timed-out transfer is verified with the provider before any retry.                                         |

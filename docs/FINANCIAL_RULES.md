@@ -90,6 +90,10 @@ available at start = sum of allocations + remainder
 Skip a request that rounds to zero or is more than what's left. Record why, continue with later rules and leave every
 unallocated kobo in salary. Never part-fund a rule, round up, or quietly rescale percentages.
 
+Bank transfers start at ₦100 (10,000 kobo), because Flutterwave refuses less. Refuse a smaller fixed amount when the
+rule is saved. Skip any bank payout that works out smaller, record it as `below_minimum`, and tell the member. Wallets
+have no minimum. Approved by the product owner on 20 December 2026.
+
 **F11 · Baseline: what each run can use.** An automatic run starts with the newly confirmed payment. Run Now uses the
 latest salary as its percentage base and the current spendable salary balance as its budget, which may include older
 money, transfers in and wallet returns (see D1). A rule already allocated, queued, in flight or settled for that salary
@@ -142,6 +146,7 @@ production keys, real customer data or hosted payment accounts.
 | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | ₦100,000 arrives. In order: save 20%, pay ₦90,000 rent, save ₦5,000.                | ₦20,000 saved, rent skipped in full, ₦5,000 saved, ₦75,000 left in salary.                                                                |
 | 10,001 kobo arrives with three rules of 3,333 basis points.                         | 3,333 kobo to each, 2 kobo left in salary.                                                                                                |
+| ₦1,000 arrives. Send 5% to a bank, save ₦10 in a wallet.                            | The ₦50 bank transfer is skipped, ₦10 is saved, ₦990 is left in salary. Nothing is sent to the bank.                                      |
 | The webhook and the daily check find the same payment.                              | One salary credit and at most one automatic run, whichever arrives first.                                                                 |
 | Two ₦6,000 transfers compete for ₦10,000.                                           | Exactly one succeeds. The sender keeps ₦4,000. Recipients get ₦6,000 in total.                                                            |
 | A transfer succeeds but the response is lost; the member retries with the same key. | One debit, one credit, one outcome.                                                                                                       |

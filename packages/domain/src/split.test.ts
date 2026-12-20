@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { DomainError } from "./errors.js";
-import { executionOrder, planSplit, ruleAmount, type SplitRule } from "./split.js";
+import { executionOrder, minBankTransferKobo, planSplit, ruleAmount, type SplitRule } from "./split.js";
 
 const day = (n: number) => new Date(Date.UTC(2026, 0, n));
 const wallet = (id: string) => ({ type: "wallet" as const, id });
@@ -78,6 +78,34 @@ describe("planSplit", () => {
     expect(plan.remainderKobo).toBe(50n);
   });
 
+  it("skips a bank transfer under ₦100, and never a wallet for being small", () => {
+    const toBank = (r: SplitRule): SplitRule => ({
+      ...r,
+      destination: { type: "beneficiary", id: `b-${r.id}` },
+    });
+    const plan = planSplit({
+      salaryKobo: 100_000n,
+      availableKobo: 100_000n,
+      rules: [
+        toBank(rule("ten-naira", { fixedKobo: 1_000n }, 1)),
+        toBank(rule("just-under", { fixedKobo: 9_999n }, 2)),
+        toBank(rule("exactly", { fixedKobo: 10_000n }, 3)),
+        toBank(rule("five-percent", { basisPoints: 500 }, 4)),
+        rule("wallet", { fixedKobo: 1_000n }, 5),
+      ],
+    });
+    expect(plan.allocations.map((a) => [a.ruleId, a.amountKobo])).toEqual([
+      ["exactly", 10_000n],
+      ["wallet", 1_000n],
+    ]);
+    expect(plan.skipped.map((s) => [s.ruleId, s.amountKobo, s.reason])).toEqual([
+      ["ten-naira", 1_000n, "below_minimum"],
+      ["just-under", 9_999n, "below_minimum"],
+      ["five-percent", 5_000n, "below_minimum"],
+    ]);
+    expect(plan.remainderKobo).toBe(89_000n);
+  });
+
   it("rejects bad input", () => {
     const bad =
       (rules: SplitRule[], salary = 100n) =>
@@ -92,24 +120,27 @@ describe("planSplit", () => {
   });
 });
 
-// Random salaries and rule sets: the money invariants must hold for every one of them.
+// Random salaries, destinations and rule sets: the money invariants must hold for every one of them.
 const arbitraryRule = (id: number) =>
   fc
     .record({
       fixed: fc.boolean(),
+      bank: fc.boolean(),
       fixedKobo: fc.bigInt({ min: 1n, max: 5_000_000_000n }),
       basisPoints: fc.integer({ min: 1, max: 10_000 }),
       priority: fc.integer({ min: 1, max: 10 }),
       created: fc.integer({ min: 1, max: 28 }),
     })
     .map(
-      (r): SplitRule =>
-        rule(
+      (r): SplitRule => ({
+        ...rule(
           String(id),
           r.fixed ? { fixedKobo: r.fixedKobo } : { basisPoints: r.basisPoints },
           r.priority,
           r.created,
         ),
+        destination: { type: r.bank ? "beneficiary" : "wallet", id: `d-${id}` },
+      }),
     );
 const arbitraryInput = fc
   .record({
@@ -145,6 +176,7 @@ describe("planSplit invariants", () => {
           const r = input.rules.find((x) => x.id === a.ruleId);
           expect(r && a.amountKobo === ruleAmount(r, input.salaryKobo)).toBe(true);
           expect(a.amountKobo > 0n).toBe(true);
+          if (a.destination.type === "beneficiary") expect(a.amountKobo >= minBankTransferKobo).toBe(true);
         }
         expect(plan.allocations.length + plan.skipped.length).toBe(input.rules.length);
       }),
